@@ -70,7 +70,8 @@ function to2D(x: number, z: number) {
 
 export default function City3DPage() {
   const [palette, setPalette] = useState<PaletteId | "auto">("auto");
-  const [quality, setQuality] = useState<Quality>("high");
+  // Phones get the lighter renderer by default.
+  const [quality, setQuality] = useState<Quality>(() => (typeof window !== "undefined" && window.innerWidth < 768 ? "medium" : "high"));
   const [mode, setMode] = useState<Mode>("overview");
   const [reporting, setReporting] = useState<null | "pothole" | "garbage" | "water">(null);
   const { addComplaint } = useCity();
@@ -90,6 +91,7 @@ export default function City3DPage() {
         <SidePanel mode={mode} setMode={setMode} reporting={reporting} setReporting={setReporting} />
         <TopRight palette={palette} setPalette={setPalette} quality={quality} setQuality={setQuality} />
         <AlertTicker />
+        <ZoomControls />
         {reporting ? (
           <div className="pointer-events-auto absolute left-1/2 top-4 -translate-x-1/2 rounded-full bg-black/70 px-4 py-2 text-[13px] text-white shadow-pop">
             Click the spot in the city to report a {reporting === "water" ? "water leak" : reporting}.{" "}
@@ -294,6 +296,26 @@ function TopRight({ palette, setPalette, quality, setQuality }: { palette: Palet
   );
 }
 
+/** Big, thumb-friendly zoom and recentre buttons (all eased). */
+function ZoomControls() {
+  const h = useCity3D();
+  if (!h) return null;
+  const btn = cn(glass, "grid h-11 w-11 place-items-center text-[20px] font-medium text-ink active:scale-95 transition-transform");
+  return (
+    <div className="pointer-events-auto absolute right-2 top-1/2 flex -translate-y-1/2 flex-col gap-2 md:bottom-36 md:right-4 md:top-auto md:translate-y-0">
+      <button className={btn} aria-label="Zoom in" onClick={() => h.engine.rig.zoomBy(0.6)}>
+        +
+      </button>
+      <button className={btn} aria-label="Zoom out" onClick={() => h.engine.rig.zoomBy(1.6)}>
+        −
+      </button>
+      <button className={cn(btn, "text-[13px]")} aria-label="Show the whole city" onClick={() => h.engine.rig.flyTo(-60, -90, window.innerWidth < 768 ? 560 : 360, 0.95, 0.77)}>
+        ⌂
+      </button>
+    </div>
+  );
+}
+
 function AlertTicker() {
   const { alerts } = useCity();
   const now = useNow(10000);
@@ -349,14 +371,18 @@ function SidePanel({
         "absolute flex flex-col overflow-hidden transition-[max-height,width] duration-300 ease-out",
         // Phone: a bottom sheet. Desktop: a side panel that can fold away.
         "inset-x-2 bottom-2 md:inset-x-auto md:bottom-4 md:left-4 md:top-4 md:w-[380px]",
-        open ? "max-h-[52vh] md:max-h-none" : "max-h-[118px] md:bottom-auto md:max-h-[132px]"
+        open ? "max-h-[48vh] md:max-h-none" : "max-h-[86px] md:bottom-auto md:max-h-[132px]"
       )}
     >
-      <div className={cn("px-4 pb-2 pt-3", open && "border-b border-black/5 dark:border-white/10")}>
-        <div className="flex items-start justify-between gap-2">
+      <div className={cn("px-3 pb-2 pt-1.5 md:px-4 md:pt-3", open && "border-b border-black/5 dark:border-white/10")}>
+        {/* Phone: a grab handle that opens and closes the sheet. */}
+        <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? "Close panel" : "Open panel"} className="mx-auto mb-1 flex h-5 w-full items-center justify-center md:hidden">
+          <span className="h-1 w-10 rounded-full bg-black/25 dark:bg-white/30" />
+        </button>
+        <div className="hidden items-start justify-between gap-2 md:flex">
           <div>
             <p className="text-[15px] font-semibold text-ink">Live city</p>
-            <p className="hidden text-[12px] text-muted sm:block">{h ? "Drag to orbit · right-drag to pan · scroll to zoom" : "Loading…"}</p>
+            <p className="text-[12px] text-muted">{h ? "Drag to orbit · right-drag to pan · scroll to zoom" : "Loading…"}</p>
           </div>
           <button
             onClick={() => setOpen(!open)}
@@ -366,7 +392,7 @@ function SidePanel({
             {open ? "Hide panel" : "Show panel"}
           </button>
         </div>
-        <div className="mt-2.5 grid gap-1" style={{ gridTemplateColumns: `repeat(${Math.max(1, modes.length)}, minmax(0, 1fr))` }} role="tablist" aria-label="Layer">
+        <div className="grid gap-1 md:mt-2.5" style={{ gridTemplateColumns: `repeat(${Math.max(1, modes.length)}, minmax(0, 1fr))` }} role="tablist" aria-label="Layer">
           {modes.map((m) => (
             <button
               key={m.id}
@@ -555,10 +581,32 @@ function TrafficMode() {
         <Kpi label="Queued" value={`${Math.round(s.stoppedPct * 100)}%`} />
         <Kpi label="Phase changes" value={tr.switches} />
       </div>
-      <label className="mt-3 block text-[12px] text-muted" htmlFor="fleet3d">
+      <p className="eyebrow mb-1 mt-3">Demand</p>
+      <Segmented
+        ariaLabel="Traffic level"
+        value={tr.target <= 45 ? "night" : tr.target >= 150 ? "rush" : "day"}
+        onChange={(v) => tr.setTarget(v === "night" ? 40 : v === "rush" ? 180 : 84)}
+        options={[
+          { id: "night", label: "Quiet" },
+          { id: "day", label: "Normal" },
+          { id: "rush", label: "Rush hour" },
+        ]}
+      />
+      <label className="mt-2 block text-[12px] text-muted" htmlFor="fleet3d">
         Vehicles on the island: {tr.target}
       </label>
-      <input id="fleet3d" type="range" min={0} max={160} step={4} defaultValue={tr.target} onChange={(e) => tr.setTarget(Number(e.target.value))} className="w-full" />
+      <input id="fleet3d" type="range" min={0} max={220} step={4} value={tr.target} onChange={(e) => tr.setTarget(Number(e.target.value))} className="w-full" />
+      <label className="mt-1 block text-[12px] text-muted" htmlFor="speed3d">
+        Speed limit: {Math.round(40 * tr.speedLimit)} km/h
+      </label>
+      <input id="speed3d" type="range" min={0.5} max={1.3} step={0.05} value={tr.speedLimit} onChange={(e) => (tr.speedLimit = Number(e.target.value))} className="w-full" />
+      <label className="mt-1 block text-[12px] text-muted" htmlFor="cycle3d">
+        Signal phase: {tr.cycle} s {tr.adaptive ? "(adaptive maximum ×1.6)" : "(fixed)"}
+      </label>
+      <input id="cycle3d" type="range" min={10} max={40} step={2} value={tr.cycle} onChange={(e) => (tr.cycle = Number(e.target.value))} className="w-full" />
+      <Button size="sm" variant="secondary" className="mt-2 w-full" onClick={() => tr.clearJams()}>
+        Clear jams (tow stuck vehicles)
+      </Button>
       <Toggle checked={tr.adaptive} onChange={(v) => (tr.adaptive = v)} label="Adaptive signals" hint="Serve the longer queue; off = fixed 20 s cycle." />
       <Toggle checked={tr.priorityEnabled} onChange={(v) => (tr.priorityEnabled = v)} label="Emergency green wave" hint="Signals ahead of ambulances turn green; traffic pulls over." />
       <Button

@@ -207,6 +207,12 @@ export class OrbitRig {
     this.tween = { t: 0, dur: seconds ?? THREE.MathUtils.clamp(0.9 + dist / 260, 1, 2.6), from };
   }
 
+  /** Eased zoom in or out by a factor (buttons, keyboard). */
+  zoomBy(f: number) {
+    const target = this.goal.target.clone();
+    this.flyTo(target.x, target.z, this.goal.radius * f, this.goal.phi, this.goal.theta, 0.6);
+  }
+
   /** True while a scripted camera flight is running. */
   get flying() {
     return this.tween !== null;

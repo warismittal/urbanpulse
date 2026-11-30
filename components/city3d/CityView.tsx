@@ -80,7 +80,8 @@ export function CityView({
           const sensors = new SensorLayer(engine, traffic);
           life = new CityLife(engine, traffic);
           // Open on a slow sweep in from high above.
-          engine.rig.flyTo(-60, -90, 330, 0.93, 0.77, 3.2);
+          // Portrait phones need to stand further back to see the whole island.
+          engine.rig.flyTo(-60, -90, window.innerWidth < 768 ? 560 : 330, 0.93, 0.77, 3.2);
           setHandles({ engine, traffic, scenarios, sensors, life: life! });
         },
       });

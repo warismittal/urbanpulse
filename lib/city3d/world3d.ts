@@ -1250,67 +1250,8 @@ class Boats {
     if (centre.length) this.waterY = centre.reduce((a, p) => a + p.y, 0) / centre.length;
     const path = centre.length > 6 ? centre : [new THREE.Vector3(-122, this.waterY, -165), new THREE.Vector3(-122, this.waterY, 48)];
 
-    // Rowing boats with a lantern each, on stretches of the river.
-    const reaches: [number, number][] = [[0.05, 0.42], [0.5, 0.7], [0.76, 0.97]];
-    reaches.forEach(([a, b], i) => {
-      const n = path.length - 1;
-      const seg = path.slice(Math.floor(a * n), Math.max(Math.floor(a * n) + 2, Math.ceil(b * n) + 1));
-      const lateral = (i % 2 ? 1 : -1) * 5;
-      const off = seg.map((p, k) => {
-        const q = seg[Math.min(seg.length - 1, k + 1)];
-        const r = seg[Math.max(0, k - 1)];
-        const dx = q.x - r.x;
-        const dz = q.z - r.z;
-        const l = Math.hypot(dx, dz) || 1;
-        return new THREE.Vector3(p.x + (dz / l) * lateral, p.y, p.z - (dx / l) * lateral);
-      });
-      this.boats.push(this.makeRowboat(off, i));
-    });
-  }
-
-  private makeRowboat(path: THREE.Vector3[], i: number) {
-    const g = new THREE.Group();
-    const wood = "#8a5a33";
-    const dark = "#5c3a20";
-    // Hull: a box pinched to points fore and aft, with a sheer line.
-    const hull = new THREE.BoxGeometry(1.6, 0.6, 4.4, 1, 1, 8);
-    const p = hull.getAttribute("position") as THREE.BufferAttribute;
-    for (let k = 0; k < p.count; k++) {
-      const z = p.getZ(k) / 2.2;
-      const pinch = 1 - Math.abs(z) ** 2.2;
-      p.setX(k, p.getX(k) * (0.15 + 0.85 * pinch) * (p.getY(k) < 0 ? 0.7 : 1));
-      p.setY(k, p.getY(k) + Math.abs(z) ** 2 * 0.25 * (p.getY(k) > 0 ? 1 : 0));
-    }
-    hull.computeVertexNormals();
-    const parts: Part[] = [tint(at(hull, 0, 0.3, 0), wood)];
-    parts.push(tint(at(new THREE.BoxGeometry(1.3, 0.06, 0.35), 0, 0.5, 0.2), dark));
-    parts.push(tint(at(new THREE.BoxGeometry(1.1, 0.06, 0.35), 0, 0.5, -1.2), dark));
-    parts.push(tint(at(new THREE.BoxGeometry(0.06, 1.3, 0.06), 0, 1.15, 1.9), dark)); // lantern post
-    parts.push(tint(at(new THREE.BoxGeometry(0.4, 0.06, 0.06), 0, 1.8, 1.9), dark));
-    // Rower.
-    parts.push(tint(at(new THREE.CylinderGeometry(0.22, 0.26, 0.7, 6), 0, 0.9, 0.1), ["#2f5f9e", "#c43a32", "#3a8f6a"][i % 3]));
-    parts.push(tint(at(new THREE.SphereGeometry(0.18, 6, 5), 0, 1.4, 0.1), "#d9a77e"));
-    parts.push(tint(at(new THREE.ConeGeometry(0.28, 0.2, 8), 0, 1.58, 0.1), "#d8c48a"));
-    const body = new THREE.Mesh(mergeParts(parts), vmat(0.85, 0));
-    body.castShadow = true;
-    g.add(body);
-    const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.22), this.lanternMat);
-    lantern.position.set(0.2, 1.62, 1.9);
-    g.add(lantern);
-    const light = new THREE.PointLight("#ffb44d", 0, 16, 2);
-    light.position.copy(lantern.position);
-    g.add(light);
-    const oars: THREE.Object3D[] = [];
-    for (const s of [-1, 1]) {
-      const pivot = new THREE.Group();
-      pivot.position.set(s * 0.75, 0.75, 0.05);
-      const oar = new THREE.Mesh(mergeParts([tint(at(new THREE.CylinderGeometry(0.04, 0.04, 2.6, 5).rotateZ(Math.PI / 2), s * 1.1, 0, 0), dark), tint(at(new THREE.BoxGeometry(0.6, 0.04, 0.2), s * 2.3, 0, 0), wood)]), vmat(0.8, 0));
-      pivot.add(oar);
-      g.add(pivot);
-      oars.push(pivot);
-    }
-    this.group.add(g);
-    return { obj: g, path, u: Math.random(), dir: 1, speed: 0.9 + i * 0.15, oars, lantern: light, seed: i * 2.3 };
+    // (Rowing boats retired; the river keeps the ferry.)
+    void path;
   }
 
   update(dt: number, night: number, t: number) {
@@ -1348,7 +1289,8 @@ class Boats {
     const ferry = this.engine.boat;
     if (ferry) {
       const s = Math.sin(t * 0.05);
-      ferry.position.z = -60 + s * 95;
+      // Stay on the reach south of the road bridge so the hull never clips a deck.
+      ferry.position.z = -105 + s * 52;
       ferry.rotation.y = Math.cos(t * 0.05) >= 0 ? Math.PI : 0;
       ferry.rotation.z = Math.sin(t * 0.8) * 0.015;
     }
@@ -1429,8 +1371,6 @@ class Horizon {
 
   constructor() {
     // Alpine range round the lake: forested foothills, grey rock, snow on the peaks, softened by haze.
-    let seed = 99;
-    const rnd = () => ((seed = (16807 * seed) % 0x7fffffff) - 1) / 0x7ffffffe;
     const hash = (x: number, y: number, z: number) => {
       const v = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453;
       return v - Math.floor(v);
@@ -1448,50 +1388,73 @@ class Horizon {
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying float vWY;").replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvWY = (modelMatrix * vec4(transformed, 1.0)).y;");
       sh.fragmentShader = sh.fragmentShader
         .replace("#include <common>", "#include <common>\nvarying float vWY;\nuniform vec3 uHaze;")
-        .replace("#include <dithering_fragment>", "#include <dithering_fragment>\nfloat hz = 0.3 + 0.65 * (1.0 - smoothstep(-30.0, 120.0, vWY));\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, clamp(hz, 0.0, 0.97));");
+        .replace("#include <dithering_fragment>", "#include <dithering_fragment>\nfloat hz = 0.2 + 0.72 * (1.0 - smoothstep(-15.0, 170.0, vWY));\ngl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, clamp(hz, 0.0, 0.97));");
     };
-    const peak = (radius: number, height: number) => {
-      const g = new THREE.ConeGeometry(radius, height, 14, 9);
-      g.translate(0, height / 2, 0);
-      const p = g.getAttribute("position") as THREE.BufferAttribute;
-      const col = new Float32Array(p.count * 3);
-      const c = new THREE.Color();
-      for (let i = 0; i < p.count; i++) {
-        const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-        const f = y / height; // 0 base .. 1 summit
-        const n = hash(Math.round(x * 10), Math.round(y * 10), Math.round(z * 10));
-        const jag = 1 + (n - 0.5) * 0.45 * (1 - f * 0.4);
-        p.setXYZ(i, x * jag, y + (f > 0.02 && f < 0.98 ? (n - 0.5) * height * 0.07 : 0), z * jag);
-        const snowLine = 0.55 + (n - 0.5) * 0.18;
-        if (f > snowLine) c.copy(snow);
-        else if (f > 0.2) c.copy(n > 0.5 ? rockC : rockDark).lerp(snow, Math.max(0, (f - snowLine + 0.12) / 0.12) * 0.5);
-        else c.copy(forest).lerp(rockC, f / 0.2);
-        col.set([c.r, c.g, c.b], i * 3);
-      }
-      g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-      g.computeVertexNormals();
-      return g;
+    // Sculpted range: one continuous ring of terrain round the lake, shaped by ridged
+    // multi-octave noise (sharp crests, eroded valleys), coloured by height and slope.
+    const vnoise = (x: number, y: number) => {
+      const xi = Math.floor(x), yi = Math.floor(y);
+      const xf = x - xi, yf = y - yi;
+      const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+      const h = (a: number, b: number) => hash(a, b, 17) * 2 - 1;
+      return (h(xi, yi) * (1 - u) + h(xi + 1, yi) * u) * (1 - v) + (h(xi, yi + 1) * (1 - u) + h(xi + 1, yi + 1) * u) * v;
     };
-    for (let k = 0; k < 22; k++) {
-      const a = (k / 22) * Math.PI * 2 + rnd() * 0.2;
-      const r = 1240 + rnd() * 200;
-      const parts: Part[] = [];
-      const main = 230 + rnd() * 230;
-      parts.push(peak(main * 0.85, main));
-      for (let s2 = 0; s2 < 3; s2++) {
-        const h2 = main * (0.45 + rnd() * 0.35);
-        const g = peak(h2 * 0.95, h2);
-        g.translate((rnd() - 0.5) * main * 1.6, 0, (rnd() - 0.5) * main * 0.8);
-        parts.push(g);
+    const ridged = (x: number, y: number) => {
+      let sum = 0, amp = 0.55, f = 1, w = 1;
+      for (let o = 0; o < 6; o++) {
+        let n = 1 - Math.abs(vnoise(x * f, y * f));
+        n *= n * w; // sharpen crests, and let big ridges control the small ones
+        w = Math.min(1, n * 1.8);
+        sum += n * amp;
+        f *= 2.03;
+        amp *= 0.5;
       }
-      const geo = mergeParts(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
-      geo.computeVertexNormals();
-      const m = new THREE.Mesh(geo, alpMat);
-      m.position.set(CENTER[0] + Math.cos(a) * r, -30, CENTER[2] + Math.sin(a) * r);
-      m.scale.set(0.8, 0.6, 0.8);
-      m.rotation.y = -a + Math.PI / 2;
-      this.group.add(m);
+      return sum;
+    };
+    const R0 = 1020, R1 = 1750, NA = 300, NR = 44;
+    const pos = new Float32Array((NA + 1) * (NR + 1) * 3);
+    const idx: number[] = [];
+    for (let a = 0; a <= NA; a++) {
+      const th = (a / NA) * Math.PI * 2;
+      for (let r = 0; r <= NR; r++) {
+        const t = r / NR;
+        const rad = R0 + (R1 - R0) * Math.pow(t, 0.85);
+        const x = Math.cos(th) * rad, z = Math.sin(th) * rad;
+        // A range that is taller in some directions than others, rising out of the water.
+        const big = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(th * 3 + 1.3)) * (0.7 + 0.3 * Math.sin(th * 7));
+        const env = THREE.MathUtils.smoothstep(t, 0.0, 0.45) * (1 - 0.35 * THREE.MathUtils.smoothstep(t, 0.7, 1));
+        const hgt = -14 + env * big * (56 + 322 * ridged(x / 260 + 11, z / 260 - 7));
+        pos.set([x, hgt, z], (a * (NR + 1) + r) * 3);
+        if (a < NA && r < NR) {
+          const i0 = a * (NR + 1) + r, i1 = (a + 1) * (NR + 1) + r;
+          idx.push(i0, i1, i0 + 1, i1, i1 + 1, i0 + 1);
+        }
+      }
     }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const nrm = geo.getAttribute("normal") as THREE.BufferAttribute;
+    const col = new Float32Array(pos.length);
+    const c = new THREE.Color();
+    const meadow = new THREE.Color("#6f8a52");
+    for (let k = 0; k < pos.length / 3; k++) {
+      const y = pos[k * 3 + 1];
+      const up = nrm.getY(k);
+      const n = hash(Math.round(pos[k * 3]), Math.round(y), Math.round(pos[k * 3 + 2]));
+      const snowLine = 160 + (n - 0.5) * 50;
+      if (y > snowLine && up > 0.5) c.copy(snow);
+      else if (up < 0.72 || y > snowLine - 40) c.copy(n > 0.5 ? rockC : rockDark).lerp(snow, y > snowLine ? 0.35 : 0);
+      else if (y < 30) c.copy(forest).lerp(meadow, n * 0.4);
+      else c.copy(forest).lerp(rockC, Math.min(1, (y - 30) / 110) * 0.6);
+      col.set([c.r, c.g, c.b], k * 3);
+    }
+    geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    alpMat.flatShading = false;
+    const range = new THREE.Mesh(geo, alpMat);
+    range.position.set(CENTER[0], 0, CENTER[2]);
+    this.group.add(range);
     const rockMat = new THREE.MeshStandardMaterial({ color: "#8d8577", roughness: 1, flatShading: true });
 
     // Lighthouse on a headland with a sweeping beam.
@@ -1585,6 +1548,9 @@ export class CityLife {
     engine.carve([FAIR_SQUARE.x0, 0.45, FAIR_SQUARE.z0 - 3, FAIR_SQUARE.x1 + 2, 45, FAIR_SQUARE.z1 + 2], (m) => !/earth|grass|terrain|tree|asphalt|road_paint/.test(m));
     engine.carve([FAIR_SQUARE.x0 + 2, 0.08, FAIR_SQUARE.z0 + 2, FAIR_SQUARE.x1 - 2, 45, FAIR_SQUARE.z1 - 2], (m) => !ground.test(m));
     engine.carve([-40, 1.6, RAIL.z - 2.9, 32, 6, RAIL.z + 3], (m) => /^\.14_0$|^\.2_2$|^\.9_1$/.test(m));
+    // The parked white train at the platform (its body uses the white "road paint" material).
+    engine.carve([-40, 1.7, RAIL.z - 2.9, 32, 6, RAIL.z + 3], (m) => /road_paint|^material_4$/.test(m));
+    engine.carve([-17.5, 1.62, RAIL.z - 1.8, 0.5, 4.8, RAIL.z + 1.9], (m) => !/pavement|terrain|grass|tree|bridge/.test(m));
     this.lamps = new StreetLamps(traffic);
     this.train = new SteamTrain(this.root);
     this.fair = new Fairground(engine);

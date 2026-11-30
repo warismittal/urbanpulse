@@ -96,6 +96,7 @@ export interface Car3 {
   z: number;
   yaw: number;
   pitch: number;
+  born: number;
   priority?: boolean;
   route?: number[];
   routeIdx?: number;
@@ -157,7 +158,11 @@ export class Traffic3D {
   preempt: number[] = [];
   adaptive = true;
   priorityEnabled = true;
-  target = 48;
+  target = 84;
+  /** Speed-limit factor applied to every civilian vehicle (0.5–1.3). */
+  speedLimit = 1;
+  /** Fixed-time cycle (s per phase) when adaptive signals are off; also the adaptive maximum green. */
+  cycle = 20;
   congestion: Float32Array;
   speed: Float32Array;
   stopped: Uint16Array;
@@ -171,6 +176,7 @@ export class Traffic3D {
   private crossings = new Map<number, { s: number; x: number; closed: boolean }[]>();
   private turns = new Map<string, Turn>();
   private conflicts = new Map<string, Set<string>>();
+  private clearAfter = new Map<string, number>();
   private transits: Map<number, string>[] = [];
   private carIndex = new Map<number, Car3>();
   private grid = new Map<number, Car3[]>();
@@ -362,7 +368,11 @@ export class Traffic3D {
         for (const b of list) {
           // Same approach: cars follow each other in, their own sensors keep the spacing.
           if (a === b || a.from === b.from) continue;
-          if (a.to === b.to || sweepSweep(a, b) < 0.25) set.add(b.key);
+          if (a.to === b.to || sweepSweep(a, b) < 0.25) {
+            set.add(b.key);
+            // How far along `a` a car must be before it is clear of `b`'s path (merging paths never clear).
+            this.clearAfter.set(`${a.key}|${b.key}`, a.to === b.to ? Infinity : clearDistance(a, b));
+          }
         }
         this.conflicts.set(a.key, set);
       }
@@ -419,12 +429,20 @@ export class Traffic3D {
   }
 
   /** Lateral position: units run near the centre line, others pull to the kerb — blended out near junctions so paths join smoothly. */
+  /** How far the lateral offsets are blended in at the car's position (0 near junctions, 1 mid-block). */
+  private kerbK(c: Car3) {
+    const e = this.edges[c.edge];
+    const ss = (x: number, a: number, b: number) => Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return ss(c.s, e.s0, e.s0 + 8) * (1 - ss(c.s, e.s1 - 8, e.s1));
+  }
+
   private lat(c: Car3, S = c.s) {
     const e = this.edges[c.edge];
     const ss = (x: number, a: number, b: number) => Math.min(1, Math.max(0, (x - a) / (b - a)));
     const k = ss(S, e.s0, e.s0 + 8) * (1 - ss(S, e.s1 - 8, e.s1));
     if (c.priority) return LANE - 1.2 * k;
-    return LANE + c.aside * ASIDE * k;
+    // Pulled-over cars stay at the kerb right up to the stop line (they only blend in after a turn).
+    return LANE + c.aside * ASIDE * ss(S, e.s0, e.s0 + 8);
   }
 
   /** World position and heading of a car. */
@@ -482,6 +500,7 @@ export class Traffic3D {
       z: 0,
       yaw: 0,
       pitch: 0,
+      born: this.t,
     };
     return car;
   }
@@ -541,7 +560,41 @@ export class Traffic3D {
       this.insert(c);
       return c;
     }
+    // Gates busy: pull a car out of a driveway into a gap mid-block instead.
+    for (let tries = 0; tries < 6; tries++) {
+      const e = this.edges[Math.floor(Math.random() * this.edges.length)];
+      if (this.blocked.has(e.id) || e.s1 - e.s0 < 24) continue;
+      const spec = pickVehicle(Math.random() * 1000);
+      if (spec.type === "bus") continue;
+      const q = this.queues[e.id].map((id) => this.byId(id)!).filter(Boolean);
+      // Candidate positions between consecutive cars (q is ordered front to back).
+      const bounds = [e.s1 - 8, ...q.flatMap((o) => [o.s + o.len / 2, o.s - o.len / 2]), e.s0 + 8];
+      for (let k = 0; k + 1 < bounds.length; k += 2) {
+        const hi = bounds[k] - 7;
+        const lo = bounds[k + 1] + 7;
+        if (hi - lo < spec.length) continue;
+        const sPos = (hi + lo) / 2;
+        const p = this.lanePoint(e.id, sPos);
+        if (this.cars.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < (o.len + spec.length) / 2 + 3)) continue;
+        const c = this.makeCar(e.id, sPos, spec);
+        this.insert(c);
+        return c;
+      }
+    }
     return null;
+  }
+
+  /** Remove every vehicle that has been stuck for more than `seconds` (clears gridlock). */
+  clearJams(seconds = 8) {
+    let n = 0;
+    for (const c of [...this.cars]) {
+      if (!c.unit && c.v < 0.2 && (c.stuck > seconds || c.state === "stop")) {
+        this.remove(c);
+        n++;
+      }
+    }
+    this.ai.towed += n;
+    return n;
   }
 
   /**
@@ -590,7 +643,7 @@ export class Traffic3D {
   }
 
   setTarget(n: number) {
-    this.target = Math.max(0, Math.min(160, Math.round(n)));
+    this.target = Math.max(0, Math.min(220, Math.round(n)));
   }
 
   setBlocked(eids: number[], on: boolean) {
@@ -810,7 +863,7 @@ export class Traffic3D {
     if (cand.length <= 1) return;
     // Close-range check of the whole body (side-swipes from long vehicles turning).
     for (const o of cand) {
-      if (o === c || (c.priority && o.aside > 0.5) || (o.priority && c.aside > 0.5)) continue;
+      if (o === c || (c.priority && o.aside > 0.5 && this.kerbK(o) > 0.85) || (o.priority && c.aside > 0.5 && this.kerbK(c) > 0.85)) continue;
       const rx = o.x - c.x;
       const rz = o.z - c.z;
       if (rx * hx + rz * hz < 0.5 || rx * rx + rz * rz > 144) continue;
@@ -829,8 +882,8 @@ export class Traffic3D {
       if (!f) break;
       for (const o of cand) {
         if (o === c || o.id === lead) continue;
-        if (c.priority && o.aside > 0.5) continue;
-        if (o.priority && c.aside > 0.5) continue;
+        if (c.priority && o.aside > 0.5 && this.kerbK(o) > 0.85) continue;
+        if (o.priority && c.aside > 0.5 && this.kerbK(c) > 0.85) continue;
         // Ignore vehicles behind us.
         const rx = o.x - c.x;
         const rz = o.z - c.z;
@@ -867,7 +920,7 @@ export class Traffic3D {
         if (!c) continue;
         for (let j = k - 1; j >= 0; j--) {
           const o = this.byId(q[j]);
-          if (!o || (c.priority && o.aside > 0.5) || (o.priority && c.aside > 0.5)) continue;
+          if (!o || (c.priority && o.aside > 0.5 && this.kerbK(o) > 0.85) || (o.priority && c.aside > 0.5 && this.kerbK(c) > 0.85)) continue;
           this.leadOf.set(c.id, o.id);
           break;
         }
@@ -886,7 +939,8 @@ export class Traffic3D {
       for (let k = 0; k < q.length; k++) {
         const c = this.byId(q[k]);
         if (!c) continue;
-        const vmax = c.aside > 0.3 ? Math.min(c.vmax, 3.5) : c.vmax;
+        const vbase = c.priority ? c.vmax : c.vmax * this.speedLimit;
+        const vmax = c.aside > 0.3 ? Math.min(vbase, 3.5) : vbase;
         let acc = c.spec.accel * (1 - (c.v / vmax) ** 4);
         let state: Percept = "free";
         let capS = Infinity;
@@ -896,8 +950,8 @@ export class Traffic3D {
         for (let j = k - 1; j >= 0; j--) {
           const o = this.byId(q[j]);
           if (!o) continue;
-          if (c.priority && o.aside > 0.5) continue; // overtaking pulled-over traffic
-          if (o.priority && c.aside > 0.5) continue; // the unit passing us at the kerb
+          if (c.priority && o.aside > 0.5 && this.kerbK(o) > 0.85) continue; // overtaking pulled-over traffic at the kerb
+          if (o.priority && c.aside > 0.5 && this.kerbK(c) > 0.85) continue; // the unit passing us at the kerb
           // Hard limit against every car ahead in the lane, not only the nearest.
           capS = Math.min(capS, o.s - (o.len + c.len) / 2 - 0.4);
           if (!lead) lead = o;
@@ -925,6 +979,18 @@ export class Traffic3D {
                 if (toStop < 1.6 && c.v < 0.6 && c.waitSince < 0) c.waitSince = this.t;
               }
             } else c.reason = null;
+          }
+        }
+
+        // 2a. Pulled over with an emergency unit alongside: hold still until it has passed.
+        if (c.aside > 0.3) {
+          for (const id of q) {
+            const u = this.byId(id);
+            if (u && u.priority && u.s < c.s + (u.len + c.len) / 2 + 2 && u.s > c.s - (u.len + c.len) / 2 - 8) {
+              acc = Math.min(acc, -B_COMF * 1.5);
+              capS = Math.min(capS, c.s);
+              state = "yield";
+            }
           }
         }
 
@@ -1014,7 +1080,7 @@ export class Traffic3D {
         continue;
       }
       if (c.committed && c.s >= e.s1) this.transfer(c);
-      else if (c.stuck > 45 && !c.unit) {
+      else if (c.stuck > 30 && !c.unit) {
         this.ai.towed++;
         this.remove(c);
       }
@@ -1024,7 +1090,7 @@ export class Traffic3D {
 
     // Keep the fleet at its target size.
     const civilians = this.cars.length - this.units.filter((u) => !u.done).length;
-    if (civilians < this.target && Math.random() < dt * 4) this.spawn();
+    if (civilians < this.target && Math.random() < dt * (this.target - civilians > 20 ? 10 : 5)) this.spawn();
     else if (civilians > this.target + 5) {
       const victim = this.cars.find((c) => !c.unit && c.next === -1) ?? this.cars.find((c) => !c.unit && c.v > 0.5);
       if (victim) this.remove(victim);
@@ -1058,7 +1124,8 @@ export class Traffic3D {
     const q2 = this.queues[c.next];
     if (q2.length && this.storage(c.next) >= c.len + 3) {
       const last = this.byId(q2[q2.length - 1]);
-      if (last && last.s - last.len / 2 < nx.s0 + (c.priority ? 1 : c.len + 1.5)) {
+      // Room counts where the last car will be in a moment, if it is moving off.
+      if (last && last.s - last.len / 2 + Math.min(6, last.v * 1.5) < nx.s0 + (c.priority ? 1 : c.len + 1.5)) {
         if (c.reason !== "box") this.ai.boxHeld++;
         // Exit blocked for a while: look for another way round.
         if (!c.unit && c.waitSince >= 0 && this.t - c.waitSince > 12 && (c.stuck % 6) < 0.05) {
@@ -1073,7 +1140,7 @@ export class Traffic3D {
     const mine = this.turns.get(key);
     if (!conf || !mine) return null;
     for (const [oid, k2] of this.transits[n]) {
-      if (oid !== c.id && conf.has(k2)) {
+      if (oid !== c.id && conf.has(k2) && this.stillBlocking(oid, k2, key)) {
         if (c.reason !== "conflict") this.ai.conflictsHeld++;
         return "conflict";
       }
@@ -1113,6 +1180,22 @@ export class Traffic3D {
       }
     }
     return null;
+  }
+
+  /**
+   * Fine-grained reservation: a car inside the junction stops blocking a
+   * crossing movement as soon as its rear has passed the point where the two
+   * paths meet, so the next car can go without waiting for the whole box.
+   */
+  private stillBlocking(oid: number, itsKey: string, myKey: string) {
+    const o = this.byId(oid);
+    if (!o) return false;
+    const clear = this.clearAfter.get(`${itsKey}|${myKey}`);
+    if (clear === undefined || !isFinite(clear)) return true;
+    const t = this.turns.get(itsKey);
+    if (!t || o.edge !== t.to) return true; // not yet into its turn
+    const progress = o.s - (this.edges[t.to].s0 - t.length) - o.len / 2;
+    return progress < clear;
   }
 
   private commit(c: Car3) {
@@ -1177,12 +1260,12 @@ export class Traffic3D {
       }
       if (!ignoreSignal && !c.priority && !this.isGreen(cur)) return "red";
       const conf = this.conflicts.get(`${cur}>${nxt}`);
-      if (conf) for (const [oid, k2] of this.transits[e.to]) if (oid !== c.id && conf.has(k2)) return "conflict";
+      if (conf) for (const [oid, k2] of this.transits[e.to]) if (oid !== c.id && conf.has(k2) && this.stillBlocking(oid, k2, `${cur}>${nxt}`)) return "conflict";
       const n2 = this.edges[nxt];
       const q = this.queues[nxt];
       const room = q.length ? (() => {
         const last = this.byId(q[q.length - 1])!;
-        return last.s - last.len / 2 - n2.s0;
+        return last.s - last.len / 2 + Math.min(6, last.v * 1.5) - n2.s0;
       })() : n2.s1 - n2.s0 + 50;
       if (room - platoon < (c.priority ? 1 : c.len + 1.5)) return "box";
       c.chain.push(nxt);
@@ -1284,7 +1367,7 @@ export class Traffic3D {
       this.near(a.x, a.z, 8, cand);
       for (const b of cand) {
         if (b.id <= a.id) continue;
-        if ((a.priority && b.aside > 0.3) || (b.priority && a.aside > 0.3)) continue;
+        if ((a.priority && b.aside > 0.8 && this.kerbK(b) > 0.85) || (b.priority && a.aside > 0.8 && this.kerbK(a) > 0.85)) continue;
         if (Math.abs(a.y - b.y) > 3) continue;
         const d = capsuleCapsule(a, b) - a.hw - b.hw;
         if (d < minC) minC = d;
@@ -1328,13 +1411,13 @@ export class Traffic3D {
       }
       const el = this.elapsed[n];
       if (!this.adaptive) {
-        if (el >= 20) this.switchPhase(n);
+        if (el >= this.cycle) this.switchPhase(n);
         continue;
       }
       const qNS = this.inn[n].filter((e) => this.edges[e].axis === "ns").reduce((a, e) => a + this.pressure(e), 0);
       const qEW = this.inn[n].filter((e) => this.edges[e].axis === "ew").reduce((a, e) => a + this.pressure(e), 0);
       const [green, red] = this.phase[n] === 0 ? [qNS, qEW] : [qEW, qNS];
-      if (el >= 32 || (el >= 8 && (red > green * 1.5 + 1 || (green === 0 && red > 0)))) this.switchPhase(n);
+      if (el >= this.cycle * 1.6 || (el >= 7 && (red > green * 1.5 + 1 || (green === 0 && red > 0)))) this.switchPhase(n);
     }
   }
 
@@ -1493,7 +1576,9 @@ export class Traffic3D {
       counts.set(t, i + 1);
       tmp.position.set(c.x, c.y, c.z);
       tmp.rotation.set(-c.pitch, c.yaw, 0, "YXZ");
-      tmp.scale.setScalar(1);
+      // New cars grow in over half a second instead of popping into view.
+      const age = Math.min(1, (this.t - c.born) / 0.5);
+      tmp.scale.setScalar(age < 1 ? 0.2 + 0.8 * age * age * (3 - 2 * age) : 1);
       tmp.updateMatrix();
       body.setMatrixAt(i, tmp.matrix);
       body.setColorAt(i, c.color);
@@ -1676,6 +1761,23 @@ function sweepSweep(a: Turn, b: Turn) {
   let m = Infinity;
   for (const s of A) for (const t of B) m = Math.min(m, segSeg(s[0], s[1], s[2], s[3], t[0], t[1], t[2], t[3]));
   return m - 2 * DESIGN_HW;
+}
+
+/** Distance along turn `a` after which a design car no longer touches turn `b`'s swept path. */
+function clearDistance(a: Turn, b: Turn) {
+  const A = turnSegs(a);
+  const B = turnSegs(b);
+  let last = -1;
+  for (let i = 0; i < A.length; i++) {
+    for (const t of B) {
+      if (segSeg(A[i][0], A[i][1], A[i][2], A[i][3], t[0], t[1], t[2], t[3]) - 2 * DESIGN_HW < 0.25) {
+        last = i;
+        break;
+      }
+    }
+  }
+  if (last < 0) return 0;
+  return a.cum[last] + DESIGN_HL + 0.8;
 }
 
 /** Clearance between a car waiting at a stop line (front/back centre points) and a swept turn. */
