@@ -11,6 +11,7 @@ import {
   Plane,
   TrainFront,
   FerrisWheel,
+  Mountain,
   ArrowRight,
   Car,
   Cctv,
@@ -29,7 +30,7 @@ import { CityView, WorldLabels, useCity3D, type PaletteId, type Quality } from "
 import { Segmented, Toggle } from "@/components/common/kit";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
-import { CCTV_NODES, CLOCK_TOWER, FAIR, PALETTES, PLACES, RAIL, ROAD_NODES, RUNWAY } from "@/lib/city3d/config";
+import { ADVENTURE, CCTV_NODES, CLOCK_TOWER, FAIR, PALETTES, PLACES, RAIL, ROAD_NODES, RUNWAY } from "@/lib/city3d/config";
 import { formatHour } from "@/lib/city3d/daynight";
 import type { ScenarioKind3 } from "@/lib/city3d/layers3d";
 import { STATIONS, aqiBand, stationReading } from "@/lib/sim/environment";
@@ -56,6 +57,7 @@ const VIEWS = [
   { id: "river", label: "River", x: -120, z: -40, r: 230, phi: 0.85 },
   { id: "airport", label: "Airport", x: -10, z: -225, r: 190, phi: 0.9 },
   { id: "fair", label: "Fair", x: FAIR.x, z: FAIR.z, r: 80, phi: 1.0 },
+  { id: "adventure", label: "Adventure", x: ADVENTURE.bungee.x + 10, z: ADVENTURE.bungee.z + 20, r: 150, phi: 1.12 },
   { id: "clock", label: "Clock tower", x: CLOCK_TOWER.x, z: CLOCK_TOWER.z, r: 70, phi: 1.12 },
   { id: "rail", label: "Station", x: RAIL.station, z: RAIL.z, r: 120, phi: 1.0 },
   { id: "sea", label: "Horizon", x: -98, z: -106, r: 900, phi: 1.32 },
@@ -493,6 +495,7 @@ function LifeStatus() {
   const rows: { icon: React.ComponentType<{ className?: string }>; label: string; value: string; x: number; z: number; r: number }[] = [
     { icon: TrainFront, label: "Heritage steam train", value: st.train, x: RAIL.station, z: RAIL.z, r: 110 },
     { icon: Plane, label: "Flight AI-27", value: st.plane, x: (RUNWAY.x0 + RUNWAY.x1) / 2, z: RUNWAY.z, r: 200 },
+    { icon: Mountain, label: "Adventure Zone", value: `Paragliding: ${st.adventure.paragliders} in the air · bungee: ${st.adventure.bungee} (${st.adventure.jumps} jumps) · rafting: ${st.adventure.rafting}`, x: ADVENTURE.bungee.x + 10, z: ADVENTURE.bungee.z + 20, r: 150 },
     { icon: Clock, label: "Clock tower", value: `Shows ${formatHour(h.engine.hour)} on all four faces · Swiss flag flying`, x: CLOCK_TOWER.x, z: CLOCK_TOWER.z, r: 70 },
     { icon: FerrisWheel, label: "Riverside Fair", value: `Wheel ${st.fair.wheel.toLowerCase()} · carousel ${st.fair.carousel.toLowerCase()} · ~${st.fair.visitors} visitors`, x: FAIR.x, z: FAIR.z, r: 95 },
   ];

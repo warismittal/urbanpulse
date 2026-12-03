@@ -10,7 +10,7 @@
  * at dusk and go off at dawn.
  */
 import * as THREE from "three";
-import { CENTER, CLOCK_TOWER, FAIR, FAIR_SQUARE, PLACES, RAIL, RUNWAY } from "./config";
+import { ADVENTURE, CENTER, CLOCK_TOWER, FAIR, FAIR_SQUARE, PLACES, RAIL, RUNWAY } from "./config";
 import type { CityEngine } from "./engine";
 import type { Traffic3D } from "./traffic3d";
 import { mergeParts } from "./vehicles";
@@ -1219,6 +1219,361 @@ class ClockTower {
   }
 }
 
+
+/* ========================================================= adventure zone */
+
+const SKIN = ["#d9a77e", "#b9825b", "#8d5a3c", "#f0c9a5"];
+const GEAR = ["#e8261c", "#f2c230", "#2fa3a0", "#2f5f9e", "#ff7a2f", "#7d4fa3"];
+
+function person(shirt: string, helmet?: string): THREE.BufferGeometry {
+  const parts: Part[] = [
+    tint(at(new THREE.CylinderGeometry(0.2, 0.24, 0.75, 6), 0, 0.38, 0), shirt),
+    tint(at(new THREE.SphereGeometry(0.17, 8, 6), 0, 0.92, 0), SKIN[Math.floor(Math.random() * SKIN.length)]),
+  ];
+  if (helmet) parts.push(tint(at(new THREE.SphereGeometry(0.2, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), 0, 0.97, 0), helmet));
+  return mergeParts(parts);
+}
+
+/** Bungee tower on the riverbank: climb, free fall, rebound on the cord, winch back up. */
+class Bungee {
+  group = new THREE.Group();
+  private jumper: THREE.Group;
+  private cord: THREE.Mesh;
+  private top: number;
+  private tip = new THREE.Vector3();
+  private t = 0;
+  private y = 0;
+  private v = 0;
+  phase: "ready" | "fall" | "bounce" | "winch" = "ready";
+  jumps = 0;
+  readonly cycle = 30;
+
+  constructor(engine: CityEngine) {
+    const { x, z, armTo } = ADVENTURE.bungee;
+    const base = engine.surfaceY(x, z, (m) => !/tree|forest/.test(m), 10) ?? -2;
+    this.top = base + 42;
+    this.group.position.set(x, 0, z);
+    const steel = "#d23b2f";
+    const P: Part[] = [];
+    const H = this.top - base;
+    // Four-legged lattice tower with cross bracing every 6 m.
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) P.push(tint(at(new THREE.BoxGeometry(0.35, H, 0.35), sx * 2.2, base + H / 2, sz * 2.2), steel));
+    for (let y = base + 3; y < this.top; y += 6) {
+      for (const [w, d] of [[4.6, 0.2], [0.2, 4.6]] as [number, number][]) for (const s2 of [-1, 1]) {
+        const b = new THREE.BoxGeometry(w, 0.18, d);
+        b.translate(w > 1 ? 0 : s2 * 2.2, y, w > 1 ? s2 * 2.2 : 0);
+        P.push(tint(b, steel));
+        const diag = new THREE.BoxGeometry(w > 1 ? 6.5 : 0.15, 0.15, w > 1 ? 0.15 : 6.5);
+        if (w > 1) diag.rotateZ(Math.atan2(6, 4.4) * s2);
+        else diag.rotateX(Math.atan2(6, 4.4) * s2);
+        diag.translate(w > 1 ? 0 : s2 * 2.2, y + 3, w > 1 ? s2 * 2.2 : 0);
+        P.push(tint(diag, steel));
+      }
+    }
+    // Jump platform and boom out over the river, with a railing and a zigzag stair.
+    const reach = armTo - x;
+    P.push(tint(at(new THREE.BoxGeometry(6, 0.4, 6), 0, this.top, 0), "#3a3f44"));
+    P.push(tint(at(new THREE.BoxGeometry(Math.abs(reach), 0.6, 1.6), reach / 2, this.top + 0.1, 0), "#3a3f44"));
+    P.push(tint(at(new THREE.BoxGeometry(Math.abs(reach), 0.08, 0.08), reach / 2, this.top + 1.1, 0.8), "#e8e4dc"));
+    P.push(tint(at(new THREE.BoxGeometry(Math.abs(reach), 0.08, 0.08), reach / 2, this.top + 1.1, -0.8), "#e8e4dc"));
+    P.push(tint(at(new THREE.BoxGeometry(0.4, 2.6, 0.4), reach, this.top + 1.4, 0), steel)); // cord gantry
+    P.push(tint(at(new THREE.BoxGeometry(2.4, 0.3, 0.4), reach - 1, this.top + 2.7, 0), steel));
+    for (let y = base + 1; y < this.top - 1; y += 3) {
+      const st = new THREE.BoxGeometry(1.2, 0.12, 3.6);
+      st.rotateX(((y / 3) % 2 ? 1 : -1) * 0.7);
+      st.translate(-2.9, y + 1.5, 0);
+      P.push(tint(st, "#8a8f94"));
+    }
+    // Landing pontoon on the water.
+    P.push(tint(at(new THREE.BoxGeometry(5, 0.6, 3), reach + 3, ADVENTURE.water + 0.2, 4), "#f2c230"));
+    const tower = new THREE.Mesh(mergeParts(P), vmat(0.5, 0.4));
+    tower.castShadow = true;
+    this.group.add(tower);
+    // Banner on the tower.
+    const banner = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.6), new THREE.MeshStandardMaterial({ color: "#ffd36b", side: THREE.DoubleSide }));
+    banner.position.set(0, this.top - 4, 2.32);
+    this.group.add(banner);
+    this.tip.set(reach - 2, this.top + 2.5, 0);
+    this.jumper = new THREE.Group();
+    const body = new THREE.Mesh(person("#ff7a2f", "#f2c230"), vmat(0.7, 0));
+    body.rotation.z = Math.PI; // head first
+    this.jumper.add(body);
+    this.group.add(this.jumper);
+    const cg = new THREE.CylinderGeometry(0.05, 0.05, 1, 5);
+    cg.translate(0, -0.5, 0);
+    this.cord = new THREE.Mesh(cg, new THREE.MeshStandardMaterial({ color: "#1d1d1f" }));
+    this.cord.position.copy(this.tip);
+    this.group.add(this.cord);
+    this.y = this.top + 0.5;
+  }
+
+  update(dt: number) {
+    const L = 29; // unstretched cord
+    const k = 2.4; // spring rate per kg-ish
+    this.t += dt;
+    const anchorY = this.tip.y;
+    if (this.phase === "ready") {
+      this.y = this.top + 0.5;
+      this.jumper.rotation.z = 0;
+      if (this.t > 6) {
+        this.phase = "fall";
+        this.v = 0;
+        this.t = 0;
+        this.jumps++;
+      }
+    } else if (this.phase === "fall" || this.phase === "bounce") {
+      const stretch = anchorY - this.y - L;
+      let a = -9.81;
+      if (stretch > 0) a += k * stretch;
+      a -= this.v * (this.phase === "bounce" ? 0.35 : 0.05); // air and cord damping
+      this.v += a * dt;
+      this.y += this.v * dt;
+      if (stretch > 0) this.phase = "bounce";
+      this.y = Math.max(this.y, ADVENTURE.water + 1.2);
+      this.jumper.rotation.z = Math.PI * Math.min(1, this.t * 1.5);
+      if (this.phase === "bounce" && this.t > 12) {
+        this.phase = "winch";
+        this.t = 0;
+      }
+    } else {
+      // Winched back up to the boom.
+      this.y = Math.min(this.top + 0.5, this.y + dt * 2.4);
+      this.jumper.rotation.z = Math.PI * (1 - Math.min(1, this.t / 4));
+      if (this.y >= this.top + 0.4 && this.t > 4) {
+        this.phase = "ready";
+        this.t = 0;
+      }
+    }
+    const jx = this.phase === "ready" ? this.tip.x - 1.5 : this.tip.x;
+    this.jumper.position.set(jx, this.y, 0);
+    const len = Math.max(0.1, anchorY - (this.y + (this.jumper.rotation.z > 1.5 ? 0 : 1)));
+    this.cord.scale.set(1, this.phase === "ready" ? 1.2 : len, 1);
+    this.cord.visible = true;
+  }
+
+  get status() {
+    return this.phase === "ready" ? "jumper on the platform" : this.phase === "fall" ? "free fall!" : this.phase === "bounce" ? "bouncing on the cord" : "winching back up";
+  }
+}
+
+/** Inflatable rafts with paddlers running the rapids down to the river mouth. */
+class Rafting {
+  group = new THREE.Group();
+  private rafts: { obj: THREE.Group; paddles: THREE.Object3D[]; z: number; lane: number; speed: number; seed: number }[] = [];
+  private foam: THREE.Mesh[] = [];
+  private rapids = [-62, -96, -132];
+
+  constructor() {
+    const { x, z0 } = ADVENTURE.raft;
+    const W = ADVENTURE.water;
+    // White-water patches where the river runs over rocks.
+    const foamMat = new THREE.MeshBasicMaterial({ map: softTexture(64), color: "#ffffff", transparent: true, opacity: 0.55, depthWrite: false });
+    const rockMat = new THREE.MeshStandardMaterial({ color: "#6d6a64", roughness: 1, flatShading: true });
+    for (const rz of this.rapids) {
+      for (let k = 0; k < 5; k++) {
+        const f = new THREE.Mesh(new THREE.PlaneGeometry(9, 5), foamMat);
+        f.rotation.x = -Math.PI / 2;
+        f.position.set(x + (k - 2) * 3.2, W + 0.08, rz + (k % 2) * 2);
+        this.foam.push(f);
+        this.group.add(f);
+      }
+      for (let k = 0; k < 4; k++) {
+        const r = new THREE.Mesh(new THREE.IcosahedronGeometry(0.9 + (k % 2) * 0.5, 0), rockMat);
+        r.position.set(x + (k - 1.5) * 4.6 + (k % 2 ? 1 : -1), W + 0.1, rz + (k % 3) - 1);
+        r.scale.y = 0.6;
+        this.group.add(r);
+      }
+    }
+    for (let i = 0; i < 3; i++) {
+      const g = new THREE.Group();
+      const raftCol = ["#f2c230", "#e8261c", "#2f5f9e"][i];
+      // Tube hull: a squashed torus, with a floor.
+      const tube = new THREE.TorusGeometry(1.3, 0.38, 8, 20);
+      tube.rotateX(Math.PI / 2);
+      tube.scale(1, 1, 2.2);
+      const hull = new THREE.Mesh(mergeParts([tint(tube, raftCol), tint(at(new THREE.BoxGeometry(2.2, 0.1, 5.0), 0, -0.2, 0), "#2c2c30")]), vmat(0.6, 0));
+      g.add(hull);
+      const paddles: THREE.Object3D[] = [];
+      for (let k = 0; k < 6; k++) {
+        const side = k % 2 ? 1 : -1;
+        const row = Math.floor(k / 2) - 1;
+        const p = new THREE.Mesh(person(GEAR[(k + i) % GEAR.length], "#ffffff"), vmat(0.7, 0));
+        p.position.set(side * 0.95, -0.05, row * 1.5);
+        p.scale.setScalar(0.85);
+        g.add(p);
+        const pivot = new THREE.Group();
+        pivot.position.set(side * 1.25, 0.6, row * 1.5);
+        const paddle = new THREE.Mesh(mergeParts([tint(at(new THREE.CylinderGeometry(0.03, 0.03, 1.6, 5), 0, -0.4, 0), "#2c2c30"), tint(at(new THREE.BoxGeometry(0.22, 0.45, 0.05), 0, -1.2, 0), "#f2c230")]), vmat(0.6, 0));
+        pivot.add(paddle);
+        pivot.rotation.z = side * 0.5;
+        g.add(pivot);
+        paddles.push(pivot);
+      }
+      this.group.add(g);
+      this.rafts.push({ obj: g, paddles, z: z0 - i * 40, lane: (i - 1) * 4, speed: 3.2 + i * 0.4, seed: i * 2.1 });
+    }
+  }
+
+  update(dt: number, t: number) {
+    const { x, z0, z1 } = ADVENTURE.raft;
+    const W = ADVENTURE.water;
+    for (const f of this.foam) (f.material as THREE.MeshBasicMaterial).opacity = 0.42 + Math.sin(t * 3 + f.position.x) * 0.12;
+    for (const r of this.rafts) {
+      const rough = this.rapids.reduce((a, rz) => Math.max(a, 1 - Math.min(1, Math.abs(r.z - rz) / 9)), 0);
+      r.z -= r.speed * (1 + rough * 0.6) * dt; // downstream, towards the river mouth
+      if (r.z < z1) r.z = z0 + 10;
+      const sway = Math.sin(t * 0.4 + r.seed) * 3 + Math.sin(t * 2.1 + r.seed) * rough * 1.6;
+      r.obj.position.set(x + r.lane + sway, W + 0.45 + Math.sin(t * 6 + r.seed) * 0.12 * (0.3 + rough), r.z);
+      r.obj.rotation.set(Math.sin(t * 5 + r.seed) * 0.12 * rough, Math.PI + Math.sin(t * 0.7 + r.seed) * (0.15 + rough * 0.5), Math.sin(t * 4.3 + r.seed) * 0.1 * (0.3 + rough));
+      r.paddles.forEach((p, k) => (p.rotation.x = Math.sin(t * 3.2 + (k % 2) * 0.4) * 0.7));
+      r.obj.visible = r.z < z0 + 2;
+    }
+  }
+
+  get status() {
+    const inRapids = this.rafts.some((r) => this.rapids.some((rz) => Math.abs(r.z - rz) < 8));
+    return inRapids ? "a raft is in the rapids" : `${this.rafts.length} rafts on the river`;
+  }
+}
+
+/** Paragliders launching off the mountain ridges and spiralling down to the landing field. */
+class Paragliders {
+  group = new THREE.Group();
+  private gliders: { obj: THREE.Group; canopy: THREE.Mesh; from: THREE.Vector3; t: number; dur: number; wait: number; seed: number; prev: THREE.Vector3; roll: number; yaw: number }[] = [];
+  private ground: number;
+
+  constructor(engine: CityEngine) {
+    const { x, z } = ADVENTURE.landing;
+    this.ground = engine.surfaceY(x, z, () => true, 30) ?? 5;
+    // Landing field: windsock and a target circle.
+    const field = new THREE.Mesh(new THREE.RingGeometry(3, 4, 32), new THREE.MeshBasicMaterial({ color: "#ff7a2f", side: THREE.DoubleSide }));
+    field.rotation.x = -Math.PI / 2;
+    field.position.set(x, this.ground + 0.08, z);
+    this.group.add(field);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 5, 6), new THREE.MeshStandardMaterial({ color: "#e8e4dc" }));
+    pole.position.set(x + 7, this.ground + 2.5, z);
+    const sock = new THREE.Mesh(new THREE.ConeGeometry(0.4, 1.8, 10, 1, true).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: "#ff5a1f", side: THREE.DoubleSide }));
+    sock.position.set(x + 8, this.ground + 4.8, z);
+    this.group.add(pole, sock);
+
+    for (let i = 0; i < 5; i++) {
+      const g = new THREE.Group();
+      // Canopy: a curved, ribbed wing; lines to a pilot in a harness.
+      const arc = new THREE.CylinderGeometry(4.5, 4.5, 2.6, 18, 1, true, -1.0, 2.0);
+      arc.rotateZ(Math.PI / 2);
+      arc.scale(1, 0.55, 1);
+      const col = new Float32Array(arc.getAttribute("position").count * 3);
+      const p = arc.getAttribute("position") as THREE.BufferAttribute;
+      const a = new THREE.Color(GEAR[i % GEAR.length]);
+      const b = new THREE.Color("#ffffff");
+      for (let k = 0; k < p.count; k++) {
+        const band = Math.floor((Math.atan2(p.getZ(k), p.getY(k)) + 1.2) * 4) % 2;
+        const c = band ? a : b;
+        col.set([c.r, c.g, c.b], k * 3);
+      }
+      arc.setAttribute("color", new THREE.BufferAttribute(col, 3));
+      const canopy = new THREE.Mesh(arc, new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.7 }));
+      canopy.position.y = 6.2;
+      canopy.castShadow = true;
+      g.add(canopy);
+      const lines: Part[] = [];
+      for (const lx of [-3.4, -1.6, 1.6, 3.4]) {
+        const len = Math.hypot(lx, 5);
+        const l = new THREE.CylinderGeometry(0.015, 0.015, len, 3);
+        l.rotateZ(Math.atan2(lx, 5));
+        l.translate(lx / 2, 3.6 - 1.1, 0);
+        lines.push(tint(l, "#dddddd"));
+      }
+      g.add(new THREE.Mesh(mergeParts(lines), new THREE.MeshBasicMaterial({ vertexColors: true })));
+      const pilot = new THREE.Mesh(person(GEAR[(i + 2) % GEAR.length], "#1d1d1f"), vmat(0.7, 0));
+      pilot.position.y = -0.4;
+      g.add(pilot);
+      this.group.add(g);
+      this.gliders.push({ obj: g, canopy, from: new THREE.Vector3(), t: 0, dur: 1, wait: i * 22, seed: i * 1.7 + 0.3, prev: new THREE.Vector3(), roll: 0, yaw: 0 });
+    }
+  }
+
+  private launch(gl: (typeof this.gliders)[number]) {
+    // Launch from the ridges to the north-west, west or north of the island.
+    const a = Math.PI * (0.95 + Math.random() * 0.65);
+    gl.from.set(CENTER[0] + Math.cos(a) * 1030, 190 + Math.random() * 60, CENTER[2] + Math.sin(a) * 1030);
+    gl.t = 0;
+    gl.dur = 110 + Math.random() * 40;
+    gl.prev.copy(gl.from);
+  }
+
+  update(dt: number, t: number) {
+    const L = new THREE.Vector3(ADVENTURE.landing.x, this.ground, ADVENTURE.landing.z);
+    for (const gl of this.gliders) {
+      if (gl.wait > 0) {
+        gl.wait -= dt;
+        gl.obj.visible = false;
+        if (gl.wait <= 0) this.launch(gl);
+        continue;
+      }
+      gl.t += dt;
+      const u = Math.min(1, gl.t / gl.dur);
+      gl.obj.visible = true;
+      // Glide line towards the field, weaving S-turns and circling in thermals, flaring at the end.
+      const base = gl.from.clone().lerp(L, u * u * (3 - 2 * u) * 0.92 + u * 0.08);
+      const dir = L.clone().sub(gl.from).setY(0).normalize();
+      const side = new THREE.Vector3(-dir.z, 0, dir.x);
+      const weave = Math.sin(u * Math.PI * 5 + gl.seed) * 70 * (1 - u) * (1 - u);
+      const thermal = u < 0.6 ? 25 * (1 - u) : 0;
+      const pos = base.addScaledVector(side, weave);
+      pos.x += Math.cos(t * 0.35 + gl.seed) * thermal;
+      pos.z += Math.sin(t * 0.35 + gl.seed) * thermal;
+      const h = (gl.from.y - this.ground) * (1 - u) ** 1.35 + this.ground + 1.0;
+      pos.y = h;
+      const d = pos.clone().sub(gl.prev);
+      if (d.lengthSq() > 1e-6) {
+        const yaw = Math.atan2(d.x, d.z);
+        let dy = yaw - gl.yaw;
+        dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+        gl.yaw += dy * Math.min(1, dt * 3);
+        gl.roll += (THREE.MathUtils.clamp(-dy / Math.max(dt, 1e-3) * 0.6, -0.45, 0.45) - gl.roll) * Math.min(1, dt * 2);
+      }
+      gl.prev.copy(pos);
+      gl.obj.position.copy(pos);
+      gl.obj.rotation.set(0, gl.yaw, gl.roll, "YXZ");
+      // Touchdown: the wing deflates onto the grass, then the pilot packs up.
+      const landed = gl.t - gl.dur;
+      gl.canopy.scale.set(1, landed > 0 ? Math.max(0.05, 1 - landed / 2) : 1, 1);
+      gl.canopy.position.y = landed > 0 ? Math.max(0.3, 6.2 - landed * 3) : 6.2;
+      if (landed > 8) {
+        gl.wait = 8 + Math.random() * 20;
+        gl.canopy.scale.set(1, 1, 1);
+        gl.canopy.position.y = 6.2;
+      }
+    }
+  }
+
+  get airborne() {
+    return this.gliders.filter((g) => g.wait <= 0 && g.t < g.dur).length;
+  }
+}
+
+class AdventureZone {
+  group = new THREE.Group();
+  bungee: Bungee;
+  rafting: Rafting;
+  gliders: Paragliders;
+  constructor(engine: CityEngine) {
+    this.bungee = new Bungee(engine);
+    this.rafting = new Rafting();
+    this.gliders = new Paragliders(engine);
+    this.group.add(this.bungee.group, this.rafting.group, this.gliders.group);
+  }
+  update(dt: number, t: number) {
+    this.bungee.update(dt);
+    this.rafting.update(dt, t);
+    this.gliders.update(dt, t);
+  }
+  get status() {
+    return { paragliders: this.gliders.airborne, bungee: this.bungee.status, jumps: this.bungee.jumps, rafting: this.rafting.status };
+  }
+}
+
 /* ================================================================= boats */
 
 class Boats {
@@ -1534,6 +1889,7 @@ export class CityLife {
   airliner: Airliner | null = null;
   fair: Fairground;
   clock: ClockTower;
+  adventure: AdventureZone;
   boats: Boats;
   birds: Birds;
   horizon: Horizon;
@@ -1555,10 +1911,11 @@ export class CityLife {
     this.train = new SteamTrain(this.root);
     this.fair = new Fairground(engine);
     this.clock = new ClockTower(engine);
+    this.adventure = new AdventureZone(engine);
     this.boats = new Boats(engine);
     this.birds = new Birds();
     this.horizon = new Horizon();
-    this.root.add(this.lamps.group, this.train.group, this.fair.group, this.clock.group, this.boats.group, this.birds.group, this.horizon.group);
+    this.root.add(this.lamps.group, this.train.group, this.fair.group, this.clock.group, this.adventure.group, this.boats.group, this.birds.group, this.horizon.group);
     if (engine.plane) {
       this.airliner = new Airliner(engine.plane);
       this.root.add(this.airliner.group);
@@ -1595,6 +1952,7 @@ export class CityLife {
     this.airliner?.update(dt, n, t);
     this.fair.update(dt, n, t);
     this.clock.update(this.engine.hour, n, t);
+    this.adventure.update(dt, t);
     this.boats.update(dt, n, t);
     this.birds.update(dt, n, t);
     this.horizon.update(dt, n, t, (this.engine.scene.fog as THREE.Fog | null)?.color);
@@ -1606,6 +1964,7 @@ export class CityLife {
       train: this.train.status,
       plane: this.airliner?.status ?? "—",
       fair: this.fair.status,
+      adventure: this.adventure.status,
       lamps: this.lamps.count,
       crossingClosed: this.crossings.some((c) => c.closed),
     };

@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import { useAuth } from "@/lib/auth/auth-context";
 import { canOpen } from "@/lib/auth/roles";
-import { FAIR, PLACES, RAIL, RUNWAY } from "@/lib/city3d/config";
+import { ADVENTURE, FAIR, PLACES, RAIL, RUNWAY } from "@/lib/city3d/config";
 import { cn } from "@/lib/utils";
 
 interface Command {
@@ -75,6 +75,7 @@ export function CommandPalette() {
       { label: "Vintage film look", hint: "3D", run: in3d({ type: "film" }), path: "/" },
       { label: "Show vehicle perception (edge AI)", hint: "3D traffic", run: in3d({ type: "mode", value: "traffic" }), path: "/" },
       { label: "Dispatch an ambulance", hint: "3D traffic", run: in3d({ type: "ambulance" }), path: "/" },
+      { label: "Go to the Adventure Zone (bungee, rafting, paragliding)", hint: "3D", run: in3d({ type: "fly", x: ADVENTURE.bungee.x + 10, z: ADVENTURE.bungee.z + 20, r: 150 }), path: "/" },
       { label: "Go to the fairground", hint: "3D", run: in3d({ type: "fly", x: FAIR.x, z: FAIR.z, r: 95 }), path: "/" },
       { label: "Go to the railway station", hint: "3D", run: in3d({ type: "fly", x: RAIL.station, z: RAIL.z, r: 120 }), path: "/" },
       { label: "Go to the runway", hint: "3D", run: in3d({ type: "fly", x: (RUNWAY.x0 + RUNWAY.x1) / 2, z: RUNWAY.z, r: 190 }), path: "/" },

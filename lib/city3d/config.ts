@@ -242,6 +242,7 @@ export const PLACES: Place[] = [
   { id: "shelter-school", name: "Riverside School Shelter", kind: "shelter", x: -20.5, z: 0, height: 10 },
   { id: "park", name: "Forest Park", kind: "park", x: -205, z: -100, height: 10 },
   { id: "fair", name: "Riverside Fair", kind: "park", x: -49, z: 7, height: 16 },
+  { id: "adventure", name: "Adventure Zone", kind: "park", x: -160, z: -105, height: 42 },
   { id: "clock", name: "Clock Tower", kind: "civic", x: -62, z: -6, height: 40 },
 ];
 
@@ -260,6 +261,17 @@ export const FAIR = { x: -49, z: 7, scale: 0.58 };
 export const FAIR_SQUARE = { x0: -66, x1: -38, z0: -10, z1: 20 };
 /** Clock tower on the north-west corner of the square. */
 export const CLOCK_TOWER = { x: -62, z: -6 };
+/**
+ * Adventure zone on the west bank of the river: a bungee tower reaching out over
+ * the water, a rafting run down to the river mouth, and a paragliding landing
+ * field by the farm (gliders launch from the mountain ridges).
+ */
+export const ADVENTURE = {
+  bungee: { x: -167, z: -118, armTo: -151 },
+  raft: { x: -142, z0: -44, z1: -160 },
+  landing: { x: -210, z: -46 },
+  water: -8.1,
+};
 /** CCTV poles on junctions. */
 export const CCTV_NODES: { node: number; name: string }[] = [
   { node: 3, name: "Civic Lane × Terminal Ave" },
