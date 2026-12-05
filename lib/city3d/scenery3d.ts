@@ -1071,7 +1071,7 @@ function adSport(c: CanvasRenderingContext2D, w: number, h: number) {
   c.fillText("STRYD", w / 2, h - 30);
 }
 
-function adGym(c: CanvasRenderingContext2D, w: number, h: number) {
+export function adGym(c: CanvasRenderingContext2D, w: number, h: number) {
   // Moody black-and-white: a single lamp on a bare wall.
   c.fillStyle = "#151515";
   c.fillRect(0, 0, w, h);
@@ -1180,7 +1180,7 @@ function adGym(c: CanvasRenderingContext2D, w: number, h: number) {
   c.fillText("STRENGTH CLUB  ·  5 AM – 11 PM  ·  HARBOUR GRAND L1", w / 2, h - 55);
 }
 
-function adLatte(c: CanvasRenderingContext2D, w: number, h: number) {
+export function adLatte(c: CanvasRenderingContext2D, w: number, h: number) {
   const bg = c.createLinearGradient(0, 0, w, h);
   bg.addColorStop(0, "#9b2b2c");
   bg.addColorStop(1, "#5e1416");
@@ -1292,7 +1292,7 @@ function adLatte(c: CanvasRenderingContext2D, w: number, h: number) {
   c.fillText("ORDER NOW", w * 0.62, h - 86);
 }
 
-function adBeauty(c: CanvasRenderingContext2D, w: number, h: number) {
+export function adBeauty(c: CanvasRenderingContext2D, w: number, h: number) {
   const g = c.createLinearGradient(0, 0, w, h);
   g.addColorStop(0, "#f9c7d2");
   g.addColorStop(1, "#f3a6b8");
@@ -1347,7 +1347,7 @@ function adBeauty(c: CanvasRenderingContext2D, w: number, h: number) {
   c.fillText("good skin · good mood · good day", w / 2, h - 46);
 }
 
-function adFashion(c: CanvasRenderingContext2D, w: number, h: number) {
+export function adFashion(c: CanvasRenderingContext2D, w: number, h: number) {
   c.fillStyle = "#efe6d8";
   c.fillRect(0, 0, w, h);
   c.fillStyle = "#e2d3bb";
@@ -1395,7 +1395,7 @@ function adFashion(c: CanvasRenderingContext2D, w: number, h: number) {
   c.fillText("Harbour Grand Arcade · Level 2", w * 0.41, 290);
 }
 
-function adCafe(c: CanvasRenderingContext2D, w: number, h: number) {
+export function adCafe(c: CanvasRenderingContext2D, w: number, h: number) {
   c.fillStyle = "#26282b";
   c.fillRect(0, 0, w, h);
   // Rattan pendant lamps with glowing globes.
@@ -1439,7 +1439,7 @@ function adCafe(c: CanvasRenderingContext2D, w: number, h: number) {
   c.fillText("coffee · small plates · late nights", w * 0.66, h * 0.96);
 }
 
-function adFood(c: CanvasRenderingContext2D, w: number, h: number) {
+export function adFood(c: CanvasRenderingContext2D, w: number, h: number) {
   c.fillStyle = "#b9876a";
   c.fillRect(0, 0, w, h);
   const plate = (x: number, y: number, r: number) => {

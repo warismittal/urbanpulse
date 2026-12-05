@@ -1,12 +1,14 @@
 /**
  * New Town: a district on reclaimed land east of the harbour, joined to
  * Market Street by a causeway. A grid of avenues with sidewalks, crossings and
- * lamps; blocks of mid-rise and tower buildings in the city's own facade
- * materials (so they follow the palettes and light up at night); a park with a
- * fountain; parked cars; a seawall promenade.
+ * lamps (with festival banners); a seawall promenade; Central Park with its
+ * fountain; and purpose-built blocks from amenities3d — Harbour Square Mall, the
+ * Azure Bay and Seabreeze hotels, a school, a playway, a plant nursery and a
+ * sports park — with billboards and bus shelters.
  */
 import * as THREE from "three";
 import type { CityEngine } from "./engine";
+import { Amenities, type LampSpot, MatBatch } from "./amenities3d";
 import { at, tint, type Part } from "./parts";
 import { buildVehicle, mergeParts } from "./vehicles";
 
@@ -16,19 +18,8 @@ const NS = [98, 145, 192]; // north–south street centrelines (x)
 const ROAD = 10;
 const WALK = 3;
 
-const FACADES = ["m_facade_pink", "m_facade_beige", "m_facade_sage", "m_facade_lavender", "m_facade_blue", "m_facade_orange"];
 
-class Batch {
-  parts = new Map<string, Part[]>();
-  add(mat: string, g: Part) {
-    let list = this.parts.get(mat);
-    if (!list) this.parts.set(mat, (list = []));
-    list.push(g);
-  }
-  box(mat: string, w: number, h: number, d: number, x: number, y: number, z: number) {
-    this.add(mat, tint(at(new THREE.BoxGeometry(w, h, d), x, y, z), "#ffffff"));
-  }
-}
+type Batch = MatBatch;
 
 export class NewTown {
   group = new THREE.Group();
@@ -36,11 +27,13 @@ export class NewTown {
   meshes: THREE.Mesh[] = [];
   private lampMat = new THREE.MeshBasicMaterial({ color: "#ffe2a8", toneMapped: false });
   private fountain: THREE.Mesh[] = [];
+  /** Mall, hotels, school, playway, nursery, sports park, billboards. */
+  amenities: Amenities;
 
   constructor(engine: CityEngine) {
     let seed = 2207;
     const rnd = () => ((seed = (16807 * seed) % 0x7fffffff) - 1) / 0x7ffffffe;
-    const B = new Batch();
+    const B = new MatBatch();
     const { x0, x1, z0, z1 } = NEWTOWN;
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
 
@@ -113,13 +106,15 @@ export class NewTown {
 
     // Street lamps every ~18 m on alternate sides.
     const lamps: Part[] = [];
-    const lamp = (x: number, z: number, ox: number, oz: number) => {
+    const spots: LampSpot[] = [];
+    const lamp = (x: number, z: number, ox: number, oz: number, banner = false) => {
+      if (banner) spots.push({ x, z, ox, oz });
       B.box("m_white_trim", 0.16, 6, 0.16, x, 3, z);
       B.box("m_white_trim", Math.abs(ox) > 0 ? 1.4 : 0.12, 0.12, Math.abs(oz) > 0 ? 1.4 : 0.12, x + ox * 0.7, 6, z + oz * 0.7);
       lamps.push(tint(at(new THREE.BoxGeometry(0.5, 0.14, 0.5), x + ox * 1.3, 5.9, z + oz * 1.3), "#fff"));
     };
-    for (const z of [...EW]) for (let x = ex0 + 6, k = 0; x < ex1 - 4; x += 18, k++) if (!NS.some((n) => Math.abs(n - x) < 8)) lamp(x, z + (k % 2 ? 1 : -1) * (ROAD / 2 + 0.6), 0, k % 2 ? -1 : 1);
-    for (const x of NS) for (let z = nz0 + 6, k = 0; z < nz1 - 4; z += 18, k++) if (!EW.some((e) => Math.abs(e - z) < 8)) lamp(x + (k % 2 ? 1 : -1) * (ROAD / 2 + 0.6), z, k % 2 ? -1 : 1, 0);
+    for (const z of [...EW]) for (let x = ex0 + 6, k = 0; x < ex1 - 4; x += 18, k++) if (!NS.some((n) => Math.abs(n - x) < 8)) lamp(x, z + (k % 2 ? 1 : -1) * (ROAD / 2 + 0.6), 0, k % 2 ? -1 : 1, true);
+    for (const x of NS) for (let z = nz0 + 6, k = 0; z < nz1 - 4; z += 18, k++) if (!EW.some((e) => Math.abs(e - z) < 8)) lamp(x + (k % 2 ? 1 : -1) * (ROAD / 2 + 0.6), z, k % 2 ? -1 : 1, 0, x === NS[1]);
 
     // City blocks between the streets.
     const xs = [NS[0] + 8, NS[1] - 8, NS[1] + 8, NS[2] - 8];
@@ -159,25 +154,6 @@ export class NewTown {
         }
         return;
       }
-      // Two to four buildings per block, with a little courtyard.
-      const split = rnd() > 0.35;
-      const lots: [number, number, number, number][] = split
-        ? [
-            [bx0, bx0 + w / 2 - 2, bz0, bz0 + d / 2 - 2],
-            [bx0 + w / 2 + 2, bx1, bz0, bz0 + d / 2 - 2],
-            [bx0, bx0 + w / 2 - 2, bz0 + d / 2 + 2, bz1],
-            [bx0 + w / 2 + 2, bx1, bz0 + d / 2 + 2, bz1],
-          ]
-        : [
-            [bx0, bx1, bz0, bz0 + d * 0.55],
-            [bx0, bx0 + w / 2 - 2, bz0 + d * 0.55 + 3, bz1],
-            [bx0 + w / 2 + 2, bx1, bz0 + d * 0.55 + 3, bz1],
-          ];
-      lots.forEach(([lx0, lx1, lz0, lz1], li) => {
-        const tower = bi === 5 && li === 0;
-        const floors = tower ? 22 : Math.floor(4 + rnd() * (bi % 3 === 1 ? 14 : 8));
-        this.building(B, (lx0 + lx1) / 2, (lz0 + lz1) / 2, lx1 - lx0 - 1, lz1 - lz0 - 1, floors, tower || rnd() > 0.82 ? "glass" : FACADES[Math.floor(rnd() * FACADES.length)], rnd);
-      });
     });
     // Trees along the avenues' sidewalks.
     for (const z of EW) for (let x = ex0 + 15; x < ex1 - 6; x += 15) if (!NS.some((n) => Math.abs(n - x) < 9)) for (const s of [-1, 1]) tree(x, z + s * (ROAD / 2 + WALK - 0.8), 0.75);
@@ -195,6 +171,29 @@ export class NewTown {
       car.castShadow = true;
       cars.push(car);
     }
+
+    // Purpose-built blocks (west column south→north: inn, school, park, mall; east: nursery, playway, sports, hotel).
+    const R = (i: number) => ({ x0: blocks[i][0], x1: blocks[i][1], z0: blocks[i][2], z1: blocks[i][3] });
+    this.amenities = new Amenities(
+      { B, rnd, tree, building: (x, z, w, d, floors, style) => this.building(B, x, z, w, d, floors, style, rnd) },
+      { inn: R(0), school: R(1), park: R(2), mall: R(3), nursery: R(4), playway: R(5), sports: R(6), hotel: R(7) },
+      spots,
+    );
+    this.amenities.billboards(
+      [
+        { x: x0 + 6.5, z: EW[0] - 14.5, ry: -Math.PI / 2 + 0.35, front: "sale", back: "food" },
+        { x: 120, z: z1 - 8, ry: Math.PI + 0.35, front: "juice", back: "cafe" },
+        { x: x1 - 9, z: -55, ry: -Math.PI / 2 - 0.35, front: "phone", back: "school" },
+        { x: x1 - 9, z: -146, ry: -Math.PI / 2 - 0.35, front: "nursery", back: "ev" },
+      ],
+      [
+        { x: 120, z: EW[0] - 6.8, ry: 0, ad: "gym" },
+        { x: 167, z: EW[2] + 6.7, ry: Math.PI, ad: "beauty" },
+        { x: 120, z: EW[1] - 6.9, ry: 0, ad: "latte" },
+      ],
+    );
+    this.group.add(this.amenities.group);
+    this.meshes.push(...this.amenities.meshes);
 
     // Build one mesh per material, using the city's own (palette-driven) materials.
     for (const [name, parts] of B.parts) {
@@ -257,6 +256,7 @@ export class NewTown {
 
   update(t: number, night: number) {
     this.lampMat.color.setScalar(0.25 + night * 2.4);
+    this.amenities.update(t, night);
     this.fountain.forEach((f, i) => {
       f.scale.y = 0.85 + Math.sin(t * 3 + i) * 0.15;
     });

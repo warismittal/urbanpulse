@@ -216,7 +216,7 @@ export const ROAD_NAMES: Record<string, string> = {
 export interface Place {
   id: string;
   name: string;
-  kind: "command" | "hospital" | "police" | "fire" | "civic" | "residential" | "shelter" | "station" | "airport" | "industrial" | "park" | "hotel";
+  kind: "command" | "hospital" | "police" | "fire" | "civic" | "residential" | "shelter" | "station" | "airport" | "industrial" | "park" | "hotel" | "shopping" | "school";
   x: number;
   z: number;
   height: number;
@@ -249,6 +249,13 @@ export const PLACES: Place[] = [
   { id: "camp", name: "Pine Hollow Campsite", kind: "park", x: -182.5, z: -97.5, height: 8 },
   { id: "barrage", name: "River Barrage", kind: "industrial", x: -124, z: -165, height: 6 },
   { id: "newtown", name: "New Town", kind: "residential", x: 145, z: -100, height: 70 },
+  { id: "mall", name: "Harbour Square Mall", kind: "shopping", x: 121.5, z: -55, height: 22 },
+  { id: "azurebay", name: "Azure Bay Hotel", kind: "hotel", x: 168.5, z: -57, height: 66 },
+  { id: "seabreeze", name: "Seabreeze Inn", kind: "hotel", x: 121.5, z: -186, height: 29 },
+  { id: "school", name: "New Town Public School", kind: "school", x: 121.5, z: -150, height: 13 },
+  { id: "playway", name: "Little Steps Playway", kind: "park", x: 168.5, z: -145, height: 8 },
+  { id: "nursery", name: "Greenleaf Nursery", kind: "park", x: 168.5, z: -190, height: 6 },
+  { id: "sportspark", name: "New Town Sports Park", kind: "park", x: 168.5, z: -98, height: 6 },
 ];
 
 export const placeById = (id: string) => PLACES.find((p) => p.id === id)!;
