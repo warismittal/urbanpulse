@@ -17,6 +17,9 @@ import { mergeParts } from "./vehicles";
 import { at, GEAR, glowMat, type Part, person, softTexture, tint, vmat } from "./parts";
 import { Scenery } from "./scenery3d";
 
+const cyl3 = (rt: number, rb: number, h: number, x: number, y: number, z: number, c: string, seg = 12) => tint(at(new THREE.CylinderGeometry(rt, rb, h, seg), x, y, z), c);
+const box3 = (w: number, h: number, d: number, x: number, y: number, z: number, c: string) => tint(at(new THREE.BoxGeometry(w, h, d), x, y, z), c);
+
 /* ================================================================ lamps */
 
 class StreetLamps {
@@ -1749,8 +1752,11 @@ class Horizon {
   group = new THREE.Group();
   haze = { value: new THREE.Color("#dfe9ee") };
   private ships: { obj: THREE.Object3D; a: number; r: number; speed: number }[] = [];
-  private beam: THREE.Mesh;
+  private beam: THREE.Group;
   private beamMat: THREE.MeshBasicMaterial;
+  private lampMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2.2, 1.7), toneMapped: false });
+  private lhGlow: THREE.Sprite;
+  private surf: THREE.Mesh;
   private aviation: THREE.MeshBasicMaterial;
   private aviationLamps: THREE.Object3D[] = [];
   private shipLights: THREE.MeshBasicMaterial;
@@ -1841,32 +1847,104 @@ class Horizon {
     const range = new THREE.Mesh(geo, alpMat);
     range.position.set(CENTER[0], 0, CENTER[2]);
     this.group.add(range);
-    const rockMat = new THREE.MeshStandardMaterial({ color: "#8d8577", roughness: 1, flatShading: true });
-
-    // Lighthouse on a headland with a sweeping beam.
+    // Lighthouse on a rocky islet: red-and-white banded tower, gallery,
+    // glazed lantern room with a copper dome, keeper's cottage and a sweeping beam.
     const lh = new THREE.Group();
-    const tower = mergeParts([
-      tint(at(new THREE.CylinderGeometry(2.2, 3.2, 22, 12), 0, 11, 0), "#f4f2ec"),
-      tint(at(new THREE.CylinderGeometry(2.25, 2.6, 3, 12), 0, 7, 0), "#c43a32"),
-      tint(at(new THREE.CylinderGeometry(2.25, 2.35, 3, 12), 0, 15, 0), "#c43a32"),
-      tint(at(new THREE.CylinderGeometry(2.6, 2.6, 0.5, 12), 0, 22.2, 0), "#2c2c30"),
-      tint(at(new THREE.ConeGeometry(2.0, 2.2, 12), 0, 25.5, 0), "#2c2c30"),
-    ]);
-    lh.add(new THREE.Mesh(tower, vmat(0.6, 0.1)));
-    const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(16, 1), rockMat);
-    rock.scale.set(1.3, 0.5, 1);
-    lh.add(rock);
-    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 1.8, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.8, 2.2), toneMapped: false }));
-    lamp.position.y = 23.5;
+    const RK: Part[] = [];
+    const rockCols = ["#7f786d", "#8d8577", "#6c665e", "#9a9284"];
+    const rocks: [number, number, number, number][] = [[0, 0, 0, 11], [8, -1, 4, 7], [-7, -1.5, 5, 6.5], [3, -2, -8, 7], [-6, -2.5, -6, 5.5], [11, -3, -5, 4.5], [-11, -3.5, 1, 4], [5, -4, 10, 4]];
+    rocks.forEach(([x, y, z, r], i) => {
+      const g = new THREE.DodecahedronGeometry(r, 1);
+      g.scale(1.25, 0.62, 1.05).rotateY(i * 1.3);
+      RK.push(tint(at(g, x, y + r * 0.25, z), rockCols[i % rockCols.length]));
+    });
+    lh.add(new THREE.Mesh(mergeParts(RK), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true })));
+    const base = 6.2; // top of the plinth, above the sea
+    const T: Part[] = [cyl3(6.2, 6.6, 1.6, 0, base - 0.8, 0, "#d9d4c8", 24), cyl3(6.4, 6.4, 0.25, 0, base + 0.05, 0, "#b9b3a6", 24)];
+    // Tapered tower in five bands.
+    const H = 27, r0 = 3.5, r1 = 2.3;
+    const rAt = (y: number) => r0 + (r1 - r0) * (y / H);
+    for (let k = 0; k < 5; k++) {
+      const ya = (k * H) / 5, yb = ((k + 1) * H) / 5;
+      T.push(cyl3(rAt(yb), rAt(ya), yb - ya, 0, base + (ya + yb) / 2, 0, k % 2 ? "#c8312b" : "#f6f4ef", 24));
+    }
+    // Door and a spiral of small windows.
+    T.push(box3(1.3, 2.3, 0.4, 0, base + 1.15, r0 - 0.05, "#3b2a22"));
+    for (let k = 0; k < 6; k++) {
+      const y = 5 + k * 3.6, a = k * 1.9;
+      const rr = rAt(y) - 0.02;
+      const w = new THREE.BoxGeometry(0.6, 1.0, 0.25);
+      w.rotateY(a);
+      T.push(tint(at(w, Math.sin(a) * rr, base + y, Math.cos(a) * rr), "#24313b"));
+    }
+    // Gallery deck, railing, lantern room and dome.
+    const gy = base + H;
+    T.push(cyl3(3.5, 2.6, 0.9, 0, gy + 0.1, 0, "#2b2e33", 24), cyl3(3.6, 3.6, 0.2, 0, gy + 0.6, 0, "#2b2e33", 24));
+    for (let k = 0; k < 24; k++) {
+      const a = (k / 24) * Math.PI * 2;
+      T.push(box3(0.07, 1.1, 0.07, Math.cos(a) * 3.45, gy + 1.25, Math.sin(a) * 3.45, "#2b2e33"));
+    }
+    const rail = new THREE.TorusGeometry(3.45, 0.06, 4, 32);
+    rail.rotateX(Math.PI / 2);
+    T.push(tint(at(rail, 0, gy + 1.8, 0), "#2b2e33"));
+    T.push(cyl3(1.95, 1.95, 0.7, 0, gy + 1.05, 0, "#2b2e33", 16));
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      T.push(box3(0.12, 2.8, 0.12, Math.cos(a) * 1.85, gy + 2.8, Math.sin(a) * 1.85, "#2b2e33"));
+    }
+    T.push(cyl3(2.0, 2.0, 0.25, 0, gy + 4.3, 0, "#2b2e33", 16));
+    const dome = new THREE.SphereGeometry(2.0, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+    dome.scale(1, 0.75, 1);
+    T.push(tint(at(dome, 0, gy + 4.4, 0), "#3f7a68"));
+    T.push(tint(at(new THREE.SphereGeometry(0.35, 10, 8), 0, gy + 6.1, 0), "#3f7a68"), cyl3(0.05, 0.05, 1.6, 0, gy + 7.1, 0, "#2b2e33", 4));
+    // Keeper's cottage on the plinth.
+    T.push(box3(5, 3.2, 4, 7.5, base + 1.6, -2, "#f2efe6"), box3(1, 1.8, 0.1, 7.5, base + 0.9, 0.02, "#3b2a22"), box3(0.9, 0.9, 0.1, 9.3, base + 1.9, 0.02, "#24313b"), box3(0.9, 0.9, 0.1, 5.7, base + 1.9, 0.02, "#24313b"));
+    const roof = new THREE.CylinderGeometry(2.4, 2.4, 5.4, 3);
+    roof.rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 0.75, 1.0);
+    T.push(tint(at(roof, 7.5, base + 4.0, -2), "#a3322b"));
+    T.push(box3(0.7, 1.6, 0.7, 8.8, base + 4.6, -3, "#a39a8c"));
+    const tower = new THREE.Mesh(mergeParts(T), vmat(0.55, 0.1));
+    tower.castShadow = true;
+    lh.add(tower);
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 2.8, 16, 1, true), new THREE.MeshStandardMaterial({ color: "#bfe3ef", transparent: true, opacity: 0.35, roughness: 0.05, metalness: 0.4, side: THREE.DoubleSide }));
+    glass.position.y = gy + 2.8;
+    lh.add(glass);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.75, 16, 12), this.lampMat);
+    lamp.position.y = gy + 2.8;
     lh.add(lamp);
-    this.beamMat = new THREE.MeshBasicMaterial({ color: "#fff2c8", transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, fog: false });
-    const bg = new THREE.ConeGeometry(14, 260, 16, 1, true);
-    bg.translate(0, -130, 0);
-    bg.rotateZ(Math.PI / 2);
-    this.beam = new THREE.Mesh(bg, this.beamMat);
-    this.beam.position.y = 23.5;
+    this.lhGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTexture(64), color: new THREE.Color(2.2, 1.9, 1.3), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    this.lhGlow.scale.setScalar(14);
+    this.lhGlow.position.y = gy + 2.8;
+    lh.add(this.lhGlow);
+    // Two opposite beams, bright at the lamp and fading out over the sea.
+    this.beamMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, fog: false });
+    const beamGeo = () => {
+      const g = new THREE.ConeGeometry(16, 280, 20, 6, true);
+      const P = g.getAttribute("position");
+      const c = new Float32Array(P.count * 3);
+      for (let i = 0; i < P.count; i++) {
+        const f = Math.pow((P.getY(i) + 140) / 280, 2.2); // 1 at the apex (lamp), 0 far away
+        c.set([f * 1.0, f * 0.93, f * 0.75], i * 3);
+      }
+      g.setAttribute("color", new THREE.BufferAttribute(c, 3));
+      g.translate(0, -140, 0);
+      return g;
+    };
+    this.beam = new THREE.Group();
+    for (const dir of [1, -1]) {
+      const g = beamGeo();
+      g.rotateZ((dir * Math.PI) / 2);
+      this.beam.add(new THREE.Mesh(g, this.beamMat));
+    }
+    this.beam.position.y = gy + 2.8;
     lh.add(this.beam);
-    lh.position.set(CENTER[0] + 330, -7, CENTER[2] + 360);
+    // White water around the islet.
+    const surf = new THREE.Mesh(new THREE.PlaneGeometry(44, 44), new THREE.MeshBasicMaterial({ map: softTexture(64), color: "#ffffff", transparent: true, opacity: 0.35, depthWrite: false }));
+    surf.rotation.x = -Math.PI / 2;
+    surf.position.y = 0.05;
+    lh.add(surf);
+    this.surf = surf;
+    lh.position.set(CENTER[0] + 330, -8.2, CENTER[2] + 360);
     this.group.add(lh);
 
     // Ships on the horizon.
@@ -1905,7 +1983,11 @@ class Horizon {
       s.obj.rotation.y = Math.atan2(-Math.sin(s.a) * Math.sign(s.speed), Math.cos(s.a) * Math.sign(s.speed));
     }
     this.beam.rotation.y = t * 0.6;
-    this.beamMat.opacity = night * 0.16;
+    this.beamMat.opacity = night * 0.28;
+    this.lampMat.color.setRGB(1.2 + night * 2.2, 1.1 + night * 1.9, 0.9 + night * 1.3);
+    (this.lhGlow.material as THREE.SpriteMaterial).opacity = night * 0.8;
+    this.surf.rotation.z = t * 0.05;
+    (this.surf.material as THREE.MeshBasicMaterial).opacity = 0.28 + Math.sin(t * 0.9) * 0.08;
     this.shipLights.color.setScalar(0.3 + night * 2.5);
     const blink = Math.sin(t * Math.PI) > 0.2;
     this.aviation.color.setRGB(blink ? 1 + night * 3 : 0.2, blink ? 0.1 + night * 0.3 : 0.02, 0.05);

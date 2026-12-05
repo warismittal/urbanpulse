@@ -38,6 +38,8 @@ export function softTexture(size = 64, hard = 0) {
   return t;
 }
 
+const POSTER_FONTS = ["64px Anton", "64px 'Bebas Neue'", "64px 'Great Vibes'", "700 64px 'Playfair Display'", "600 64px Inter"];
+
 /** Draw a texture on a 2D canvas (null where there is no DOM, e.g. tests). */
 export function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void) {
   if (typeof document === "undefined") return null;
@@ -49,7 +51,18 @@ export function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingCon
   draw(g, w, h);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 8;
+  // Redraw once the poster web fonts have arrived.
+  const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
+  if (fonts) {
+    Promise.all(POSTER_FONTS.map((f) => fonts.load(f).catch(() => [])))
+      .then(() => {
+        g.clearRect(0, 0, w, h);
+        draw(g, w, h);
+        t.needsUpdate = true;
+      })
+      .catch(() => {});
+  }
   return t;
 }
 

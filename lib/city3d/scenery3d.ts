@@ -530,11 +530,41 @@ function apronAlpha(size = 64) {
   return t;
 }
 
+/** Falling-water streaks: bright vertical threads with gaps (alpha), tileable. */
+function streakTexture(w = 64, h = 128) {
+  const data = new Uint8Array(w * h * 4);
+  const col = Array.from({ length: w }, () => 0.55 + Math.random() * 0.45);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const k = col[x] * (0.75 + 0.25 * Math.sin((y / h) * Math.PI * 2 * (2 + (x % 5)) + x));
+      const a = Math.min(1, 0.55 + k * 0.45);
+      const i = (y * w + x) * 4;
+      data[i] = data[i + 1] = data[i + 2] = Math.round(200 + 55 * k);
+      data[i + 3] = Math.round(a * 255);
+    }
+  }
+  const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
+/**
+ * Spillway barrage across the river mouth: a road deck on piers with blue
+ * gate-hoist houses, radial gates lifted, and the river pouring down a curved
+ * concrete spillway face between training walls into a churning stilling basin
+ * with drifting spray.
+ */
 class Barrage {
   group = new THREE.Group();
   private foamTex: THREE.Texture;
   private jetTex: THREE.Texture;
+  private fallTex: THREE.Texture;
   private lampMat: THREE.MeshBasicMaterial;
+  private mist: { s: THREE.Sprite; x: number; life: number }[] = [];
+  private toeZ: number;
   readonly bays: number;
   readonly open: number;
 
@@ -549,31 +579,49 @@ class Barrage {
     const pierW = 2;
     const bay = (L - pierW * (n + 1)) / n;
     this.bays = n;
-    const concrete = "#c9c5bc";
+    const concrete = "#cfcac0";
+    const crestY = deck - 1.7;
+    // Spillway profile (downstream face): crest → steep chute → bucket at the toe.
+    const P0 = new THREE.Vector2(z - 2.5, crestY), P1 = new THREE.Vector2(z - 6.8, crestY + 0.1);
+    const P2 = new THREE.Vector2(z - 8.6, W + 0.6), P3 = new THREE.Vector2(z - 15, W - 0.25);
+    const curve = new THREE.CubicBezierCurve(P0, P1, P2, P3);
+    const prof = curve.getPoints(24);
+    this.toeZ = P3.x;
+
+    // Spillway body: the profile extruded right across the river.
+    const extrude = (pts: THREE.Vector2[], depth: number, x: number, c: string) => {
+      const shape = new THREE.Shape(pts.map((p) => new THREE.Vector2(-(p.x - z), p.y)));
+      const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 1 });
+      g.rotateY(Math.PI / 2);
+      g.translate(x, 0, z);
+      return tint(g, c);
+    };
     const P: Part[] = [];
-    // Sill under the water, abutments into both banks, piers with rounded upstream noses.
-    P.push(box(L + 6, 1.2, 10, (x0 + x1) / 2, W - 0.9, z, "#a9a59c"));
-    for (const [ax, w] of [[x0 - 3, 8], [x1 + 3, 8]] as [number, number][]) P.push(box(w, deck - W + 3, 11, ax, (deck + W - 3) / 2, z, concrete));
+    P.push(extrude([...prof, new THREE.Vector2(P3.x, W - 2.2), new THREE.Vector2(z + 2.5, W - 2.2), new THREE.Vector2(z + 2.5, crestY)], L, x0, concrete));
+    // Abutments / wing walls into both banks.
+    for (const ax of [x0 - 4, x1 + 4]) P.push(box(8, deck - W + 3, 22, ax, (deck + W - 3) / 2, z - 5.5, concrete));
     const piers: number[] = [];
+    const wall = prof.map((p) => new THREE.Vector2(p.x, p.y + 1.9));
     for (let i = 0; i <= n; i++) {
       const px = x0 + pierW / 2 + i * (bay + pierW);
       piers.push(px);
-      P.push(box(pierW, deck - W + 1.5, 9, px, (deck + W - 1.5) / 2, z, concrete));
-      P.push(cyl(pierW / 2, pierW / 2, deck - W + 1.5, px, (deck + W - 1.5) / 2, z + 4.5, concrete, 12));
-      const tail = new THREE.CylinderGeometry(pierW / 2, pierW / 2, deck - W + 1.5, 3);
-      tail.rotateY(Math.PI / 6);
-      tail.scale(1, 1, 1.6);
-      P.push(tint(at(tail, px, (deck + W - 1.5) / 2, z - 4.5), concrete));
-      // Gate hoist house on the downstream side of the deck.
+      // Pier upstream of the crest, with a rounded nose.
+      P.push(box(pierW, deck - W + 1.5, 6, px, (deck + W - 1.5) / 2, z + 0.5, concrete));
+      P.push(cyl(pierW / 2, pierW / 2, deck - W + 1.5, px, (deck + W - 1.5) / 2, z + 3.5, concrete, 12));
+      // Training wall down the face, standing proud of the falling water.
+      P.push(extrude([...wall, new THREE.Vector2(P3.x, W - 2.2), new THREE.Vector2(z - 2.5, W - 2.2), new THREE.Vector2(z - 2.5, deck)], pierW, px - pierW / 2, "#c4bfb4"));
       if (i > 0 && i < n) {
-        P.push(box(2.4, 3.0, 2.4, px, deck + 1.9, z - 1.9, "#e6e1d6"));
-        P.push(box(2.8, 0.3, 2.8, px, deck + 3.55, z - 1.9, "#5d6a74"));
-        P.push(box(0.9, 0.9, 0.05, px, deck + 2.1, z - 0.68, "#3d5a73"));
+        // Blue gate-hoist house.
+        P.push(box(2.6, 2.8, 2.6, px, deck + 1.8, z - 1.6, "#f1f3f4"));
+        P.push(box(3.0, 0.35, 3.0, px, deck + 3.35, z - 1.6, "#2f6fae"));
+        P.push(box(2.62, 0.6, 2.62, px, deck + 2.9, z - 1.6, "#2f6fae"));
+        P.push(box(0.8, 0.8, 0.06, px, deck + 1.9, z - 0.27, "#24313b"));
       }
     }
-    // Deck: walkway with railings and lamps.
+    // Deck: roadway with railings and lamps.
     P.push(box(L + 2, 0.9, 6.2, (x0 + x1) / 2, deck - 0.45, z, concrete));
-    P.push(box(L + 2, 0.06, 3.0, (x0 + x1) / 2, deck + 0.03, z + 1.3, "#8c8a85"));
+    P.push(box(L + 2, 0.06, 3.2, (x0 + x1) / 2, deck + 0.03, z + 1.3, "#5d6064"));
+    for (let x = x0; x < x1; x += 6) P.push(box(2.2, 0.02, 0.15, x, deck + 0.07, z + 1.3, "#f2f2f2"));
     for (const rz of [z + 3.0, z - 3.0]) {
       P.push(box(L + 2, 0.08, 0.08, (x0 + x1) / 2, deck + 1.05, rz, "#e9ecef"), box(L + 2, 0.06, 0.06, (x0 + x1) / 2, deck + 0.6, rz, "#e9ecef"));
       for (let x = x0 - 1; x <= x1 + 1; x += 2) P.push(box(0.07, 1.05, 0.07, x, deck + 0.52, rz, "#e9ecef"));
@@ -583,21 +631,20 @@ class Barrage {
       P.push(box(0.14, 4, 0.14, x, deck + 2, z + 3.0, "#2f3438"), box(0.9, 0.1, 0.12, x, deck + 4, z + 2.7, "#2f3438"));
       lamps.push(box(0.5, 0.14, 0.3, x, deck + 3.9, z + 2.45, "#ffe2a8"));
     }
-    // Steel gates: some lifted (water roaring out underneath), some closed.
-    const gateCol = "#36556f";
+    // Radial gates: most lifted clear of the flow, two closed down to the crest.
     let open = 0;
-    const jets: number[] = [];
+    const openBays: number[] = [];
     for (let i = 0; i < n; i++) {
       const cx = (piers[i] + piers[i + 1]) / 2;
-      const lift = i % 3 === 1 ? 0 : i % 2 ? 1.2 : 0.8;
-      if (lift > 0) {
+      const isOpen = i !== 2 && i !== 7;
+      const gy0 = isOpen ? crestY + 2.2 : crestY - 0.2;
+      const gy1 = deck - 0.9;
+      if (isOpen) {
         open++;
-        jets.push(cx);
+        openBays.push(cx);
       }
-      const gy0 = W - 0.4 + lift;
-      const gy1 = deck - 1.0;
-      P.push(box(bay + 0.2, gy1 - gy0, 0.45, cx, (gy0 + gy1) / 2, z - 0.4, gateCol));
-      for (let k = -2; k <= 2; k++) P.push(box(0.18, gy1 - gy0, 0.25, cx + (k * bay) / 5, (gy0 + gy1) / 2, z - 0.72, "#2b4459"));
+      P.push(box(bay + 0.1, gy1 - gy0, 0.4, cx, (gy0 + gy1) / 2, z - 1.0, "#2f5f86"));
+      for (let k = -2; k <= 2; k++) P.push(box(0.16, gy1 - gy0, 0.22, cx + (k * bay) / 5, (gy0 + gy1) / 2, z - 1.3, "#244a69"));
     }
     this.open = open;
     const dam = new THREE.Mesh(mergeParts(P), vmat(0.85, 0.05));
@@ -607,31 +654,70 @@ class Barrage {
     this.lampMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
     this.group.add(new THREE.Mesh(mergeParts(lamps), this.lampMat));
 
-    // Foam: churning jets below each open gate and a wide apron that fades into the sea.
+    // Water pouring down the spillway in each open bay.
+    this.fallTex = streakTexture();
+    this.fallTex.repeat.set(Math.round(bay / 1.5), 2);
+    const fallMat = new THREE.MeshStandardMaterial({ map: this.fallTex, color: "#e9f6f5", emissive: "#bfe9ec", emissiveMap: this.fallTex, emissiveIntensity: 0.25, transparent: true, opacity: 0.92, roughness: 0.2, depthWrite: false, side: THREE.DoubleSide });
+    const ribbon = (cx: number) => {
+      const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+      const w = bay - 0.05;
+      prof.forEach((p, k) => {
+        const v = k / (prof.length - 1);
+        // A little thicker over the lip so the sheet reads as falling water.
+        const lift = 0.18 + 0.25 * Math.exp(-v * 10);
+        for (const side of [0, 1]) {
+          pos.push(cx - w / 2 + side * w, p.y + lift, p.x);
+          uv.push(side, v);
+        }
+        if (k) {
+          const a = (k - 1) * 2;
+          idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+        }
+      });
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      const m = new THREE.Mesh(g, fallMat);
+      m.renderOrder = 3;
+      return m;
+    };
+    for (const cx of openBays) this.group.add(ribbon(cx));
+
+    // Stilling basin: churning white water at the toe, fading into the sea.
     this.foamTex = foamTexture();
     this.foamTex.repeat.set(9, 2);
     const apron = new THREE.Mesh(
-      new THREE.PlaneGeometry(L + 8, 22),
+      new THREE.PlaneGeometry(L + 8, 26),
       new THREE.MeshBasicMaterial({ map: this.foamTex, alphaMap: apronAlpha(), transparent: true, opacity: 0.95, depthWrite: false, color: "#f4fbfb" })
     );
     apron.rotation.x = -Math.PI / 2;
-    apron.position.set((x0 + x1) / 2, W + 0.12, z - 4.5 - 11);
+    apron.position.set((x0 + x1) / 2, W + 0.12, P3.x - 13);
     apron.renderOrder = 2;
     this.group.add(apron);
     this.jetTex = foamTexture(64);
     this.jetTex.repeat.set(2, 3);
     const jetMat = new THREE.MeshBasicMaterial({ map: this.jetTex, transparent: true, opacity: 0.95, depthWrite: false, color: "#ffffff" });
-    for (const cx of jets) {
-      const j = new THREE.Mesh(new THREE.PlaneGeometry(bay, 6), jetMat);
+    for (const cx of openBays) {
+      const j = new THREE.Mesh(new THREE.PlaneGeometry(bay + pierW, 7), jetMat);
       j.rotation.x = -Math.PI / 2;
-      j.position.set(cx, W + 0.16, z - 3.4);
+      j.position.set(cx, W + 0.18, P3.x - 3.2);
       j.renderOrder = 3;
       this.group.add(j);
     }
+    // Spray drifting up from the plunge.
+    const puff = softTexture(64);
+    for (let i = 0; i < 22; i++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, color: "#f3f8f8", transparent: true, opacity: 0, depthWrite: false }));
+      s.renderOrder = 4;
+      this.group.add(s);
+      this.mist.push({ s, x: openBays[i % openBays.length] + rnd(-bay / 2, bay / 2), life: Math.random() });
+    }
     // Calm, slightly raised water against the upstream face.
-    const pool = new THREE.Mesh(new THREE.PlaneGeometry(L, 4), new THREE.MeshBasicMaterial({ color: "#ffffff", map: this.foamTex, transparent: true, opacity: 0.25, depthWrite: false }));
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(L, 4), new THREE.MeshBasicMaterial({ color: "#ffffff", map: this.foamTex, transparent: true, opacity: 0.18, depthWrite: false }));
     pool.rotation.x = -Math.PI / 2;
-    pool.position.set((x0 + x1) / 2, W + 0.05, z + 5.5);
+    pool.position.set((x0 + x1) / 2, W + 0.05, z + 5);
     this.group.add(pool);
   }
 
@@ -639,11 +725,20 @@ class Barrage {
     this.foamTex.offset.y -= dt * 0.22;
     this.foamTex.offset.x += dt * 0.01;
     this.jetTex.offset.y -= dt * 1.1;
+    this.fallTex.offset.y -= dt * 1.4;
     this.lampMat.color.setScalar(0.25 + night * 2.4);
+    for (const m of this.mist) {
+      m.life += dt * 0.12;
+      if (m.life > 1) m.life -= 1;
+      const L = m.life;
+      m.s.position.set(m.x + Math.sin(L * 3 + m.x) * 1.5, -8.1 + 0.8 + L * 9, this.toeZ - 2 - L * 7);
+      m.s.scale.setScalar(4 + L * 10);
+      (m.s.material as THREE.SpriteMaterial).opacity = Math.sin(L * Math.PI) * (0.32 - night * 0.12);
+    }
   }
 
   get status() {
-    return `${this.open} of ${this.bays} gates open · river level held`;
+    return `${this.open} of ${this.bays} spillway gates open · river level held`;
   }
 }
 
@@ -793,77 +888,405 @@ class Hospital {
 
 /* --- Billboard artwork: original designs, drawn on canvas. --- */
 
-function distress(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, n: number) {
+
+const F_COND = "'Anton', 'Bebas Neue', Impact, 'Arial Narrow', sans-serif";
+const F_BEBAS = "'Bebas Neue', 'Anton', Impact, sans-serif";
+const F_SCRIPT = "'Great Vibes', 'Snell Roundhand', 'Brush Script MT', cursive";
+const F_SERIF = "'Playfair Display', Georgia, serif";
+const F_SANS = "Inter, Helvetica, Arial, sans-serif";
+
+/** Paper strip with torn top and bottom edges, filled with fake newsprint and a headline. */
+function tornPaper(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, rot: number, headline: string, sub: string) {
   c.save();
-  c.globalCompositeOperation = "destination-out";
-  for (let i = 0; i < n; i++) {
-    c.globalAlpha = Math.random() * 0.8;
-    c.fillRect(x + Math.random() * w, y + Math.random() * h, 1 + Math.random() * 5, 1 + Math.random() * 3);
+  c.translate(x, y);
+  c.rotate(rot);
+  const jag = (y0: number, dir: number) => {
+    const pts: [number, number][] = [];
+    for (let k = 0; k <= 40; k++) pts.push([(k / 40) * w, y0 + dir * Math.random() * 10]);
+    return pts;
+  };
+  const top = jag(0, -1), bot = jag(h, 1).reverse();
+  c.beginPath();
+  [...top, ...bot].forEach(([px, py], i) => (i ? c.lineTo(px, py) : c.moveTo(px, py)));
+  c.closePath();
+  c.shadowColor = "rgba(0,0,0,0.55)";
+  c.shadowBlur = 18;
+  c.fillStyle = "#e8e3d6";
+  c.fill();
+  c.shadowBlur = 0;
+  c.clip();
+  c.fillStyle = "#b9b2a3";
+  for (let r = 0; r < h / 9; r++) for (let k = 0; k < 3; k++) c.fillRect(10 + (k * w) / 3, 6 + r * 9, w / 3 - 18, 3);
+  c.fillStyle = "#e8e3d6";
+  c.fillRect(6, h * 0.18, w - 12, h * 0.62);
+  c.fillStyle = "#151515";
+  c.font = `${Math.round(h * 0.3)}px ${F_COND}`;
+  c.fillText(headline, 14, h * 0.48);
+  c.font = `600 ${Math.round(h * 0.13)}px ${F_SANS}`;
+  c.fillText(sub, 16, h * 0.7);
+  c.restore();
+}
+
+/** A batter in back view: kit, name and number on the shirt, bat held at the side. */
+function batterBack(c: CanvasRenderingContext2D, cx: number, base: number, s: number, kit: string, name: string, num: string, mono = false) {
+  const skin = mono ? "#8a8a8a" : "#a8714f";
+  const dark = mono ? "#2a2a2a" : "#151a2c";
+  c.save();
+  // Legs.
+  c.fillStyle = mono ? "#555" : "#1d3f9a";
+  c.fillRect(cx - 62 * s, base - 300 * s, 54 * s, 300 * s);
+  c.fillRect(cx + 8 * s, base - 300 * s, 54 * s, 300 * s);
+  c.fillStyle = mono ? "#ddd" : "#f4f4f4";
+  c.fillRect(cx - 66 * s, base - 30 * s, 60 * s, 30 * s);
+  c.fillRect(cx + 6 * s, base - 30 * s, 60 * s, 30 * s);
+  // Torso (jersey) with shading.
+  const g = c.createLinearGradient(cx - 120 * s, 0, cx + 120 * s, 0);
+  g.addColorStop(0, mono ? "#3a3a3a" : "#123a8a");
+  g.addColorStop(0.45, kit);
+  g.addColorStop(1, mono ? "#2b2b2b" : "#0f2f73");
+  c.fillStyle = g;
+  c.beginPath();
+  c.moveTo(cx - 118 * s, base - 590 * s);
+  c.quadraticCurveTo(cx, base - 625 * s, cx + 118 * s, base - 590 * s);
+  c.lineTo(cx + 92 * s, base - 300 * s);
+  c.lineTo(cx - 92 * s, base - 300 * s);
+  c.closePath();
+  c.fill();
+  // Arms.
+  c.fillStyle = kit;
+  c.fillRect(cx - 150 * s, base - 585 * s, 40 * s, 120 * s);
+  c.fillRect(cx + 110 * s, base - 585 * s, 40 * s, 120 * s);
+  c.fillStyle = skin;
+  c.fillRect(cx - 146 * s, base - 470 * s, 32 * s, 150 * s);
+  c.fillRect(cx + 114 * s, base - 470 * s, 32 * s, 150 * s);
+  // Orange shoulder piping.
+  if (!mono) {
+    c.strokeStyle = "#f07a2a";
+    c.lineWidth = 8 * s;
+    c.beginPath();
+    c.moveTo(cx - 116 * s, base - 586 * s);
+    c.quadraticCurveTo(cx, base - 620 * s, cx + 116 * s, base - 586 * s);
+    c.stroke();
   }
+  // Head (back of the head) and helmet in one hand.
+  c.fillStyle = skin;
+  c.fillRect(cx - 24 * s, base - 650 * s, 48 * s, 40 * s);
+  c.fillStyle = dark;
+  c.beginPath();
+  c.ellipse(cx, base - 690 * s, 50 * s, 58 * s, 0, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = mono ? "#444" : "#1d3f9a";
+  c.beginPath();
+  c.arc(cx - 132 * s, base - 300 * s, 34 * s, 0, Math.PI * 2);
+  c.fill();
+  // Bat in the right hand.
+  c.save();
+  c.translate(cx + 132 * s, base - 320 * s);
+  c.rotate(0.12);
+  c.fillStyle = mono ? "#cfcfcf" : "#efe1bf";
+  c.fillRect(-14 * s, 0, 28 * s, 250 * s);
+  c.fillStyle = "#222";
+  c.fillRect(-8 * s, -80 * s, 16 * s, 82 * s);
+  c.restore();
+  // Name and number.
+  c.fillStyle = mono ? "#e6e6e6" : "#ffffff";
+  c.textAlign = "center";
+  c.font = `${Math.round(46 * s)}px ${F_COND}`;
+  c.fillText(name, cx, base - 520 * s);
+  c.font = `${Math.round(150 * s)}px ${F_COND}`;
+  c.fillText(num, cx, base - 360 * s);
   c.restore();
 }
 
 function adSport(c: CanvasRenderingContext2D, w: number, h: number) {
-  const g = c.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, "#0b1733");
-  g.addColorStop(1, "#13285a");
-  c.fillStyle = g;
+  // Red-black backdrop with light rays from the top.
+  const bg = c.createLinearGradient(0, 0, 0, h);
+  bg.addColorStop(0, "#c3141d");
+  bg.addColorStop(0.55, "#5a080c");
+  bg.addColorStop(1, "#12090a");
+  c.fillStyle = bg;
   c.fillRect(0, 0, w, h);
-  // Big distressed words on their own layer so the scuffs don't cut the background.
-  const layer = document.createElement("canvas");
-  layer.width = w;
-  layer.height = h;
-  const l = layer.getContext("2d")!;
-  l.fillStyle = "#f3efe4";
-  l.textAlign = "center";
-  l.font = "900 200px Impact, 'Arial Black', sans-serif";
-  l.fillText("PLAY", w / 2, 360);
-  l.fillText("BOLD", w / 2, 560);
-  l.font = "600 40px Helvetica, Arial, sans-serif";
-  l.fillText("N O   L I M I T S", w / 2, 170);
-  distress(l, 0, 180, w, 400, 2600);
-  c.drawImage(layer, 0, 0);
-  // A batter in blue kit, flat and faceless.
-  const cx = w / 2, base = h - 150;
-  c.fillStyle = "#1f5fd1";
+  c.save();
+  c.translate(w / 2, -80);
+  for (let k = 0; k < 18; k++) {
+    c.rotate(Math.PI / 18);
+    c.fillStyle = k % 2 ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.06)";
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.lineTo(-60, h * 1.4);
+    c.lineTo(60, h * 1.4);
+    c.closePath();
+    c.fill();
+  }
+  c.restore();
+  // Grey team-mates in the background.
+  c.globalAlpha = 0.55;
+  batterBack(c, 130, 900, 0.62, "#555555", "", "", true);
+  batterBack(c, w - 130, 1060, 0.62, "#555555", "", "", true);
+  c.globalAlpha = 1;
+  // Headlines on torn newsprint.
+  tornPaper(c, -20, 640, 420, 150, -0.06, "VEER RULES", "ANOTHER RECORD · ANOTHER MILESTONE");
+  tornPaper(c, w - 380, 860, 420, 150, 0.05, "MASTERCLASS", "A LEGEND IN THE MAKING");
+  // Big title.
+  c.textAlign = "center";
+  c.fillStyle = "#f6f1e6";
+  c.font = `600 54px ${F_SANS}`;
+  c.fillText("A R J U N", w / 2, 150);
+  c.font = `330px ${F_COND}`;
+  c.fillText("VEER", w / 2, 470);
+  c.save();
+  c.globalCompositeOperation = "destination-out";
+  for (let i = 0; i < 1600; i++) {
+    c.globalAlpha = Math.random() * 0.7;
+    c.fillRect(Math.random() * w, 160 + Math.random() * 330, 1 + Math.random() * 6, 1 + Math.random() * 3);
+  }
+  c.restore();
+  // Hero: the captain from behind, facing a floodlit stadium.
+  const glow = c.createRadialGradient(w / 2, h - 360, 40, w / 2, h - 360, 620);
+  glow.addColorStop(0, "rgba(255,120,90,0.75)");
+  glow.addColorStop(0.4, "rgba(220,40,40,0.35)");
+  glow.addColorStop(1, "rgba(0,0,0,0)");
+  c.fillStyle = glow;
+  c.fillRect(0, h - 1000, w, 1000);
+  for (let k = 0; k < 9; k++) {
+    const fx = 60 + k * 80, fy = h - 560 + Math.sin(k) * 30;
+    const fl = c.createRadialGradient(fx, fy, 0, fx, fy, 50);
+    fl.addColorStop(0, "rgba(255,240,220,0.9)");
+    fl.addColorStop(1, "rgba(255,240,220,0)");
+    c.fillStyle = fl;
+    c.fillRect(fx - 50, fy - 50, 100, 100);
+  }
+  batterBack(c, w / 2, h - 230, 1.25, "#2a63d6", "VEER", "27");
+  c.fillStyle = "#f6f1e6";
+  c.textAlign = "left";
+  c.font = `500 30px ${F_SANS}`;
+  ["PASSION", "POWER", "PERFECTION"].forEach((t, i) => c.fillText(t, 40, h - 150 + i * 36));
+  c.textAlign = "right";
+  ["ONE CAPTAIN", "COUNTLESS NIGHTS", "MILLIONS OF HEARTS"].forEach((t, i) => c.fillText(t, w - 40, h - 150 + i * 36));
+  c.textAlign = "center";
+  c.font = `64px ${F_COND}`;
+  c.fillText("STRYD", w / 2, h - 30);
+}
+
+function adGym(c: CanvasRenderingContext2D, w: number, h: number) {
+  // Moody black-and-white: a single lamp on a bare wall.
+  c.fillStyle = "#151515";
+  c.fillRect(0, 0, w, h);
+  const lamp = c.createRadialGradient(w * 0.62, h * 0.3, 20, w * 0.62, h * 0.3, h * 0.6);
+  lamp.addColorStop(0, "#8a8a8a");
+  lamp.addColorStop(0.45, "#3d3d3d");
+  lamp.addColorStop(1, "#101010");
+  c.fillStyle = lamp;
+  c.fillRect(0, 0, w, h);
+  // Soft shadow cast on the wall.
+  const sh = c.createRadialGradient(w * 0.18, h * 0.3, 10, w * 0.18, h * 0.3, 260);
+  sh.addColorStop(0, "rgba(0,0,0,0.7)");
+  sh.addColorStop(1, "rgba(0,0,0,0)");
+  c.fillStyle = sh;
+  c.fillRect(0, 0, w, h * 0.6);
+  const cx = w * 0.58, top = h * 0.36;
+  const sx = 1.05;
+  // Back: broad shoulders tapering to the waist.
+  const body = c.createLinearGradient(cx - 260, 0, cx + 260, 0);
+  body.addColorStop(0, "#2b2b2b");
+  body.addColorStop(0.35, "#9a9a9a");
+  body.addColorStop(0.55, "#c9c9c9");
+  body.addColorStop(1, "#3a3a3a");
+  c.fillStyle = body;
   c.beginPath();
-  c.moveTo(cx - 95, base - 380);
-  c.lineTo(cx + 95, base - 380);
-  c.lineTo(cx + 80, base - 120);
-  c.lineTo(cx - 80, base - 120);
+  c.moveTo(cx - 70 * sx, top - 40);
+  c.bezierCurveTo(cx - 200 * sx, top - 10, cx - 250 * sx, top + 40, cx - 245 * sx, top + 120);
+  c.bezierCurveTo(cx - 200 * sx, top + 330, cx - 150 * sx, top + 520, cx - 135 * sx, top + 640);
+  c.lineTo(cx + 135 * sx, top + 640);
+  c.bezierCurveTo(cx + 150 * sx, top + 520, cx + 200 * sx, top + 330, cx + 245 * sx, top + 120);
+  c.bezierCurveTo(cx + 250 * sx, top + 40, cx + 200 * sx, top - 10, cx + 70 * sx, top - 40);
   c.closePath();
   c.fill();
-  c.fillRect(cx - 75, base - 130, 65, 250);
-  c.fillRect(cx + 10, base - 130, 65, 250);
-  c.fillStyle = "#c98f6a";
+  // Muscle shading: traps, spine, shoulder blades, lats.
+  const shade = (path: () => void, a: number) => {
+    c.fillStyle = `rgba(0,0,0,${a})`;
+    c.beginPath();
+    path();
+    c.fill();
+  };
+  shade(() => c.ellipse(cx, top + 330, 9, 300, 0, 0, Math.PI * 2), 0.45);
+  shade(() => c.ellipse(cx - 105, top + 170, 70, 110, 0.35, 0, Math.PI * 2), 0.18);
+  shade(() => c.ellipse(cx + 105, top + 170, 70, 110, -0.35, 0, Math.PI * 2), 0.12);
+  shade(() => c.ellipse(cx - 150, top + 360, 50, 190, 0.18, 0, Math.PI * 2), 0.22);
+  shade(() => c.ellipse(cx + 150, top + 360, 50, 190, -0.18, 0, Math.PI * 2), 0.16);
+  c.fillStyle = "rgba(255,255,255,0.18)";
   c.beginPath();
-  c.arc(cx, base - 450, 62, 0, Math.PI * 2);
+  c.ellipse(cx + 190, top + 60, 60, 45, -0.3, 0, Math.PI * 2);
+  c.ellipse(cx - 190, top + 60, 60, 45, 0.3, 0, Math.PI * 2);
   c.fill();
-  c.fillStyle = "#1b1b1b";
+  // Arms hanging, head with tousled hair.
+  const arm = (dir: number) => {
+    const g = c.createLinearGradient(cx + dir * 230, 0, cx + dir * 300, 0);
+    g.addColorStop(0, dir > 0 ? "#b5b5b5" : "#4a4a4a");
+    g.addColorStop(1, dir > 0 ? "#3d3d3d" : "#222");
+    c.fillStyle = g;
+    c.beginPath();
+    c.moveTo(cx + dir * 215, top + 40);
+    c.bezierCurveTo(cx + dir * 320, top + 120, cx + dir * 300, top + 420, cx + dir * 290, top + 640);
+    c.lineTo(cx + dir * 245, top + 650);
+    c.bezierCurveTo(cx + dir * 245, top + 420, cx + dir * 225, top + 220, cx + dir * 185, top + 150);
+    c.closePath();
+    c.fill();
+  };
+  arm(-1);
+  arm(1);
+  c.fillStyle = "#7d7d7d";
+  c.fillRect(cx - 45, top - 110, 90, 90);
+  c.fillStyle = "#111";
   c.beginPath();
-  c.arc(cx, base - 470, 64, Math.PI, 0);
+  c.ellipse(cx, top - 150, 86, 92, 0, 0, Math.PI * 2);
   c.fill();
-  c.save();
-  c.translate(cx + 40, base - 250);
-  c.rotate(-0.55);
-  c.fillStyle = "#efe3c6";
-  c.fillRect(-26, -330, 52, 300);
-  c.fillStyle = "#2a2a2a";
-  c.fillRect(-12, -30, 24, 90);
-  c.fillStyle = "#c62828";
-  c.fillRect(-26, -250, 52, 60);
-  c.restore();
+  // Sweatpants.
+  const pants = c.createLinearGradient(cx - 200, 0, cx + 200, 0);
+  pants.addColorStop(0, "#3c3c3c");
+  pants.addColorStop(0.5, "#9d9d9d");
+  pants.addColorStop(1, "#444");
+  c.fillStyle = pants;
+  c.fillRect(cx - 150, top + 630, 300, h - top - 630);
+  c.fillStyle = "#c2c2c2";
+  c.fillRect(cx - 150, top + 630, 300, 34);
+  c.strokeStyle = "rgba(0,0,0,0.35)";
+  c.lineWidth = 3;
+  for (let k = 0; k < 7; k++) {
+    c.beginPath();
+    c.moveTo(cx - 140 + k * 45, top + 680);
+    c.quadraticCurveTo(cx - 120 + k * 45, top + 800, cx - 140 + k * 45 + (k % 2 ? 20 : -20), h);
+    c.stroke();
+  }
+  // Type.
+  c.fillStyle = "#f2f2f2";
+  c.textAlign = "left";
+  c.font = `250px ${F_BEBAS}`;
+  c.fillText("EARN", 40, 300);
+  c.fillText("IT.", 40, 520);
+  c.font = `600 34px ${F_SANS}`;
+  c.fillStyle = "#cfcfcf";
+  c.fillText("no shortcuts. just reps.", 46, 590);
+  c.fillStyle = "rgba(0,0,0,0.6)";
+  c.fillRect(0, h - 230, w, 230);
   c.fillStyle = "#ffffff";
-  c.beginPath();
-  c.arc(cx + 30, base - 200, 34, 0, Math.PI * 2);
-  c.arc(cx - 10, base - 175, 34, 0, Math.PI * 2);
-  c.fill();
-  c.fillStyle = "#f3efe4";
-  c.font = "900 92px Impact, 'Arial Black', sans-serif";
   c.textAlign = "center";
-  c.fillText("STRYD", w / 2, h - 50);
-  c.font = "26px Helvetica, Arial, sans-serif";
-  c.fillText("built for the long innings", w / 2, h - 16);
+  c.font = `110px ${F_BEBAS}`;
+  c.fillText("IRON HOUR", w / 2, h - 110);
+  c.font = `500 30px ${F_SANS}`;
+  c.fillText("STRENGTH CLUB  ·  5 AM – 11 PM  ·  HARBOUR GRAND L1", w / 2, h - 55);
+}
+
+function adLatte(c: CanvasRenderingContext2D, w: number, h: number) {
+  const bg = c.createLinearGradient(0, 0, w, h);
+  bg.addColorStop(0, "#9b2b2c");
+  bg.addColorStop(1, "#5e1416");
+  c.fillStyle = bg;
+  c.fillRect(0, 0, w, h);
+  c.fillStyle = "#f6e6d7";
+  c.fillRect(70, 0, 230, h);
+  // Title.
+  c.fillStyle = "#f8dfcf";
+  c.textAlign = "center";
+  c.font = `250px ${F_BEBAS}`;
+  c.fillText("BLUEBERRY", w / 2 + 40, 300);
+  c.font = `330px ${F_BEBAS}`;
+  c.fillText("LATTE", w / 2 + 40, 600);
+  c.font = `76px ${F_SCRIPT}`;
+  c.fillText("Smooth. Fruity. Refreshing.", w / 2 + 40, 700);
+  c.fillRect(w / 2 - 80, 730, 240, 3);
+  // The cup.
+  const cx = w * 0.44, top = 860, cw = 330, ch = 640;
+  const cup = c.createLinearGradient(cx - cw / 2, 0, cx + cw / 2, 0);
+  cup.addColorStop(0, "#b8606a");
+  cup.addColorStop(0.35, "#e3a2a4");
+  cup.addColorStop(0.7, "#c97d86");
+  cup.addColorStop(1, "#8f4652");
+  c.fillStyle = cup;
+  c.beginPath();
+  c.moveTo(cx - cw / 2, top);
+  c.lineTo(cx + cw / 2, top);
+  c.lineTo(cx + cw / 2 - 45, top + ch);
+  c.quadraticCurveTo(cx, top + ch + 24, cx - cw / 2 + 45, top + ch);
+  c.closePath();
+  c.fill();
+  // Marbled swirl inside.
+  c.strokeStyle = "rgba(120,40,70,0.45)";
+  c.lineWidth = 16;
+  for (let k = 0; k < 6; k++) {
+    c.beginPath();
+    c.moveTo(cx - cw / 2 + 30, top + 120 + k * 80);
+    c.bezierCurveTo(cx - 40, top + 60 + k * 90, cx + 40, top + 200 + k * 70, cx + cw / 2 - 40, top + 100 + k * 85);
+    c.stroke();
+  }
+  c.fillStyle = "rgba(255,255,255,0.35)";
+  c.fillRect(cx - cw / 2 + 24, top + 30, 22, ch - 80);
+  // Rim and lid line.
+  c.fillStyle = "rgba(255,255,255,0.75)";
+  c.fillRect(cx - cw / 2 - 10, top - 14, cw + 20, 20);
+  // Ice cubes and blueberries on top.
+  const berry = (x: number, y: number, r: number) => {
+    const g = c.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
+    g.addColorStop(0, "#7f8fc9");
+    g.addColorStop(0.4, "#2f3a73");
+    g.addColorStop(1, "#141a38");
+    c.fillStyle = g;
+    c.beginPath();
+    c.arc(x, y, r, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = "#0d1022";
+    c.beginPath();
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2;
+      c.lineTo(x + Math.cos(a) * r * 0.25, y - r * 0.55 + Math.sin(a) * r * 0.25);
+    }
+    c.fill();
+  };
+  for (const [ix, iy, s] of [[cx - 90, top - 50, 80], [cx + 20, top - 80, 95], [cx + 110, top - 40, 75]] as [number, number, number][]) {
+    c.fillStyle = "rgba(235,245,255,0.55)";
+    c.beginPath();
+    c.roundRect(ix - s / 2, iy - s / 2, s, s, 14);
+    c.fill();
+    c.strokeStyle = "rgba(255,255,255,0.9)";
+    c.lineWidth = 3;
+    c.stroke();
+  }
+  berry(cx - 40, top - 60, 34);
+  berry(cx + 70, top - 95, 30);
+  berry(cx + 20, top - 20, 28);
+  berry(cx - cw / 2 - 40, top + 380, 48);
+  berry(cx + cw / 2 + 50, top + 560, 52);
+  berry(110, h - 330, 40);
+  // Splash droplets.
+  for (let k = 0; k < 26; k++) {
+    const a = rnd(-Math.PI, 0), r = rnd(cw * 0.55, cw * 0.95);
+    const x = cx + Math.cos(a) * r, y = top + 80 + Math.sin(a) * r * 0.5;
+    const g = c.createRadialGradient(x - 3, y - 3, 1, x, y, 12);
+    g.addColorStop(0, "#ffe1e3");
+    g.addColorStop(1, "rgba(200,110,120,0.9)");
+    c.fillStyle = g;
+    c.beginPath();
+    c.ellipse(x, y, rnd(5, 12), rnd(7, 15), a, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.fillStyle = "#fff";
+  c.font = `64px ${F_SCRIPT}`;
+  c.fillText("Lumen", cx, top + ch - 80);
+  // Info block.
+  c.fillStyle = "#ffffff";
+  c.textAlign = "center";
+  c.font = `700 58px ${F_SANS}`;
+  c.fillText("OPENING HOURS", w * 0.62, h - 250);
+  c.fillStyle = "#f6b9a8";
+  c.font = `500 52px ${F_SANS}`;
+  c.fillText("MON – SAT  ·  9AM – 9PM", w * 0.62, h - 185);
+  c.strokeStyle = "#f6b9a8";
+  c.lineWidth = 4;
+  c.beginPath();
+  c.roundRect(w * 0.62 - 170, h - 140, 340, 80, 40);
+  c.stroke();
+  c.font = `500 44px ${F_SANS}`;
+  c.fillText("ORDER NOW", w * 0.62, h - 86);
 }
 
 function adBeauty(c: CanvasRenderingContext2D, w: number, h: number) {
@@ -874,7 +1297,7 @@ function adBeauty(c: CanvasRenderingContext2D, w: number, h: number) {
   c.fillRect(0, 0, w, h);
   c.fillStyle = "#1c1c1c";
   c.textAlign = "center";
-  c.font = "italic 900 96px Georgia, serif";
+  c.font = `italic 900 96px ${F_SERIF}`;
   c.fillText("BLUSH", w / 2, 170);
   c.font = "600 44px Georgia, serif";
   c.fillText("& CO.", w / 2, 230);
@@ -1081,7 +1504,7 @@ function adHotel(c: CanvasRenderingContext2D, w: number, h: number) {
   c.textAlign = "center";
   c.font = "500 40px Georgia, serif";
   c.fillText("★ ★ ★ ★ ★", w / 2, 160);
-  c.font = "600 74px Georgia, serif";
+  c.font = `600 74px ${F_SERIF}`;
   c.fillText("THE", w / 2, 300);
   c.fillText("HARBOUR", w / 2, 390);
   c.fillText("GRAND", w / 2, 480);
@@ -1119,7 +1542,9 @@ class HotelAds {
     const cafe = tex(1024, 480, adCafe);
     const cafeWide = tex(1024, 330, adCafe);
     const food = tex(1024, 480, adFood);
-    const sport = tex(512, 1280, adSport);
+    const sport = tex(768, 1920, adSport);
+    const gym = tex(768, 1920, adGym);
+    const latte = tex(768, 1920, adLatte);
     const beauty = tex(512, 1280, adBeauty);
     const hotel = tex(512, 1280, adHotel);
 
@@ -1145,7 +1570,7 @@ class HotelAds {
 
     // Two tall LED screens on the street facade, cycling through the campaigns.
     for (const [sz, offset] of [[z0 + 6.5, 0], [z1 - 6.5, 1]] as [number, number][]) {
-      const ads = [sport, beauty, hotel];
+      const ads = offset ? [gym, beauty, hotel] : [sport, latte, beauty];
       const m = mat(ads[offset], "#13285a");
       const sw = 5.2, sh = sw * 2.5;
       const frame = new THREE.Mesh(new THREE.BoxGeometry(0.4, sh + 0.5, sw + 0.5), new THREE.MeshStandardMaterial({ color: "#1a1d21", roughness: 0.4, metalness: 0.5 }));

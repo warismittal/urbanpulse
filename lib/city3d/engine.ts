@@ -321,9 +321,7 @@ export class CityEngine {
   private seaMat: THREE.MeshStandardMaterial;
   private beach: THREE.Mesh | null = null;
   private beachHeights: Float32Array | null = null;
-  private clouds: THREE.InstancedMesh[] = [];
-  private cloudMat = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 1, metalness: 0 });
-  private cloudData = new Float32Array(48);
+  private cloudMat: THREE.ShaderMaterial | null = null;
   private stars: THREE.Points;
   private moon: THREE.Mesh;
   private skyClock = 0;
@@ -419,12 +417,14 @@ export class CityEngine {
     this.scene.add(this.sun, this.sun.target);
 
     // Sea with shore surf.
-    this.seaMat = new THREE.MeshStandardMaterial({ name: "m_sea" });
+    // Transparent so the sand shows through the shallows near the beach.
+    this.seaMat = new THREE.MeshStandardMaterial({ name: "m_sea", transparent: true });
     this.patchWater(this.seaMat, true);
     const sea = new THREE.Mesh(new THREE.CircleGeometry(2400, 64), this.seaMat);
     sea.position.set(CENTER[0], -8.2, CENTER[2]);
     sea.rotation.x = -Math.PI / 2;
     sea.receiveShadow = true;
+    sea.renderOrder = -1; // first of the transparent pass, so sprites and foam draw over it
     this.scene.add(sea);
 
     this.makeClouds();
@@ -613,6 +613,72 @@ export class CityEngine {
     this.beach.receiveShadow = true;
     this.scene.add(this.beach);
     this.colorBeach();
+    this.buildPebbles(distance, region, heights);
+  }
+
+  /**
+   * Shingle and rocks along the shore: a band of rounded stones at the top of
+   * the beach (where the island's edge meets the sand), pebbles scattered along
+   * the waterline, and clusters of boulders that the surf breaks around.
+   */
+  private buildPebbles(distance: Float32Array, region: Uint8Array, heights: Float32Array) {
+    const { cols, rows, x0, z0, step } = FIELD;
+    let seed = 913;
+    const rnd = () => ((seed = (16807 * seed) % 0x7fffffff) - 1) / 0x7ffffffe;
+    const pebbles: number[] = [];
+    const boulders: number[] = [];
+    const rocky = (x: number, z: number) => Math.sin(x * 0.045 + 1.3) * Math.cos(z * 0.038 - 0.4) + Math.sin((x + z) * 0.021);
+    for (let r = 1; r < rows - 1; r++) {
+      for (let c = 1; c < cols - 1; c++) {
+        const i = r * cols + c;
+        if (region[i] !== 0) continue;
+        const d = distance[i];
+        const y = heights[i];
+        const x = x0 + c * step, z = z0 + r * step;
+        const k = rocky(x, z);
+        if (d <= 4 && y > -4) {
+          // Shingle at the top of the beach.
+          const n = k > 0.4 ? 4 : 2;
+          for (let j = 0; j < n; j++) pebbles.push(x + (rnd() - 0.5) * step, z + (rnd() - 0.5) * step, 0.25 + rnd() * (k > 0.4 ? 0.55 : 0.35));
+        } else if (y > -8.5 && y < -6.6) {
+          if (rnd() < 0.55) pebbles.push(x + (rnd() - 0.5) * step, z + (rnd() - 0.5) * step, 0.15 + rnd() * 0.3);
+          if (k > 1.05 && rnd() < 0.35) boulders.push(x + (rnd() - 0.5) * step, z + (rnd() - 0.5) * step, 0.9 + rnd() * 1.6);
+        }
+      }
+    }
+    const hAt = (x: number, z: number) => {
+      const c = Math.round((x - x0) / step), r = Math.round((z - z0) / step);
+      return heights[Math.max(0, Math.min(rows - 1, r)) * cols + Math.max(0, Math.min(cols - 1, c))];
+    };
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const e = new THREE.Euler();
+    const v = new THREE.Vector3();
+    const sc = new THREE.Vector3();
+    const col = new THREE.Color();
+    const stones = ["#9c968c", "#b8b0a2", "#7d786f", "#c9c1b2", "#8a7a68", "#a59b8b", "#6f6b66"];
+    const make = (list: number[], geo: THREE.BufferGeometry, flat: boolean, flatten: number, sink: number, shadow: boolean) => {
+      const n = list.length / 3;
+      if (!n) return;
+      const mat = new THREE.MeshStandardMaterial({ roughness: flat ? 0.95 : 0.75, metalness: 0, flatShading: flat });
+      const inst = new THREE.InstancedMesh(geo, mat, n);
+      for (let k = 0; k < n; k++) {
+        const x = list[3 * k], z = list[3 * k + 1], s = list[3 * k + 2];
+        e.set(rnd() * 0.5, rnd() * Math.PI * 2, rnd() * 0.5);
+        q.setFromEuler(e);
+        sc.set(s * (0.8 + rnd() * 0.5), s * flatten * (0.7 + rnd() * 0.5), s * (0.7 + rnd() * 0.4));
+        v.set(x, hAt(x, z) + s * flatten * sink, z);
+        m.compose(v, q, sc);
+        inst.setMatrixAt(k, m);
+        col.set(stones[Math.floor(rnd() * stones.length)]).multiplyScalar(0.9 + rnd() * 0.2);
+        inst.setColorAt(k, col);
+      }
+      inst.castShadow = shadow;
+      inst.receiveShadow = true;
+      this.scene.add(inst);
+    };
+    make(pebbles, new THREE.SphereGeometry(1, 6, 4), false, 0.5, 0.35, false);
+    make(boulders, new THREE.DodecahedronGeometry(1, 0), true, 0.7, 0.2, true);
   }
 
   private colorBeach() {
@@ -648,34 +714,130 @@ export class CityEngine {
     this.scene.environmentIntensity = ENV_MAP.intensity;
   }
 
+  /**
+   * Soft cumulus clouds: one instanced draw of camera-facing puffs. Each cloud
+   * is a cluster of 12–16 noisy puffs, bright on top with a flatter grey base.
+   */
   private makeClouds() {
-    let seed = 0;
+    let seed = 4242;
     const rnd = () => ((seed = (16807 * seed) % 0x7fffffff) - 1) / 0x7ffffffe;
-    for (let k = 0; k < 3; k++) {
-      seed = 11 + 97 * k;
-      const group: THREE.BufferGeometry[] = [];
-      const puffs = 4 + Math.floor(3 * rnd());
-      for (let e = 0; e < puffs; e++) {
-        const g = new THREE.IcosahedronGeometry(9 + 9 * rnd(), 1);
-        g.scale(1, 0.55 + 0.15 * rnd(), 0.85);
-        g.translate((e - puffs / 2) * 13 + 6 * rnd(), 5 * rnd(), (rnd() - 0.5) * 12);
-        group.push(g);
+    // Puff texture: a soft disc with a cauliflower edge (value-noise), alpha only.
+    const S = 128;
+    const data = new Uint8Array(S * S * 4);
+    const h = (x: number, y: number) => {
+      const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+      return v - Math.floor(v);
+    };
+    const vn = (x: number, y: number) => {
+      const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+      const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+      return (h(ix, iy) * (1 - ux) + h(ix + 1, iy) * ux) * (1 - uy) + (h(ix, iy + 1) * (1 - ux) + h(ix + 1, iy + 1) * ux) * uy;
+    };
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const dx = (x + 0.5) / S - 0.5, dy = (y + 0.5) / S - 0.5;
+        const r = Math.hypot(dx, dy) * 2;
+        const n = vn(x / 14, y / 14) * 0.55 + vn(x / 6, y / 6) * 0.3 + vn(x / 3, y / 3) * 0.15;
+        const edge = r + (n - 0.5) * 0.5;
+        const a = Math.max(0, Math.min(1, (1 - edge) / 0.45));
+        const i = (y * S + x) * 4;
+        data[i] = data[i + 1] = data[i + 2] = 255;
+        data[i + 3] = Math.round(a * a * (3 - 2 * a) * (0.75 + 0.25 * n) * 255);
       }
-      const merged = mergeGeometries(group);
-      group.forEach((g) => g.dispose());
-      merged.computeVertexNormals();
-      const inst = new THREE.InstancedMesh(merged, this.cloudMat, 4);
-      inst.frustumCulled = false;
-      this.clouds.push(inst);
-      this.scene.add(inst);
     }
-    seed = 4242;
-    for (let n = 0; n < 12; n++) {
-      this.cloudData[4 * n] = CENTER[0] + (rnd() - 0.5) * 900;
-      this.cloudData[4 * n + 1] = 115 + 60 * rnd();
-      this.cloudData[4 * n + 2] = CENTER[2] + (rnd() - 0.5) * 720;
-      this.cloudData[4 * n + 3] = 0.8 + 0.7 * rnd();
+    const tex = new THREE.DataTexture(data, S, S, THREE.RGBAFormat);
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.generateMipmaps = true;
+    tex.needsUpdate = true;
+
+    const nClouds = this.quality === "high" ? 16 : 10;
+    const centre: number[] = [], local: number[] = [], misc: number[] = [], rot: number[] = [];
+    for (let c = 0; c < nClouds; c++) {
+      const cx = CENTER[0] + (rnd() - 0.5) * 1100;
+      const cy = 125 + 70 * rnd();
+      const cz = CENTER[2] + (rnd() - 0.5) * 900;
+      const s = 0.8 + 0.8 * rnd();
+      const puffs = 12 + Math.floor(5 * rnd());
+      for (let p = 0; p < puffs; p++) {
+        const base = p < 4;
+        const ang = rnd() * Math.PI * 2;
+        const rad = Math.sqrt(rnd());
+        const lx = Math.cos(ang) * rad * 40 * s;
+        const lz = Math.sin(ang) * rad * 20 * s;
+        const ly = base ? rnd() * 2 * s : (2 + rnd() * 14 * (1 - rad * 0.6)) * s;
+        const size = (base ? 34 + 18 * rnd() : 22 + 22 * rnd() * (1 - rad * 0.4)) * s;
+        centre.push(cx, cy, cz);
+        local.push(lx, ly, lz);
+        misc.push(size, base ? size * 0.5 : size * (0.85 + 0.15 * rnd()), base ? 1 : rnd() * 0.35);
+        rot.push(rnd() * Math.PI * 2);
+      }
     }
+    const plane = new THREE.PlaneGeometry(1, 1);
+    const geo = new THREE.InstancedBufferGeometry();
+    geo.index = plane.index;
+    geo.setAttribute("position", plane.getAttribute("position"));
+    geo.setAttribute("uv", plane.getAttribute("uv"));
+    geo.setAttribute("iCenter", new THREE.InstancedBufferAttribute(new Float32Array(centre), 3));
+    geo.setAttribute("iLocal", new THREE.InstancedBufferAttribute(new Float32Array(local), 3));
+    geo.setAttribute("iMisc", new THREE.InstancedBufferAttribute(new Float32Array(misc), 3));
+    geo.setAttribute("iRot", new THREE.InstancedBufferAttribute(new Float32Array(rot), 1));
+    geo.instanceCount = rot.length;
+    this.cloudMat = new THREE.ShaderMaterial({
+      uniforms: THREE.UniformsUtils.merge([
+        THREE.UniformsLib.fog,
+        { uMap: { value: null }, uTop: { value: new THREE.Color("#ffffff") }, uBase: { value: new THREE.Color("#c9d6e2") }, uDrift: { value: 0 }, uWrap0: { value: CENTER[0] - 550 }, uOpacity: { value: 0.95 } },
+      ]),
+      vertexShader: /* glsl */ `
+        attribute vec3 iCenter;
+        attribute vec3 iLocal;
+        attribute vec3 iMisc;
+        attribute float iRot;
+        uniform float uDrift;
+        uniform float uWrap0;
+        varying vec2 vUv;
+        varying vec2 vUv0;
+        varying float vShade;
+        #include <fog_pars_vertex>
+        void main() {
+          vUv0 = uv;
+          float cs = cos(iRot), sn = sin(iRot);
+          vec2 q = uv - 0.5;
+          vUv = vec2(q.x * cs - q.y * sn, q.x * sn + q.y * cs) + 0.5;
+          vShade = iMisc.z;
+          vec3 c = iCenter;
+          c.x = uWrap0 + mod(c.x + uDrift - uWrap0, 1100.0);
+          vec4 mvPosition = modelViewMatrix * vec4(c + iLocal, 1.0);
+          mvPosition.xy += position.xy * iMisc.xy;
+          gl_Position = projectionMatrix * mvPosition;
+          #include <fog_vertex>
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D uMap;
+        uniform vec3 uTop;
+        uniform vec3 uBase;
+        uniform float uOpacity;
+        varying vec2 vUv;
+        varying vec2 vUv0;
+        varying float vShade;
+        #include <fog_pars_fragment>
+        void main() {
+          float a = texture2D(uMap, vUv).a * uOpacity;
+          if (a < 0.01) discard;
+          float k = clamp(vUv0.y * 0.85 + 0.15 - vShade * 0.55, 0.0, 1.0);
+          gl_FragColor = vec4(mix(uBase, uTop, k), a);
+          #include <colorspace_fragment>
+          #include <fog_fragment>
+        }`,
+      transparent: true,
+      depthWrite: false,
+      fog: true,
+    });
+    this.cloudMat.uniforms.uMap.value = tex;
+    const mesh = new THREE.Mesh(geo, this.cloudMat);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 4;
+    this.scene.add(mesh);
   }
 
   /* -------------------------------------------------------------- palette */
@@ -774,9 +936,10 @@ export class CityEngine {
     w.uSky.value.set(p.sky.horizon);
     w.uLagoon.value.set(p.shore.lagoon);
     w.uFoam.value.set(p.shore.foam);
-    this.cloudMat.color.set(p.clouds.color);
-    this.cloudMat.emissive.set(p.clouds.shade);
-    this.cloudMat.emissiveIntensity = 0.18;
+    if (this.cloudMat) {
+      this.cloudMat.uniforms.uTop.value.set(p.clouds.color);
+      this.cloudMat.uniforms.uBase.value.set(p.clouds.shade).lerp(new THREE.Color(p.clouds.color), 0.15).multiplyScalar(0.86);
+    }
     this.colorBeach();
 
     const g = p.grade;
@@ -852,21 +1015,8 @@ export class CityEngine {
       this.moon.lookAt(this.camera.position);
     }
 
-    // Clouds drift east and wrap around.
-    const wrap = CENTER[0] - 450;
-    for (let c = 0; c < 3; c++) {
-      const inst = this.clouds[c];
-      const m = new THREE.Matrix4();
-      for (let k = 0; k < 4; k++) {
-        const o = (4 * c + k) * 4;
-        let x = this.cloudData[o] + 2.2 * dt;
-        if (x > wrap + 900) x -= 900;
-        this.cloudData[o] = x;
-        m.compose(new THREE.Vector3(x, this.cloudData[o + 1], this.cloudData[o + 2]), new THREE.Quaternion(), new THREE.Vector3().setScalar(this.cloudData[o + 3]));
-        inst.setMatrixAt(k, m);
-      }
-      inst.instanceMatrix.needsUpdate = true;
-    }
+    // Clouds drift east and wrap around (in the shader).
+    if (this.cloudMat) this.cloudMat.uniforms.uDrift.value += 2.2 * dt;
 
     // Airliner circling the island, banked into the turn.
     if (this.plane && !this.externalMotion) {
@@ -1137,19 +1287,3 @@ export class CityEngine {
   }
 }
 
-/** Minimal mergeGeometries for non-indexed or indexed position/normal geometries. */
-function mergeGeometries(geos: THREE.BufferGeometry[]) {
-  const parts = geos.map((g) => (g.index ? g.toNonIndexed() : g));
-  let n = 0;
-  for (const g of parts) n += g.getAttribute("position").count;
-  const pos = new Float32Array(n * 3);
-  let o = 0;
-  for (const g of parts) {
-    const a = g.getAttribute("position").array as Float32Array;
-    pos.set(a, o);
-    o += a.length;
-  }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  return out;
-}
