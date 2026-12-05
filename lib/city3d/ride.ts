@@ -15,8 +15,9 @@ import { at, softTexture, tint } from "./parts";
 import type { Traffic3D } from "./traffic3d";
 import { buildVehicle, mergeParts } from "./vehicles";
 import type { CityLife } from "./world3d";
+import { NEWTOWN } from "./district3d";
 
-export type RideMode = "car" | "plane" | "boat" | "train";
+export type RideMode = "car" | "bike" | "plane" | "boat" | "train";
 export type RideView = "chase" | "cockpit";
 
 /* =========================================================== ground index */
@@ -222,6 +223,76 @@ function boatGeometry() {
   ]);
 }
 
+/** Sport motorbike with its rider tucked in, front towards +z. */
+function bikeGeometry(paint: string) {
+  const wheel = (z: number) => {
+    const t = new THREE.TorusGeometry(0.31, 0.085, 8, 20);
+    t.rotateY(Math.PI / 2);
+    const hub = new THREE.CylinderGeometry(0.2, 0.2, 0.08, 12);
+    hub.rotateZ(Math.PI / 2);
+    return [tint(at(t, 0, 0.34, z), "#151515"), tint(at(hub, 0, 0.34, z), "#9aa0a6")];
+  };
+  const fork = new THREE.BoxGeometry(0.07, 0.75, 0.07);
+  fork.rotateX(-0.42);
+  const torso = new THREE.BoxGeometry(0.38, 0.62, 0.24);
+  torso.rotateX(0.75);
+  const arm = (x: number) => {
+    const a = new THREE.BoxGeometry(0.09, 0.09, 0.5);
+    a.rotateX(0.35);
+    return tint(at(a, x, 1.22, 0.38), "#1f2a44");
+  };
+  const thigh = (x: number) => tint(at(new THREE.BoxGeometry(0.14, 0.14, 0.5), x, 0.98, -0.05), "#1f2a44");
+  const shin = (x: number) => {
+    const g = new THREE.BoxGeometry(0.12, 0.45, 0.12);
+    g.rotateX(-0.5);
+    return tint(at(g, x, 0.7, 0.12), "#1f2a44");
+  };
+  return mergeParts([
+    ...wheel(0.74),
+    ...wheel(-0.72),
+    tint(at(fork, 0, 0.72, 0.6), "#8a8f96"),
+    box(0.14, 0.26, 1.05, 0, 0.62, -0.02, "#2b2e33"),
+    box(0.44, 0.3, 0.55, 0, 0.95, 0.18, paint),
+    box(0.3, 0.1, 0.55, 0, 0.92, -0.33, "#1b1b1b"),
+    box(0.5, 0.42, 0.36, 0, 0.98, 0.62, paint),
+    box(0.38, 0.24, 0.04, 0, 1.28, 0.74, "#8fc7da"),
+    box(0.26, 0.16, 0.42, 0, 0.98, -0.72, paint),
+    tint(at(new THREE.CylinderGeometry(0.06, 0.07, 0.6, 8).rotateX(Math.PI / 2 - 0.15), 0.17, 0.52, -0.6), "#9aa0a6"),
+    box(0.62, 0.04, 0.04, 0, 1.12, 0.58, "#1b1b1b"),
+    // Rider.
+    tint(at(torso, 0, 1.25, -0.02), "#1f2a44"),
+    tint(at(new THREE.SphereGeometry(0.16, 12, 10), 0, 1.58, 0.2), paint),
+    box(0.24, 0.07, 0.04, 0, 1.58, 0.35, "#141414"),
+    arm(-0.2),
+    arm(0.2),
+    thigh(-0.17),
+    thigh(0.17),
+    shin(-0.2),
+    shin(0.2),
+  ]);
+}
+
+/** What the driver sees of the car: dashboard, binnacle, pillars, roof header, mirror. */
+function carCabin() {
+  const pillar = (x: number) => {
+    const g = new THREE.BoxGeometry(0.07, 0.48, 0.07);
+    g.rotateX(-0.75);
+    g.rotateZ(x > 0 ? 0.12 : -0.12);
+    return tint(at(g, x, 1.03, 0.33), "#16171a");
+  };
+  return mergeParts([
+    box(1.76, 0.16, 0.5, 0, 0.76, 0.56, "#16171a"),
+    box(1.76, 0.05, 0.1, 0, 0.82, 0.33, "#26282d"),
+    box(0.52, 0.12, 0.22, -0.38, 0.85, 0.42, "#101113"),
+    box(0.16, 0.06, 0.01, -0.46, 0.87, 0.305, "#5ee0ff"),
+    box(0.16, 0.06, 0.01, -0.29, 0.87, 0.305, "#ff9e3d"),
+    pillar(0.8),
+    pillar(-0.8),
+    box(1.5, 0.07, 0.16, 0, 1.24, 0.12, "#16171a"),
+    box(0.26, 0.07, 0.03, 0, 1.17, 0.16, "#2a2c31"),
+  ]);
+}
+
 /* ================================================================== audio */
 
 class EngineSound {
@@ -280,6 +351,12 @@ class EngineSound {
 
 const UP = new THREE.Vector3(0, 1, 0);
 
+/** Handling for the two road vehicles. */
+const ROAD = {
+  car: { wheelbase: 2.6, vmax: 33, boost: 46, accel: 6.5, lock: 0.55, half: 0.8, nose: 2.2, r: 2.2, sound: 55 },
+  bike: { wheelbase: 1.45, vmax: 38, boost: 53, accel: 8.5, lock: 0.5, half: 0.28, nose: 1.0, r: 1.2, sound: 85 },
+};
+
 export class Ride {
   mode: RideMode | null = null;
   view: RideView = "chase";
@@ -306,6 +383,8 @@ export class Ride {
   private onGround = true;
   private crashT = 0;
   private bumpT = 0;
+  private t = 0;
+  private nameClock = 0;
   private look = { yaw: 0, pitch: 0, dragging: false, x: 0, y: 0 };
   private camPos = new THREE.Vector3();
   private camLook = new THREE.Vector3();
@@ -326,6 +405,7 @@ export class Ride {
       if ((o as THREE.Mesh).isMesh) list.push({ mesh: o as THREE.Mesh, kind: Kind.Solid });
     });
     list.push({ mesh: this.life.scenery.barrage.solid, kind: Kind.Ground });
+    for (const mesh of this.life.newtown.meshes) list.push({ mesh });
     for (const g of [this.life.clock.group, this.life.fair.group]) {
       g.traverse((o) => {
         if ((o as THREE.Mesh).isMesh && !(o instanceof THREE.InstancedMesh)) list.push({ mesh: o as THREE.Mesh, kind: Kind.Solid });
@@ -349,9 +429,10 @@ export class Ride {
     cam.updateProjectionMatrix();
     this.engine.rig.enabled = false;
     this.engine.cameraDriver = this.frame;
+    this.engine.shadowFocus = this.pos;
     this.bindInput();
     this.spawn();
-    this.camPos.copy(this.pos).addScaledVector(this.forward(), -14).addScaledVector(UP, 6);
+    this.camPos.copy(this.pos).addScaledVector(this.forward(), -12).addScaledVector(UP, 5);
     this.sound.start();
     this.onChange?.();
   }
@@ -360,15 +441,12 @@ export class Ride {
     if (!this.mode) return;
     if (this.mode === "train") this.life.train.riding = false;
     this.traffic.player = null;
-    if (this.obj) {
-      this.engine.scene.remove(this.obj);
-      this.obj.traverse((o) => (o as THREE.Mesh).geometry?.dispose?.());
-    }
+    this.removeObj();
     for (const w of this.wake) this.engine.scene.remove(w.m);
     this.wake = [];
-    this.obj = null;
     this.mode = null;
     this.engine.cameraDriver = null;
+    this.engine.shadowFocus = null;
     this.engine.rig.enabled = true;
     const cam = this.engine.camera;
     if (this.saved) {
@@ -382,14 +460,37 @@ export class Ride {
     if (notify) this.onChange?.();
   }
 
+  /** Swap between the car and the motorbike where you are. */
+  switchVehicle() {
+    if (this.mode !== "car" && this.mode !== "bike") return;
+    this.mode = this.mode === "car" ? "bike" : "car";
+    this.v *= 0.5;
+    this.removeObj();
+    this.makeRoadVehicle();
+    this.onChange?.();
+  }
+
   toggleView() {
     this.view = this.view === "chase" ? "cockpit" : "chase";
-    if (this.obj) this.obj.visible = !(this.view === "cockpit" && this.mode === "train");
+    this.applyView();
     this.onChange?.();
   }
 
   dispose() {
     this.stop(false);
+  }
+
+  private applyView() {
+    const cam = this.engine.camera;
+    cam.fov = this.view === "cockpit" && this.mode !== "train" ? 70 : 62;
+    cam.updateProjectionMatrix();
+  }
+
+  private removeObj() {
+    if (!this.obj) return;
+    this.engine.scene.remove(this.obj);
+    this.obj.traverse((o) => (o as THREE.Mesh).geometry?.dispose?.());
+    this.obj = null;
   }
 
   /* ------------------------------------------------------------- input */
@@ -400,6 +501,7 @@ export class Ride {
       if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
       if (k === "escape") return this.stop();
       if (k === "c" || k === "v") return this.toggleView();
+      if (k === "b") return this.switchVehicle();
       if (k === "m") {
         this.sound.muted = !this.sound.muted;
         this.onChange?.();
@@ -455,6 +557,34 @@ export class Ride {
     return out.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
   }
 
+  private makeRoadVehicle() {
+    this.obj = new THREE.Group();
+    this.wheel = null;
+    if (this.mode === "car") {
+      const geo = buildVehicle("sports");
+      const body = new THREE.Mesh(geo.body, new THREE.MeshStandardMaterial({ vertexColors: true, color: "#c8102e", roughness: 0.3, metalness: 0.5 }));
+      body.castShadow = true;
+      const lights = new THREE.Mesh(geo.lights, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+      const cabin = new THREE.Mesh(carCabin(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }));
+      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.022, 8, 28), new THREE.MeshStandardMaterial({ color: "#1d1e21", roughness: 0.6 }));
+      wheel.position.set(-0.38, 0.74, 0.14);
+      wheel.rotation.x = -0.45;
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.04, 10).rotateX(Math.PI / 2), wheel.material);
+      wheel.add(hub);
+      this.wheel = wheel;
+      this.obj.add(body, lights, cabin, wheel);
+    } else {
+      const bike = new THREE.Mesh(bikeGeometry("#e2231a"), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.4 }));
+      bike.castShadow = true;
+      const lamps = new THREE.Mesh(
+        mergeParts([box(0.16, 0.08, 0.02, 0, 1.02, 0.81, "#fff4d6"), box(0.14, 0.06, 0.02, 0, 0.98, -0.94, "#ff2a2a")]),
+        new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })
+      );
+      this.obj.add(bike, lamps);
+    }
+    this.engine.scene.add(this.obj);
+  }
+
   private spawn() {
     this.v = 0;
     this.vy = 0;
@@ -465,42 +595,21 @@ export class Ride {
     this.vel.set(0, 0, 0);
     this.look.yaw = this.look.pitch = 0;
     this.onGround = true;
-    if (this.obj) this.engine.scene.remove(this.obj);
-    this.obj = new THREE.Group();
+    this.removeObj();
     this.wheel = null;
     this.prop = null;
     const idx = this.index!;
-    if (this.mode === "car") {
-      const geo = buildVehicle("sports");
-      const body = new THREE.Mesh(geo.body, new THREE.MeshStandardMaterial({ vertexColors: true, color: "#c8102e", roughness: 0.3, metalness: 0.5 }));
-      body.castShadow = true;
-      const lights = new THREE.Mesh(geo.lights, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
-      // Cabin seen from the driver's seat: dashboard, pillars, roof edge and a steering wheel.
-      const cabin = new THREE.Mesh(
-        mergeParts([
-          box(1.7, 0.22, 0.5, 0, 0.82, 0.55, "#1b1c1f"),
-          box(0.07, 0.5, 0.07, 0.78, 1.05, 0.55, "#1b1c1f"),
-          box(0.07, 0.5, 0.07, -0.78, 1.05, 0.55, "#1b1c1f"),
-          box(1.6, 0.06, 0.12, 0, 1.3, 0.5, "#1b1c1f"),
-          box(0.32, 0.08, 0.04, -0.4, 0.95, 0.3, "#5ee0ff"),
-        ]),
-        new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 })
-      );
-      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.025, 6, 20), new THREE.MeshStandardMaterial({ color: "#222" }));
-      wheel.position.set(-0.4, 0.98, 0.32);
-      wheel.rotation.x = -0.35;
-      this.wheel = wheel;
-      this.obj.add(body, lights, cabin, wheel);
+    if (this.mode === "car" || this.mode === "bike") {
+      this.makeRoadVehicle();
       // Harbour Drive, heading north into the city.
       this.pos.set(28.5, 0, -108);
       this.yaw = 0;
-      // Don't drop onto another car.
       for (let k = 0; k < 12 && this.traffic.cars.some((c) => Math.hypot(c.x - this.pos.x, c.z - this.pos.z) < 7); k++) this.pos.z -= 6;
       const p = idx.probe(this.pos.x, this.pos.z, 6);
       this.pos.y = Number.isFinite(p.ground) ? p.ground : 0.2;
-      this.traffic.player = { x: this.pos.x, z: this.pos.z, r: 2.2, v: 0, yaw: this.yaw };
       this.hud.status = "Harbour Drive";
     } else if (this.mode === "plane") {
+      this.obj = new THREE.Group();
       const plane = new THREE.Mesh(planeGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.2 }));
       plane.castShadow = true;
       const prop = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.16, 0.05), new THREE.MeshStandardMaterial({ color: "#2b2b2b" }));
@@ -508,29 +617,33 @@ export class Ride {
       this.prop = prop;
       const panel = new THREE.Mesh(box(1.0, 0.3, 0.3, 0, 1.75, 1.9, "#1b1c1f"), new THREE.MeshStandardMaterial({ vertexColors: true }));
       this.obj.add(plane, prop, panel);
-      this.pos.set(RUNWAY.x0 + 8, RUNWAY.y, RUNWAY.z);
+      this.engine.scene.add(this.obj);
+      this.pos.set(RUNWAY.x0 + 6, RUNWAY.y, RUNWAY.z);
       this.yaw = Math.PI / 2; // east along the runway
       const p = idx.probe(this.pos.x, this.pos.z, 6);
       this.pos.y = Number.isFinite(p.ground) ? p.ground : RUNWAY.y;
-      this.hud.status = "Runway 09 · full throttle (W), then pull up (↑)";
+      this.hud.status = "Runway 09 · hold W — she lifts off by herself";
     } else if (this.mode === "boat") {
+      this.obj = new THREE.Group();
       const boat = new THREE.Mesh(boatGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.1 }));
       boat.castShadow = true;
       this.obj.add(boat);
-      // Out of the harbour, east of the hotel: first open water.
-      let x = 45, z = -120;
+      this.engine.scene.add(this.obj);
+      // Open water south-east of the harbour, clear of New Town.
+      let x = 45;
+      const z = -232;
       for (let k = 0; k < 120; k++) {
         if (this.navigable(x, z) && this.navigable(x + 6, z) && this.navigable(x + 12, z)) break;
         x += 3;
       }
       this.pos.set(x + 8, -8.2, z);
       this.yaw = Math.PI / 2;
-      this.hud.status = "Harbour mouth";
+      this.hud.status = "Open sea";
     } else {
       this.life.train.riding = true;
       this.hud.status = "Waiting at the tunnel portal";
     }
-    if (this.mode !== "train") this.engine.scene.add(this.obj);
+    this.applyView();
   }
 
   /** Open water deep enough for the boat at (x, z). */
@@ -543,12 +656,11 @@ export class Ride {
 
   /* ------------------------------------------------------------ physics */
 
-  private t = 0;
   private frame = (dt: number) => {
     if (!this.mode) return;
     dt = Math.min(dt, 0.05);
     this.t += dt;
-    if (this.mode === "car") this.drive(dt);
+    if (this.mode === "car" || this.mode === "bike") this.drive(dt);
     else if (this.mode === "plane") this.fly(dt);
     else if (this.mode === "boat") this.sail(dt);
     this.camera(dt);
@@ -559,40 +671,38 @@ export class Ride {
     }
   };
 
-  private nameClock = 0;
-
   private drive(dt: number) {
     const idx = this.index!;
+    const spec = ROAD[this.mode as "car" | "bike"];
     const thr = THREE.MathUtils.clamp(this.key("w", "arrowup") - this.key("s", "arrowdown") + this.touch.throttle, -1, 1);
     const st = THREE.MathUtils.clamp(this.key("d", "arrowright") - this.key("a", "arrowleft") + this.touch.steer, -1, 1);
     const boost = this.keys.has("shift");
     const handbrake = this.keys.has(" ");
-    const vmax = boost ? 44 : 33;
+    const vmax = boost ? spec.boost : spec.vmax;
     // Engine, brakes and drag.
-    if (thr > 0) this.v += (this.v < 0 ? 14 : 6.5 * (1 - (this.v / vmax) ** 2)) * thr * dt;
+    if (thr > 0) this.v += (this.v < 0 ? 14 : spec.accel * (1 - (this.v / vmax) ** 2)) * thr * dt;
     else if (thr < 0) this.v += (this.v > 0.5 ? -14 : -4 * (1 + this.v / 9)) * -thr * dt;
     this.v -= this.v * 0.12 * dt + Math.sign(this.v) * 0.6 * dt;
+    if (this.v > vmax) this.v += (vmax - this.v) * Math.min(1, dt * 1.5);
     if (handbrake) this.v *= Math.exp(-dt * 2.5);
     if (Math.abs(this.v) < 0.05 && thr === 0) this.v = 0;
     // Steering: quicker lock at low speed, gentler at speed.
-    const lock = 0.55 / (1 + Math.abs(this.v) * 0.05);
+    const lock = spec.lock / (1 + Math.abs(this.v) * 0.05);
     this.steer += (st * lock - this.steer) * Math.min(1, dt * 6);
-    this.yaw -= (this.v / 2.6) * Math.tan(this.steer) * dt;
-    // Move, checking the bumper for walls and the road height under the car.
+    const yawRate = -(this.v / spec.wheelbase) * Math.tan(this.steer);
+    this.yaw += yawRate * dt;
+    // Move, checking both corners of the front for walls and the road height under the vehicle.
     const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
     const next = this.pos.clone().addScaledVector(fwd, this.v * dt);
-    const nose = next.clone().addScaledVector(fwd, Math.sign(this.v || 1) * 2.2);
-    // Probe both corners of the bumper.
+    const nose = next.clone().addScaledVector(fwd, Math.sign(this.v || 1) * spec.nose);
     let wall = false;
-    for (const off of [-0.8, 0.8]) {
+    for (const off of [-spec.half, spec.half]) {
       const pn = idx.probe(nose.x + fwd.z * off, nose.z - fwd.x * off, this.pos.y + 1.0);
       if ((pn.solid > this.pos.y + 1.6 && pn.solid - Math.max(pn.ground, -50) > 1.2) || !Number.isFinite(pn.ground) || pn.ground < this.pos.y - 4) wall = true;
     }
-    // Other cars.
     let hitCar = false;
     for (const c of this.traffic.cars) {
-      const d = Math.hypot(c.x - nose.x, c.z - nose.z);
-      if (d < c.len * 0.45 + 1.0) {
+      if (Math.hypot(c.x - nose.x, c.z - nose.z) < c.len * 0.45 + spec.half + 0.2) {
         hitCar = true;
         break;
       }
@@ -613,30 +723,32 @@ export class Ride {
       this.vy = 0;
       this.pos.y += (g - this.pos.y) * Math.min(1, dt * 18);
     }
-    // Body pitch and roll from the ground under the axles and sides.
-    const f = idx.probe(this.pos.x + fwd.x * 1.4, this.pos.z + fwd.z * 1.4, this.pos.y + 1).ground;
-    const b = idx.probe(this.pos.x - fwd.x * 1.4, this.pos.z - fwd.z * 1.4, this.pos.y + 1).ground;
-    const tp = Number.isFinite(f) && Number.isFinite(b) ? Math.atan2(f - b, 2.8) : 0;
+    // Pitch from the ground under the axles; roll: cars lean out, bikes lean in.
+    const half = spec.wheelbase / 2;
+    const f = idx.probe(this.pos.x + fwd.x * half, this.pos.z + fwd.z * half, this.pos.y + 1).ground;
+    const b = idx.probe(this.pos.x - fwd.x * half, this.pos.z - fwd.z * half, this.pos.y + 1).ground;
+    const tp = Number.isFinite(f) && Number.isFinite(b) ? Math.atan2(f - b, spec.wheelbase) : 0;
     this.pitch += (tp - this.pitch) * Math.min(1, dt * 8);
-    const lean = THREE.MathUtils.clamp(-this.steer * this.v * 0.012, -0.06, 0.06);
-    this.roll += (lean - this.roll) * Math.min(1, dt * 5);
+    const lean = this.mode === "bike" ? THREE.MathUtils.clamp(Math.atan((-this.v * yawRate) / 9.8), -0.8, 0.8) : THREE.MathUtils.clamp((this.v * yawRate) / 9.8 * 0.06, -0.06, 0.06);
+    this.roll += (lean - this.roll) * Math.min(1, dt * (this.mode === "bike" ? 4 : 5));
     this.obj!.position.copy(this.pos);
     this.obj!.rotation.set(-this.pitch, this.yaw, this.roll, "YXZ");
     if (this.wheel) this.wheel.rotation.z = this.steer * 4;
-    this.traffic.player = { x: this.pos.x, z: this.pos.z, r: 2.2, v: Math.max(0, this.v), yaw: this.yaw };
+    this.traffic.player = { x: this.pos.x, z: this.pos.z, r: spec.r, v: Math.max(0, this.v), yaw: this.yaw };
     this.hud.speed = Math.abs(this.v) * 3.6;
-    this.hud.gear = this.v < -0.3 ? "R" : this.v < 0.3 && thr === 0 ? "N" : "D";
+    this.hud.gear = this.v < -0.3 ? "R" : this.v < 0.3 && thr === 0 ? "N" : this.mode === "bike" ? String(Math.min(6, 1 + Math.floor(Math.abs(this.v) / 8))) : "D";
     this.nameClock -= dt;
     if (this.nameClock <= 0) {
       this.nameClock = 0.4;
       this.hud.status = this.roadName();
     }
-    this.sound.set(55, Math.min(1, Math.abs(this.v) / vmax + (thr > 0 ? 0.08 : 0)), Math.abs(thr));
+    this.sound.set(spec.sound, Math.min(1, Math.abs(this.v) / vmax + (thr > 0 ? 0.08 : 0)), Math.abs(thr));
   }
 
-  /** Name of the road under the car (nearest link within a few metres). */
+  /** Name of the road under the vehicle (nearest link within a few metres). */
   private roadName() {
     const { x, z } = this.pos;
+    if (x > NEWTOWN.x0 - 36 && z < NEWTOWN.z1 && z > NEWTOWN.z0) return x < NEWTOWN.x0 ? "New Town Causeway" : "New Town";
     let best = 9;
     let name = "";
     for (const [a, b] of ROAD_LINKS) {
@@ -660,45 +772,43 @@ export class Ride {
       if (this.crashT <= 0) {
         this.hud.crashed = false;
         this.spawn();
-        this.engine.scene.add(this.obj!);
-        this.camPos.copy(this.pos).addScaledVector(this.forward(), -20).addScaledVector(UP, 6);
+        this.camPos.copy(this.pos).addScaledVector(this.forward(), -16).addScaledVector(UP, 5);
       }
       return;
     }
-    const dThr = this.key("w") - this.key("s");
-    this.throttle = THREE.MathUtils.clamp(this.throttle + (dThr + (this.touch.throttle || 0)) * dt * 0.6, 0, 1);
+    const dThr = this.key("w") - this.key("s") + this.touch.throttle;
+    this.throttle = THREE.MathUtils.clamp(this.throttle + dThr * dt * 0.9, 0, 1);
     const pitchIn = THREE.MathUtils.clamp(this.key("arrowup") - this.key("arrowdown") + this.touch.pitch, -1, 1);
     const bankIn = THREE.MathUtils.clamp(this.key("d", "arrowright") - this.key("a", "arrowleft") + this.touch.steer, -1, 1);
     const boost = this.keys.has("shift") ? 1.25 : 1;
     // Speed: thrust against drag, slowed by climbing.
-    const target = (18 + this.throttle * 62) * boost;
-    this.v += (target - this.v) * 0.35 * dt - Math.sin(this.pitch) * 9.8 * 0.55 * dt;
+    const target = (16 + this.throttle * 64) * boost;
+    this.v += (target - this.v) * (this.onGround ? 0.28 : 0.35) * dt - Math.sin(this.pitch) * 9.8 * 0.5 * dt;
     if (this.onGround) {
       this.v = Math.max(0, this.v - (this.throttle < 0.05 ? 6 : 0) * dt);
       this.roll += (0 - this.roll) * Math.min(1, dt * 5);
-      this.yaw -= bankIn * 0.45 * Math.min(1, this.v / 8) * dt;
-      // Rotate at about 110 km/h.
-      const want = this.v > 30 ? Math.max(0, pitchIn) * 0.22 : 0;
-      this.pitch += (want - this.pitch) * Math.min(1, dt * 2);
-      if (this.v > 31 && this.pitch > 0.08) {
+      this.yaw -= bankIn * 0.5 * Math.min(1, this.v / 8) * dt;
+      // She rotates on her own at about 110 km/h (hold ↓ to stay on the ground).
+      const want = this.v > 29 && pitchIn >= 0 ? 0.16 + pitchIn * 0.08 : 0;
+      this.pitch += (want - this.pitch) * Math.min(1, dt * 1.5);
+      if (this.v > 31 && this.pitch > 0.1) {
         this.onGround = false;
         this.vy = 2;
+        this.hud.status = "Airborne — ↑/↓ climb or dive, A/D turn";
       }
       const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
       const next = this.pos.clone().addScaledVector(fwd, this.v * dt);
       const p = idx.probe(next.x, next.z, this.pos.y + 1);
-      if (p.solid > this.pos.y + 1.5 || !Number.isFinite(p.ground)) {
-        this.v = 0;
-      } else {
-        this.pos.set(next.x, p.ground, next.z);
-      }
+      if (p.solid > this.pos.y + 1.5 || !Number.isFinite(p.ground)) this.v = 0;
+      else this.pos.set(next.x, p.ground, next.z);
+      if (this.v > 5 && this.v < 29) this.hud.status = `Rolling · ${Math.round(this.v * 3.6)} km/h — lift-off at 110`;
     } else {
-      // Bank to turn; pitch to climb or dive; stall below ~85 km/h.
-      this.roll += (bankIn * 0.8 - this.roll) * Math.min(1, dt * 1.8);
-      this.pitch = THREE.MathUtils.clamp(this.pitch + pitchIn * 0.55 * dt, -0.7, 0.6);
-      if (!pitchIn) this.pitch *= Math.exp(-dt * 0.25);
-      this.yaw -= (9.8 * Math.tan(this.roll)) / Math.max(this.v, 18) * dt;
-      const stall = this.v < 24 ? (24 - this.v) / 24 : 0;
+      // Bank to turn (with a touch of rudder), pitch to climb or dive; it levels itself when you let go.
+      this.roll += (bankIn * 0.75 - this.roll) * Math.min(1, dt * 2.2);
+      if (pitchIn) this.pitch = THREE.MathUtils.clamp(this.pitch + pitchIn * 0.6 * dt, -0.6, 0.55);
+      else this.pitch += (0.02 - this.pitch) * Math.min(1, dt * 0.9);
+      this.yaw -= ((9.8 * Math.tan(this.roll)) / Math.max(this.v, 18) + bankIn * 0.12) * dt;
+      const stall = this.v < 22 ? (22 - this.v) / 22 : 0;
       if (stall > 0) this.pitch -= stall * 0.6 * dt;
       const fwd = this.forward();
       this.pos.addScaledVector(fwd, this.v * dt);
@@ -706,27 +816,22 @@ export class Ride {
       this.vy = fwd.y * this.v - stall * 6;
       // Keep within the valley.
       const dx = this.pos.x - CENTER[0], dz = this.pos.z - CENTER[2];
-      const R = Math.hypot(dx, dz);
-      if (R > 880) {
-        const out = Math.atan2(dx, dz);
-        let d = out + Math.PI - this.yaw;
+      if (Math.hypot(dx, dz) > 880) {
+        let d = Math.atan2(dx, dz) + Math.PI - this.yaw;
         d = Math.atan2(Math.sin(d), Math.cos(d));
         this.yaw += Math.sign(d) * 0.5 * dt;
         this.hud.status = "Turning back — mountains ahead";
-      } else this.hud.status = this.pos.y < 40 ? "Low level" : "Cruising";
+      } else this.hud.status = stall > 0 ? "Stall! more throttle (W)" : this.pos.y < 40 ? "Low level" : "Cruising";
       this.pos.y = Math.min(this.pos.y, 420);
       const p = idx.probe(this.pos.x, this.pos.z);
       const g = Number.isFinite(p.ground) ? p.ground : -Infinity;
-      if (Number.isFinite(p.solid) && this.pos.y < p.solid && this.pos.y > g) {
-        // Flew into a building.
-        this.crash();
-      } else if (Number.isFinite(g) && this.pos.y <= g + 0.6) {
-        const gentle = this.pitch > -0.22 && Math.abs(this.roll) < 0.35 && this.vy > -7;
-        if (gentle) {
+      if (Number.isFinite(p.solid) && this.pos.y < p.solid && this.pos.y > g) this.crash();
+      else if (Number.isFinite(g) && this.pos.y <= g + 0.6) {
+        if (this.pitch > -0.25 && Math.abs(this.roll) < 0.4 && this.vy > -8) {
           this.onGround = true;
           this.pos.y = g;
           this.pitch = 0;
-          this.hud.status = "Touchdown";
+          this.hud.status = "Touchdown — S to slow down";
         } else this.crash();
       } else if (this.pos.y < -8) this.crash();
     }
@@ -757,7 +862,7 @@ export class Ride {
     let vs = this.vel.dot(side);
     vf += (thr > 0 ? 7 * boost : thr < 0 ? 4 : 0) * thr * dt;
     vf *= Math.exp(-dt * (0.18 + Math.abs(vf) * 0.006));
-    vs *= Math.exp(-dt * 1.6); // the hull grips, but drifts in fast turns
+    vs *= Math.exp(-dt * 1.6);
     const steerRate = st * 0.75 * THREE.MathUtils.clamp(Math.abs(vf) / 5, 0.15, 1) * Math.sign(vf || 1);
     this.yaw -= steerRate * dt;
     this.vel.copy(fwd).multiplyScalar(vf).addScaledVector(side, vs);
@@ -819,31 +924,40 @@ export class Ride {
     const shake = this.bumpT > 0 ? this.bumpT * 0.6 : 0;
     this.bumpT = Math.max(0, this.bumpT - dt);
     const speed = this.hud.speed / 3.6;
-    cam.fov += (62 + Math.min(14, speed * 0.25) - cam.fov) * Math.min(1, dt * 2);
+    const baseFov = this.view === "cockpit" ? 70 : 62;
+    cam.fov += (baseFov + Math.min(16, speed * 0.3) - cam.fov) * Math.min(1, dt * 2);
     cam.updateProjectionMatrix();
     if (this.view === "cockpit") {
-      const seat = this.mode === "car" ? new THREE.Vector3(-0.4, 1.02, 0.0) : this.mode === "plane" ? new THREE.Vector3(0, 2.0, 1.1) : new THREE.Vector3(-0.45, 1.75, -0.2);
+      const seat =
+        this.mode === "car" ? new THREE.Vector3(-0.38, 1.04, -0.42) : this.mode === "bike" ? new THREE.Vector3(0, 1.6, 0.42) : this.mode === "plane" ? new THREE.Vector3(0, 2.02, 1.0) : new THREE.Vector3(-0.45, 1.75, -0.2);
       obj.updateMatrixWorld();
       cam.position.copy(seat).applyMatrix4(obj.matrixWorld);
-      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(this.look.pitch - 0.04, Math.PI + this.look.yaw, 0, "YXZ"));
+      const tilt = this.mode === "car" ? -0.05 : this.mode === "bike" ? -0.1 : -0.04;
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(this.look.pitch + tilt, Math.PI + this.look.yaw, 0, "YXZ"));
       cam.quaternion.copy(obj.quaternion).multiply(q);
+      // Road buzz at speed.
+      if (this.mode === "car" || this.mode === "bike") cam.position.y += Math.sin(this.t * 37) * Math.min(0.006, speed * 0.0002);
     } else {
-      const back = this.mode === "plane" ? 22 : this.mode === "boat" ? 11 : 8.5;
-      const high = this.mode === "plane" ? 6 : this.mode === "boat" ? 4.2 : 3.2;
+      // Racing-game chase: low and close behind, the vehicle in the lower third.
+      const isRoad = this.mode === "car" || this.mode === "bike";
+      const back = this.mode === "plane" ? 15 : this.mode === "boat" ? 10 : this.mode === "bike" ? 4.6 : 6.2;
+      const high = this.mode === "plane" ? 4.2 : this.mode === "boat" ? 3.6 : this.mode === "bike" ? 1.9 : 2.1;
       const dir = new THREE.Vector3(Math.sin(this.yaw + this.look.yaw), 0, Math.cos(this.yaw + this.look.yaw));
-      const want = this.pos.clone().addScaledVector(dir, -back).addScaledVector(UP, high + this.look.pitch * -8);
+      const want = this.pos.clone().addScaledVector(dir, -(back + (isRoad ? Math.min(2.5, speed * 0.05) : 0))).addScaledVector(UP, high - this.look.pitch * 6);
       if (this.mode === "plane") want.addScaledVector(UP, -Math.sin(this.pitch) * back * 0.6);
       // Keep the camera above ground and out of buildings.
       const p = this.index!.probe(want.x, want.z, want.y + 3);
-      const floor = Math.max(p.ground, Number.isFinite(p.water) ? p.water : -Infinity) + 1.2;
+      const floor = Math.max(p.ground, Number.isFinite(p.water) ? p.water : -Infinity) + 0.8;
       if (want.y < floor) want.y = floor;
-      if (p.solid > want.y - 1 && p.solid < want.y + 40 && this.mode === "car") want.lerp(this.pos.clone().addScaledVector(UP, high + 1.5), 0.6);
-      this.camPos.lerp(want, 1 - Math.exp(-dt * (this.mode === "plane" ? 3.5 : 5)));
+      if (isRoad && p.solid > want.y - 1 && p.solid < want.y + 60) want.lerp(this.pos.clone().addScaledVector(UP, high + 1), 0.7);
+      this.camPos.lerp(want, 1 - Math.exp(-dt * (this.mode === "plane" ? 4 : isRoad ? 7 : 5)));
       cam.position.copy(this.camPos);
-      this.camLook.copy(this.pos).addScaledVector(UP, this.mode === "plane" ? 2 : 1.2).addScaledVector(this.forward(), 6);
+      const ahead = this.mode === "plane" ? 22 : isRoad ? 9 : 8;
+      this.camLook.copy(this.pos).addScaledVector(UP, this.mode === "plane" ? 1.8 : isRoad ? 1.0 : 1.4).addScaledVector(this.forward(), ahead);
       cam.up.copy(UP);
       cam.lookAt(this.camLook);
-      if (this.mode === "plane") cam.rotateZ(this.roll * 0.35);
+      if (this.mode === "plane") cam.rotateZ(this.roll * 0.4);
+      if (this.mode === "bike") cam.rotateZ(this.roll * 0.25);
     }
     if (shake) cam.position.add(new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake));
   }
@@ -855,24 +969,23 @@ export class Ride {
     this.hud.speed = s.v * 3.6;
     this.hud.status = this.life.train.status;
     this.sound.set(38, Math.min(1, s.v / 13), s.v > 0.5 ? 0.6 : 0.2);
-    const yaw = s.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
-    const fx = Math.sin(yaw), fz = Math.cos(yaw);
+    const d = s.dir;
     let pos: THREE.Vector3;
     let look: THREE.Vector3;
     if (!s.visible) {
-      // Waiting at the tunnel mouth for the next run.
-      const x = s.dir > 0 ? RAIL.x0 + 14 : RAIL.x1 - 14;
-      pos = new THREE.Vector3(x, RAIL.y + 3.4, RAIL.z + 6);
-      look = new THREE.Vector3(s.dir > 0 ? RAIL.x0 : RAIL.x1, RAIL.y + 2, RAIL.z);
+      // Waiting by the tunnel mouth for the next run.
+      const x = d > 0 ? RAIL.x0 + 16 : RAIL.x1 - 16;
+      pos = new THREE.Vector3(x, RAIL.y + 3.6, RAIL.z + 7);
+      look = new THREE.Vector3(d > 0 ? RAIL.x0 : RAIL.x1, RAIL.y + 2, RAIL.z);
       this.hud.status = "Waiting at the tunnel portal · train due";
     } else if (this.view === "cockpit") {
-      // Footplate of the locomotive, looking down the line past the boiler.
-      const cab = s.x - s.dir * (s.loco - 1.6);
-      pos = new THREE.Vector3(cab, RAIL.y + 3.35, RAIL.z - 0.55 * s.dir);
-      look = new THREE.Vector3(cab + fx * 30, RAIL.y + 2.4, RAIL.z + fz * 30 - 0.4 * s.dir);
+      // The driver leaning out of the cab: beside the boiler, looking down the line.
+      const x = s.x - d * 6.2;
+      pos = new THREE.Vector3(x, RAIL.y + 3.7, RAIL.z + d * 1.05);
+      look = new THREE.Vector3(x + d * 40, RAIL.y + 2.2, RAIL.z + d * 0.2);
     } else {
-      pos = new THREE.Vector3(s.x - fx * 18, RAIL.y + 7, RAIL.z + 9);
-      look = new THREE.Vector3(s.x, RAIL.y + 2, RAIL.z);
+      pos = new THREE.Vector3(s.x - d * 22, RAIL.y + 7.5, RAIL.z + 10);
+      look = new THREE.Vector3(s.x - d * 4, RAIL.y + 2, RAIL.z);
     }
     const k = 1 - Math.exp(-dt * 6);
     this.camPos.lerp(pos, this.camPos.distanceTo(pos) > 40 ? 1 : k);
@@ -881,7 +994,6 @@ export class Ride {
     cam.lookAt(look);
     cam.rotateY(this.look.yaw);
     cam.rotateX(this.look.pitch);
-    // A gentle sway of the footplate.
     if (s.visible && this.view === "cockpit") cam.rotateZ(Math.sin(this.t * 3.1) * 0.006 * Math.min(1, s.v / 6));
   }
 }

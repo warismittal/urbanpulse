@@ -16,6 +16,7 @@ import type { Traffic3D } from "./traffic3d";
 import { mergeParts } from "./vehicles";
 import { at, GEAR, glowMat, type Part, person, softTexture, tint, vmat } from "./parts";
 import { Scenery } from "./scenery3d";
+import { NewTown } from "./district3d";
 
 const cyl3 = (rt: number, rb: number, h: number, x: number, y: number, z: number, c: string, seg = 12) => tint(at(new THREE.CylinderGeometry(rt, rb, h, seg), x, y, z), c);
 const box3 = (w: number, h: number, d: number, x: number, y: number, z: number, c: string) => tint(at(new THREE.BoxGeometry(w, h, d), x, y, z), c);
@@ -2014,6 +2015,7 @@ export class CityLife {
   birds: Birds;
   horizon: Horizon;
   scenery: Scenery;
+  newtown: NewTown;
   crossings: LevelCrossing[] = [];
   root = new THREE.Group();
 
@@ -2037,6 +2039,8 @@ export class CityLife {
     this.birds = new Birds();
     this.horizon = new Horizon();
     this.scenery = new Scenery(engine);
+    this.newtown = new NewTown(engine);
+    this.root.add(this.newtown.group);
     this.root.add(this.lamps.group, this.train.group, this.fair.group, this.clock.group, this.adventure.group, this.boats.group, this.birds.group, this.horizon.group, this.scenery.group);
     if (engine.plane) {
       this.airliner = new Airliner(engine.plane);
@@ -2079,6 +2083,7 @@ export class CityLife {
     this.birds.update(dt, n, t);
     this.horizon.update(dt, n, t, (this.engine.scene.fog as THREE.Fog | null)?.color);
     this.scenery.update(dt, t, n);
+    this.newtown.update(t, n);
     for (const c of this.crossings) c.update(dt, t);
   };
 

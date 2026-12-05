@@ -294,6 +294,22 @@ export class CityEngine {
   autoSky = true;
   /** Scripted motion for the plane and ferry lives in the world layer when set. */
   externalMotion = false;
+  /** Shadow focus (ride mode: the player's vehicle); otherwise the orbit target when zoomed in. */
+  shadowFocus: THREE.Vector3 | null = null;
+  private sunDir = new THREE.Vector3(0, 1, 0);
+  private sunAt = new THREE.Vector3(Infinity, 0, 0);
+  /** Keep the shadow frustum (±170 m) centred on what the viewer is looking at. */
+  private placeSun(force = true) {
+    const f = this.shadowFocus ?? (this.rig && this.rig.radius < 280 ? this.rig.target : new THREE.Vector3(...CENTER));
+    const sx = Math.round(f.x / 16) * 16, sz = Math.round(f.z / 16) * 16;
+    if (!force && sx === this.sunAt.x && sz === this.sunAt.z) return;
+    this.sunAt.set(sx, 0, sz);
+    const d = this.sunDir;
+    this.sun.position.set(sx + d.x * 450, d.y * 450, sz + d.z * 450);
+    this.sun.target.position.set(sx, 0, sz);
+    this.sun.target.updateMatrixWorld();
+    this.renderer.shadowMap.needsUpdate = true;
+  }
   /** When set (ride mode), drives the camera each frame instead of the orbit rig. */
   cameraDriver: ((dt: number) => void) | null = null;
   plane: THREE.Object3D | null = null;
@@ -906,11 +922,8 @@ export class CityEngine {
       this.scene.fog.far = p.fog.far * 1.35;
     } else this.scene.fog = new THREE.Fog(p.fog.color, p.fog.near, p.fog.far * 1.35);
 
-    const [cx, cy, cz] = CENTER;
-    const d = new THREE.Vector3(...p.sun.direction).normalize();
-    this.sun.position.set(cx + d.x * 450, cy + d.y * 450, cz + d.z * 450);
-    this.sun.target.position.set(cx, cy, cz);
-    this.sun.target.updateMatrixWorld();
+    this.sunDir.set(...p.sun.direction).normalize();
+    this.placeSun();
     this.sun.color.set(p.sun.color);
     this.sun.intensity = p.sun.intensity * p.grade.exposure;
     this.hemi.color.set(p.hemi.sky);
@@ -1050,8 +1063,10 @@ export class CityEngine {
     fa.value += (this.filmTarget - (fa.value as number)) * Math.min(1, dt * 3);
     fu.get("filmClock")!.value = this.time % 1000;
     for (const f of this.onFrame) f(dt, this.time);
+    this.placeSun(false);
     if (this.cameraDriver) {
       this.cameraDriver(dt);
+      this.renderer.shadowMap.needsUpdate = true; // moving vehicle: fresh shadows every frame
       this.sky.position.copy(this.camera.position);
       this.stars.position.copy(this.camera.position);
     }

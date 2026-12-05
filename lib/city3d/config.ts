@@ -248,6 +248,7 @@ export const PLACES: Place[] = [
   { id: "farm", name: "Alpine Dairy Farm", kind: "park", x: -221, z: 39, height: 8 },
   { id: "camp", name: "Pine Hollow Campsite", kind: "park", x: -182.5, z: -97.5, height: 8 },
   { id: "barrage", name: "River Barrage", kind: "industrial", x: -124, z: -165, height: 6 },
+  { id: "newtown", name: "New Town", kind: "residential", x: 145, z: -100, height: 70 },
 ];
 
 export const placeById = (id: string) => PLACES.find((p) => p.id === id)!;

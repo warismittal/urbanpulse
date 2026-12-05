@@ -1570,6 +1570,10 @@ export class Traffic3D {
     return new THREE.Vector2(a.x + e.dir.x * s + e.dir.y * (LANE + 2.7), a.y + e.dir.y * s - e.dir.x * (LANE + 2.7));
   }
 
+  get heatVisible() {
+    return this.showHeat;
+  }
+
   setHeatVisible(on: boolean) {
     this.showHeat = on;
     for (const r of this.ribbons) r.visible = on;

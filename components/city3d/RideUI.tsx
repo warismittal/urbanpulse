@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 
 const MODES: { id: RideMode; label: string; icon: string; blurb: string }[] = [
   { id: "car", label: "Drive a car", icon: "🚗", blurb: "Sports car on Harbour Drive" },
+  { id: "bike", label: "Ride a bike", icon: "🏍️", blurb: "Superbike, leans into turns" },
   { id: "plane", label: "Fly a plane", icon: "✈️", blurb: "Take off from runway 09" },
   { id: "boat", label: "Speedboat", icon: "🚤", blurb: "Open sea off the harbour" },
   { id: "train", label: "Train cab", icon: "🚂", blurb: "Ride the steam train" },
@@ -49,6 +50,20 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
 
   useEffect(() => onRiding(mode), [mode, onRiding]);
 
+  // While riding, hide the map overlays (sensor pins, CCTV cones, congestion ribbons).
+  useEffect(() => {
+    if (!h || !mode) return;
+    const pins = h.sensors.pins.visible, cctv = h.sensors.cctv.visible, heat = h.traffic.heatVisible;
+    h.sensors.pins.visible = false;
+    h.sensors.cctv.visible = false;
+    h.traffic.setHeatVisible(false);
+    return () => {
+      h.sensors.pins.visible = pins;
+      h.sensors.cctv.visible = cctv;
+      h.traffic.setHeatVisible(heat);
+    };
+  }, [h, mode]);
+
   // Command palette: "Drive a car" etc.
   useEffect(() => {
     if (!ride) return;
@@ -73,7 +88,7 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
     return (
       <div className="pointer-events-none fixed bottom-[104px] left-1/2 z-20 -translate-x-1/2 md:bottom-6">
         {open ? (
-          <div className={cn(glass, "mb-2 grid w-[min(92vw,520px)] grid-cols-2 gap-2 p-2 md:grid-cols-4")}>
+          <div className={cn(glass, "mb-2 grid w-[min(94vw,640px)] grid-cols-2 gap-2 p-2 md:grid-cols-5")}>
             {MODES.map((m) => (
               <button
                 key={m.id}
@@ -104,17 +119,35 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
   }
 
   const hud = ride.hud;
+  const road = mode === "car" || mode === "bike";
+  const speedLines = road ? Math.max(0, Math.min(1, (hud.speed - 80) / 90)) : 0;
   const isPlane = mode === "plane";
   const isTrain = mode === "train";
   return (
     <div className="pointer-events-none fixed inset-0 z-30 select-none">
+      {/* Speed lines at the edges when you're really moving. */}
+      <div
+        aria-hidden
+        className="absolute inset-0 transition-opacity duration-300"
+        style={{
+          opacity: speedLines,
+          background: "repeating-conic-gradient(from 0deg at 50% 55%, rgba(255,255,255,0) 0deg 2.2deg, rgba(255,255,255,0.22) 2.2deg 2.5deg)",
+          WebkitMaskImage: "radial-gradient(ellipse at 50% 55%, transparent 38%, black 85%)",
+          maskImage: "radial-gradient(ellipse at 50% 55%, transparent 38%, black 85%)",
+        }}
+      />
       {/* Top: what you're in, where you are, and the buttons. */}
       <div className="absolute inset-x-3 top-16 flex items-start justify-between gap-2 md:inset-x-5">
         <div className={cn(dark, "px-4 py-2.5")}>
           <div className="text-[11px] uppercase tracking-[0.14em] text-white/60">{MODES.find((m) => m.id === mode)?.label}</div>
           <div className="max-w-[56vw] truncate text-[14px] font-medium">{hud.status || "—"}</div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
+          {road ? (
+            <button className={cn(dark, "px-3 py-2.5 text-[13px] font-medium active:scale-95")} onClick={() => ride.switchVehicle()}>
+              {mode === "car" ? "🏍️ Switch to bike" : "🚗 Switch to car"}
+            </button>
+          ) : null}
           <button className={cn(dark, "px-3 py-2.5 text-[13px] font-medium active:scale-95")} onClick={() => ride.toggleView()}>
             {ride.view === "chase" ? "🎥 Inside view" : "🎥 Chase view"}
           </button>
@@ -145,7 +178,7 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
             <div className="text-[40px] font-semibold leading-none tabular-nums">{Math.round(hud.speed)}</div>
             <div className="mt-1 text-[11px] uppercase tracking-[0.14em] text-white/60">km/h</div>
           </div>
-          {mode === "car" ? (
+          {road ? (
             <div className="pb-1 text-center">
               <div className="text-[24px] font-semibold leading-none">{hud.gear}</div>
               <div className="mt-1 text-[11px] uppercase tracking-[0.14em] text-white/60">gear</div>
@@ -170,8 +203,10 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
           {isTrain
             ? "Drag to look around · C to switch view · Esc to get off"
             : isPlane
-              ? "W/S throttle · ↑/↓ climb/dive · A/D or ←/→ bank · Shift boost · drag to look · C view · Esc exit"
-              : "W/↑ accelerate · S/↓ brake & reverse · A/D or ←/→ steer · Shift boost · Space handbrake · drag to look · C view · Esc exit"}
+              ? "Hold W for throttle — she lifts off at 110 km/h · ↑/↓ climb/dive · A/D or ←/→ turn · S slow down · C view · Esc exit"
+              : road
+                ? "W/↑ accelerate · S/↓ brake & reverse · A/D or ←/→ steer · Shift boost · Space handbrake · B car/bike · C view · drag to look · Esc exit"
+                : "W/↑ throttle · S/↓ reverse · A/D or ←/→ steer · Shift boost · C view · drag to look · Esc exit"}
         </p>
       </div>
 

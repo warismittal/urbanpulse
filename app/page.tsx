@@ -67,6 +67,7 @@ const VIEWS: { id: string; label: string; x: number; z: number; r: number; phi: 
   { id: "farm", label: "Farm", x: -221, z: 39, r: 60, phi: 1.05 },
   { id: "camp", label: "Campsite", x: CAMP.x, z: CAMP.z, r: 42, phi: 1.0 },
   { id: "dam", label: "Barrage", x: (BARRAGE.x0 + BARRAGE.x1) / 2, z: BARRAGE.z - 10, r: 115, phi: 1.0, theta: Math.PI + 0.55 },
+  { id: "newtown", label: "New Town", x: 135, z: -100, r: 260, phi: 0.95, theta: 0.6 },
   { id: "lighthouse", label: "Lighthouse", x: 232, z: 254, r: 95, phi: 1.2, theta: 2.3 },
   { id: "hotel", label: "Hotel", x: (HOTEL.x0 + HOTEL.x1) / 2 - 8, z: (HOTEL.z0 + HOTEL.z1) / 2, r: 75, phi: 1.12 },
   { id: "rail", label: "Station", x: RAIL.station, z: RAIL.z, r: 120, phi: 1.0 },
