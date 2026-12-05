@@ -25,12 +25,15 @@ import {
   Smartphone,
   Square,
   Users,
+  Milk,
+  Tent,
+  Waves,
 } from "lucide-react";
 import { CityView, WorldLabels, useCity3D, type PaletteId, type Quality } from "@/components/city3d/CityView";
 import { Segmented, Toggle } from "@/components/common/kit";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
-import { ADVENTURE, CCTV_NODES, CLOCK_TOWER, FAIR, PALETTES, PLACES, RAIL, ROAD_NODES, RUNWAY } from "@/lib/city3d/config";
+import { ADVENTURE, BARRAGE, CAMP, CCTV_NODES, CLOCK_TOWER, FAIR, FARM, HOTEL, PALETTES, PLACES, RAIL, ROAD_NODES, RUNWAY } from "@/lib/city3d/config";
 import { formatHour } from "@/lib/city3d/daynight";
 import type { ScenarioKind3 } from "@/lib/city3d/layers3d";
 import { STATIONS, aqiBand, stationReading } from "@/lib/sim/environment";
@@ -59,6 +62,10 @@ const VIEWS = [
   { id: "fair", label: "Fair", x: FAIR.x, z: FAIR.z, r: 80, phi: 1.0 },
   { id: "adventure", label: "Adventure", x: ADVENTURE.bungee.x + 10, z: ADVENTURE.bungee.z + 20, r: 150, phi: 1.12 },
   { id: "clock", label: "Clock tower", x: CLOCK_TOWER.x, z: CLOCK_TOWER.z, r: 70, phi: 1.12 },
+  { id: "farm", label: "Farm", x: -221, z: 39, r: 60, phi: 1.05 },
+  { id: "camp", label: "Campsite", x: CAMP.x, z: CAMP.z, r: 42, phi: 1.0 },
+  { id: "dam", label: "Barrage", x: (BARRAGE.x0 + BARRAGE.x1) / 2, z: BARRAGE.z - 6, r: 120, phi: 1.05 },
+  { id: "hotel", label: "Hotel", x: (HOTEL.x0 + HOTEL.x1) / 2 - 8, z: (HOTEL.z0 + HOTEL.z1) / 2, r: 75, phi: 1.12 },
   { id: "rail", label: "Station", x: RAIL.station, z: RAIL.z, r: 120, phi: 1.0 },
   { id: "sea", label: "Horizon", x: -98, z: -106, r: 900, phi: 1.32 },
 ];
@@ -234,15 +241,27 @@ function TopRight({ palette, setPalette, quality, setQuality }: { palette: Palet
       {show ? (
       <>
       <div className={cn(glass, "flex flex-wrap items-center justify-end gap-2 p-2")}>
-        <Segmented
-          ariaLabel="Camera view"
-          value=""
-          onChange={(v) => {
-            const view = VIEWS.find((x) => x.id === v);
-            if (view) h?.engine.rig.flyTo(view.x, view.z, view.r, view.phi);
-          }}
-          options={VIEWS.map((v) => ({ id: v.id, label: v.label }))}
-        />
+        <label className="flex items-center gap-1.5 rounded-control border border-hair pl-2 text-[12px] text-muted">
+          <MapPin className="h-3.5 w-3.5" />
+          <select
+            aria-label="Camera view"
+            value=""
+            onChange={(e) => {
+              const view = VIEWS.find((x) => x.id === e.target.value);
+              if (view) h?.engine.rig.flyTo(view.x, view.z, view.r, view.phi);
+            }}
+            className="h-8 cursor-pointer bg-transparent pr-2 text-[12px] text-ink outline-none"
+          >
+            <option value="" disabled>
+              Fly to…
+            </option>
+            {VIEWS.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.label}
+              </option>
+            ))}
+          </select>
+        </label>
         <Segmented ariaLabel="Quality" value={quality} onChange={(q) => setQuality(q)} options={[{ id: "high", label: "HQ" }, { id: "medium", label: "Fast" }]} />
       </div>
       <div className={cn(glass, "flex flex-wrap items-center justify-end gap-2 p-2")}>
@@ -496,6 +515,9 @@ function LifeStatus() {
     { icon: TrainFront, label: "Heritage steam train", value: st.train, x: RAIL.station, z: RAIL.z, r: 110 },
     { icon: Plane, label: "Flight AI-27", value: st.plane, x: (RUNWAY.x0 + RUNWAY.x1) / 2, z: RUNWAY.z, r: 200 },
     { icon: Mountain, label: "Adventure Zone", value: `Paragliding: ${st.adventure.paragliders} in the air · bungee: ${st.adventure.bungee} (${st.adventure.jumps} jumps) · rafting: ${st.adventure.rafting}`, x: ADVENTURE.bungee.x + 10, z: ADVENTURE.bungee.z + 20, r: 150 },
+    { icon: Milk, label: "Alpine Dairy Farm", value: st.farm, x: (FARM.pasture.x0 + FARM.pasture.x1) / 2, z: (FARM.pasture.z0 + FARM.pasture.z1) / 2, r: 60 },
+    { icon: Tent, label: "Pine Hollow Campsite", value: st.camp, x: CAMP.x, z: CAMP.z, r: 42 },
+    { icon: Waves, label: "River Barrage", value: st.barrage, x: (BARRAGE.x0 + BARRAGE.x1) / 2, z: BARRAGE.z - 6, r: 120 },
     { icon: Clock, label: "Clock tower", value: `Shows ${formatHour(h.engine.hour)} on all four faces · Swiss flag flying`, x: CLOCK_TOWER.x, z: CLOCK_TOWER.z, r: 70 },
     { icon: FerrisWheel, label: "Riverside Fair", value: `Wheel ${st.fair.wheel.toLowerCase()} · carousel ${st.fair.carousel.toLowerCase()} · ~${st.fair.visitors} visitors`, x: FAIR.x, z: FAIR.z, r: 95 },
   ];

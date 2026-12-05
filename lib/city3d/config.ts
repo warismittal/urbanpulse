@@ -216,7 +216,7 @@ export const ROAD_NAMES: Record<string, string> = {
 export interface Place {
   id: string;
   name: string;
-  kind: "command" | "hospital" | "police" | "fire" | "civic" | "residential" | "shelter" | "station" | "airport" | "industrial" | "park";
+  kind: "command" | "hospital" | "police" | "fire" | "civic" | "residential" | "shelter" | "station" | "airport" | "industrial" | "park" | "hotel";
   x: number;
   z: number;
   height: number;
@@ -244,6 +244,10 @@ export const PLACES: Place[] = [
   { id: "fair", name: "Riverside Fair", kind: "park", x: -49, z: 7, height: 16 },
   { id: "adventure", name: "Adventure Zone", kind: "park", x: -160, z: -105, height: 42 },
   { id: "clock", name: "Clock Tower", kind: "civic", x: -62, z: -6, height: 40 },
+  { id: "hotel", name: "The Harbour Grand Hotel", kind: "hotel", x: 39, z: -120, height: 34 },
+  { id: "farm", name: "Alpine Dairy Farm", kind: "park", x: -221, z: 39, height: 8 },
+  { id: "camp", name: "Pine Hollow Campsite", kind: "park", x: -182.5, z: -97.5, height: 8 },
+  { id: "barrage", name: "River Barrage", kind: "industrial", x: -124, z: -165, height: 6 },
 ];
 
 export const placeById = (id: string) => PLACES.find((p) => p.id === id)!;
@@ -264,14 +268,27 @@ export const CLOCK_TOWER = { x: -62, z: -6 };
 /**
  * Adventure zone on the west bank of the river: a bungee tower reaching out over
  * the water, a rafting run down to the river mouth, and a paragliding landing
- * field by the farm (gliders launch from the mountain ridges).
+ * field on the coastal meadow (gliders launch from the mountain ridges).
  */
 export const ADVENTURE = {
   bungee: { x: -167, z: -118, armTo: -151 },
-  raft: { x: -142, z0: -44, z1: -160 },
-  landing: { x: -210, z: -46 },
+  raft: { x: -142, z0: -44, z1: -150 },
+  landing: { x: -180, z: 43.5 },
   water: -8.1,
 };
+/** Dairy farm: cows on the coastal pasture south of the railway, hens in the yard by the red barn. */
+export const FARM = {
+  pasture: { x0: -236, x1: -207, z0: 33.5, z1: 45.5 },
+  yard: { x0: -211, x1: -201.5, z0: -42, z1: -35.5 },
+};
+/** Campsite in a forest clearing beside the forest lodge. */
+export const CAMP = { x: -182.5, z: -97.5, clear: [-198, -10, -104, -171, 40, -90.5] as [number, number, number, number, number, number] };
+/** River barrage across the river mouth, where the river meets the sea. */
+export const BARRAGE = { z: -165, x0: -172, x1: -76 };
+/** Civil Hospital footprint (three blocks: tower, main block, east wing). */
+export const HOSPITAL = { x0: -72, x1: -35.2, z0: -153, z1: -134.6 };
+/** Harbour Grand hotel on Harbour Drive. */
+export const HOTEL = { x0: 34.5, x1: 43.5, z0: -133.5, z1: -107 };
 /** CCTV poles on junctions. */
 export const CCTV_NODES: { node: number; name: string }[] = [
   { node: 3, name: "Civic Lane × Terminal Ave" },

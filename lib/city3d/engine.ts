@@ -1009,6 +1009,92 @@ export class CityEngine {
     return removed;
   }
 
+  /**
+   * Lift model triangles inside a world-space box (material passing `test`) out
+   * of the merged city meshes, returning world-space geometry per material name.
+   * Used to re-skin a single building (the hospital) without touching others that
+   * share its facade materials.
+   */
+  extract(box: [number, number, number, number, number, number], test: (material: string) => boolean) {
+    const v = new THREE.Vector3();
+    const out = new Map<string, number[]>();
+    const inside = (P: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, i: number, m: THREE.Matrix4) => {
+      v.fromBufferAttribute(P, i).applyMatrix4(m);
+      return v.x > box[0] && v.x < box[3] && v.y > box[1] && v.y < box[4] && v.z > box[2] && v.z < box[5];
+    };
+    const take = (name: string, P: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, M: THREE.Matrix4, ids: number[]) => {
+      let arr = out.get(name);
+      if (!arr) out.set(name, (arr = []));
+      for (const i of ids) {
+        v.fromBufferAttribute(P, i).applyMatrix4(M);
+        arr.push(v.x, v.y, v.z);
+      }
+    };
+    for (const o of this.cityMeshes) {
+      const g = o.geometry;
+      const P = g.attributes.position;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      o.updateMatrixWorld();
+      const M = o.matrixWorld;
+      const groups = g.groups.length ? g.groups : [{ start: 0, count: g.index ? g.index.count : P.count, materialIndex: 0 }];
+      if (g.index) {
+        const arr = g.index.array;
+        const keep: number[] = [];
+        const ng: { start: number; count: number; materialIndex: number }[] = [];
+        let any = false;
+        for (const gr of groups) {
+          const name = (mats[gr.materialIndex ?? 0] ?? mats[0]).name;
+          const start = keep.length;
+          const hit = test(name);
+          for (let t = gr.start; t < gr.start + gr.count; t += 3) {
+            if (hit && inside(P, arr[t], M) && inside(P, arr[t + 1], M) && inside(P, arr[t + 2], M)) {
+              take(name, P, M, [arr[t], arr[t + 1], arr[t + 2]]);
+              any = true;
+              continue;
+            }
+            keep.push(arr[t], arr[t + 1], arr[t + 2]);
+          }
+          ng.push({ start, count: keep.length - start, materialIndex: gr.materialIndex ?? 0 });
+        }
+        if (any) {
+          g.setIndex(keep);
+          g.clearGroups();
+          if (Array.isArray(o.material)) for (const x of ng) g.addGroup(x.start, x.count, x.materialIndex);
+        }
+      } else {
+        let any = false;
+        for (const gr of groups) {
+          const name = (mats[gr.materialIndex ?? 0] ?? mats[0]).name;
+          if (!test(name)) continue;
+          for (let t = gr.start; t < gr.start + gr.count; t += 3) {
+            if (inside(P, t, M) && inside(P, t + 1, M) && inside(P, t + 2, M)) {
+              take(name, P, M, [t, t + 1, t + 2]);
+              const x = P.getX(t), y = P.getY(t), z = P.getZ(t);
+              P.setXYZ(t + 1, x, y, z);
+              P.setXYZ(t + 2, x, y, z);
+              any = true;
+            }
+          }
+        }
+        if (any) P.needsUpdate = true;
+      }
+    }
+    this.renderer.shadowMap.needsUpdate = true;
+    const geos = new Map<string, THREE.BufferGeometry>();
+    for (const [name, arr] of out) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(arr, 3));
+      geo.computeVertexNormals();
+      geos.set(name, geo);
+    }
+    return geos;
+  }
+
+  /** The model's material by name (palette-driven), if loaded. */
+  material(name: string) {
+    return this.materials.get(name) ?? null;
+  }
+
   /** City meshes that use a given material. */
   meshesWith(material: string) {
     return this.cityMeshes.filter((m) => (Array.isArray(m.material) ? m.material : [m.material]).some((x) => x.name === material));

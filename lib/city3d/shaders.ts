@@ -84,16 +84,21 @@ export function waterPatch(shore: boolean) {
         float broad = sin(wp.x * 0.021 + uTime * 0.12) * sin(wp.y * 0.017 - uTime * 0.09);
         vec3 waterColor = mix(uDeep, uShallow, 0.22 + 0.08 * broad);
         float flowStreak = 0.0;
+        float riverMouth = 0.0;
         #ifndef WATER_SHORE
+          // Towards the mouth the current slackens and the colour eases into the sea's.
+          riverMouth = 1.0 - smoothstep(-171.0, -138.0, wp.y);
+          vec3 baseWater = waterColor;
           // River: flowing current — stretched fbm drifting downstream, with foam streaks.
           vec2 fp = vec2(wp.x * 0.09, wp.y * 0.035 - uTime * 0.22);
           float n1 = wFbm(fp);
           float n2 = wFbm(fp * 2.3 + vec2(0.0, -uTime * 0.15));
-          flowStreak = smoothstep(0.6, 0.8, n1 * 0.6 + n2 * 0.5);
-          waterColor = mix(waterColor, uShallow * 1.2, clamp((n1 - 0.45) * 0.45, 0.0, 0.3));
+          flowStreak = smoothstep(0.6, 0.8, n1 * 0.6 + n2 * 0.5) * (1.0 - riverMouth * 0.85);
+          waterColor = mix(waterColor, uShallow * 1.2, clamp((n1 - 0.45) * 0.45, 0.0, 0.3) * (1.0 - riverMouth));
           waterColor = mix(waterColor, uFoam, flowStreak * 0.16);
           // Same lake-blue as the open water so the river and the bay read as one body.
           waterColor = mix(waterColor, uLagoon, 0.32);
+          waterColor = mix(waterColor, mix(baseWater, uLagoon, 0.62), riverMouth * 0.8);
         #endif
         // Flood: silty brown water.
         waterColor = mix(waterColor, vec3(0.42, 0.36, 0.25), uFlood * 0.55);
@@ -108,6 +113,25 @@ export function waterPatch(shore: boolean) {
           float rollIn = 7.0 * (1.0 - fract(uTime * 0.14 + 0.02 * (wp.x + wp.y)));
           float swash = (1.0 - smoothstep(0.0, 1.1, abs(beyond - rollIn))) * (1.0 - rollIn / 7.0);
           waterColor = mix(waterColor, uFoam, clamp((edge * 0.85 + swash * 0.7) * breakup, 0.0, 1.0));
+          // Swell lines rolling in towards the beach, steepening and breaking as they arrive.
+          if (inField && beyond < 62.0) {
+            for (int i = 0; i < 3; i++) {
+              float fi = float(i);
+              float ph = fract(uTime * 0.05 + fi / 3.0 + wNoise(wp * 0.02 + fi) * 0.12);
+              float front = 56.0 * (1.0 - ph);
+              float width = 0.7 + ph * 1.7;
+              float band = 1.0 - smoothstep(0.0, width, abs(beyond - front));
+              float broken = smoothstep(0.3, 0.68, wNoise(wp * 0.11 + vec2(fi * 7.3, uTime * 0.15)));
+              waterColor = mix(waterColor, uFoam, band * broken * (0.12 + 0.62 * ph * ph) * smoothstep(0.0, 0.12, ph));
+              float trough = 1.0 - smoothstep(0.0, width * 2.5, abs(beyond - front - width * 2.2));
+              waterColor *= 1.0 - trough * 0.07 * ph;
+            }
+          }
+          // Whitecaps riding the crests of the open-sea swell.
+          float crest = sin(dot(wp, vec2(-0.71, -0.7)) * 0.2167 - uTime * 0.325) * 0.5 + 0.5;
+          float caps = smoothstep(0.84, 0.99, crest) * smoothstep(0.52, 0.76, wFbm(wp * 0.05 + vec2(uTime * 0.03, 0.0)));
+          float capFade = smoothstep(25.0, 80.0, beyond) * (1.0 - smoothstep(380.0, 950.0, length(vViewPosition)));
+          waterColor = mix(waterColor, uFoam, caps * capFade * 0.55);
         #endif
         diffuseColor.rgb = waterColor;`
         )
@@ -124,7 +148,10 @@ export function waterPatch(shore: boolean) {
             vec2 fq = vec2(q.x * 0.25, q.y * 0.12 - uTime * 0.6);
             float c0 = wFbm(fq);
             vec2 g = vec2(wFbm(fq + vec2(0.15, 0.0)) - c0, wFbm(fq + vec2(0.0, 0.15)) - c0) / 0.15;
-            slope += g * vec2(0.25, 0.12) * 0.9 * (1.0 - smoothstep(60.0, 240.0, viewDist));
+            slope += g * vec2(0.25, 0.12) * 0.9 * (1.0 - smoothstep(60.0, 240.0, viewDist)) * (1.0 - riverMouth);
+          #else
+            // Long ocean swell under the shorter wind waves.
+            slope += waveSlope(q, vec2(-0.6, -0.8), 58.0, 0.42, 2.4) + waveSlope(q, vec2(0.2, -0.98), 37.0, 0.16, 1.9);
           #endif
           slope *= 1.0 - smoothstep(260.0, 650.0, viewDist);
           vec3 waveNormal = normalize(vec3(-slope.x, 1.0, -slope.y));

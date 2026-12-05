@@ -14,44 +14,8 @@ import { ADVENTURE, CENTER, CLOCK_TOWER, FAIR, FAIR_SQUARE, PLACES, RAIL, RUNWAY
 import type { CityEngine } from "./engine";
 import type { Traffic3D } from "./traffic3d";
 import { mergeParts } from "./vehicles";
-
-type Part = THREE.BufferGeometry;
-
-function tint(g: Part, c: THREE.ColorRepresentation): Part {
-  const geo = g.index ? g.toNonIndexed() : g;
-  const col = new THREE.Color(c);
-  const n = geo.getAttribute("position").count;
-  const a = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) a.set([col.r, col.g, col.b], i * 3);
-  geo.setAttribute("color", new THREE.BufferAttribute(a, 3));
-  geo.deleteAttribute("uv");
-  return geo;
-}
-const at = (g: Part, x: number, y: number, z: number) => (g.translate(x, y, z), g);
-
-/** Soft round sprite texture without a canvas (works everywhere). */
-function softTexture(size = 64, hard = 0) {
-  const data = new Uint8Array(size * size * 4);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const dx = (x + 0.5) / size - 0.5;
-      const dy = (y + 0.5) / size - 0.5;
-      const r = Math.min(1, Math.hypot(dx, dy) * 2);
-      const a = Math.max(0, 1 - r) ** (hard ? 0.6 : 1.8);
-      const i = (y * size + x) * 4;
-      data[i] = data[i + 1] = data[i + 2] = 255;
-      data[i + 3] = Math.round(a * 255);
-    }
-  }
-  const t = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
-  t.needsUpdate = true;
-  t.magFilter = THREE.LinearFilter;
-  t.minFilter = THREE.LinearFilter;
-  return t;
-}
-
-const vmat = (rough = 0.7, metal = 0.1) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: metal });
-const glowMat = () => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+import { at, GEAR, glowMat, type Part, person, softTexture, tint, vmat } from "./parts";
+import { Scenery } from "./scenery3d";
 
 /* ================================================================ lamps */
 
@@ -1222,18 +1186,6 @@ class ClockTower {
 
 /* ========================================================= adventure zone */
 
-const SKIN = ["#d9a77e", "#b9825b", "#8d5a3c", "#f0c9a5"];
-const GEAR = ["#e8261c", "#f2c230", "#2fa3a0", "#2f5f9e", "#ff7a2f", "#7d4fa3"];
-
-function person(shirt: string, helmet?: string): THREE.BufferGeometry {
-  const parts: Part[] = [
-    tint(at(new THREE.CylinderGeometry(0.2, 0.24, 0.75, 6), 0, 0.38, 0), shirt),
-    tint(at(new THREE.SphereGeometry(0.17, 8, 6), 0, 0.92, 0), SKIN[Math.floor(Math.random() * SKIN.length)]),
-  ];
-  if (helmet) parts.push(tint(at(new THREE.SphereGeometry(0.2, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), 0, 0.97, 0), helmet));
-  return mergeParts(parts);
-}
-
 /** Bungee tower on the riverbank: climb, free fall, rebound on the cord, winch back up. */
 class Bungee {
   group = new THREE.Group();
@@ -1436,60 +1388,131 @@ class Rafting {
   }
 }
 
-/** Paragliders launching off the mountain ridges and spiralling down to the landing field. */
+/**
+ * Paraglider wing: an arched, elliptical ram-air canopy (~10.5 m span, 2.8 m
+ * root chord) with an airfoil section and alternating-colour cells.
+ * Built in local space: span along x, leading edge towards +z, centre at y=0.
+ */
+function wingGeometry(colA: string, colB: string): THREE.BufferGeometry {
+  const NS = 26;
+  const NC = 9;
+  const R = 6.2; // arc radius of the arched span
+  const half = 5.25 / R; // half span angle
+  const a = new THREE.Color(colA);
+  const b = new THREE.Color(colB);
+  const w = new THREE.Color("#f5f3ee");
+  const point = (s: number, u: number, upper: boolean) => {
+    const ang = s * half;
+    const chord = 2.8 * Math.sqrt(Math.max(0.06, 1 - 0.8 * s * s));
+    const thick = 0.15 * chord * 2.6 * Math.sqrt(u) * (1 - u) * (1 - 0.5 * s * s);
+    const off = upper ? thick * 0.75 : -thick * 0.25;
+    const nx = Math.sin(ang), ny = Math.cos(ang);
+    const sweep = 0.25 * s * s; // tips sit slightly behind the centre
+    return new THREE.Vector3(R * nx + nx * off, R * ny - R + ny * off, chord * (0.42 - u) - sweep);
+  };
+  const pos: number[] = [];
+  const col: number[] = [];
+  const quad = (p0: THREE.Vector3, p1: THREE.Vector3, p2: THREE.Vector3, p3: THREE.Vector3, c: THREE.Color) => {
+    for (const p of [p0, p1, p2, p0, p2, p3]) {
+      pos.push(p.x, p.y, p.z);
+      col.push(c.r, c.g, c.b);
+    }
+  };
+  for (let i = 0; i < NS; i++) {
+    const s0 = -1 + (2 * i) / NS;
+    const s1 = -1 + (2 * (i + 1)) / NS;
+    const cell = i - NS / 2;
+    const c = cell === -1 || cell === 0 ? w : Math.floor((cell + 100) / 3) % 2 ? a : b;
+    const under = c.clone().multiplyScalar(0.72);
+    for (let j = 0; j < NC; j++) {
+      const u0 = (j / NC) ** 1.5;
+      const u1 = ((j + 1) / NC) ** 1.5;
+      quad(point(s0, u0, true), point(s0, u1, true), point(s1, u1, true), point(s1, u0, true), c);
+      quad(point(s0, u0, false), point(s1, u0, false), point(s1, u1, false), point(s0, u1, false), under);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Suspension lines from the underside of the wing to the two risers at the pilot's shoulders. */
+function wingLines(height: number): THREE.BufferGeometry {
+  const R = 6.2;
+  const half = 5.25 / R;
+  const pts: number[] = [];
+  for (const s of [-0.95, -0.75, -0.5, -0.25, 0.25, 0.5, 0.75, 0.95]) {
+    const ang = s * half;
+    const chord = 2.8 * Math.sqrt(Math.max(0.06, 1 - 0.8 * s * s));
+    const riser = [s < 0 ? -0.28 : 0.28, 1.15, 0.05];
+    for (const u of [0.15, 0.5, 0.85]) {
+      const x = R * Math.sin(ang);
+      const y = R * Math.cos(ang) - R + height;
+      const z = chord * (0.42 - u) - 0.25 * s * s;
+      pts.push(riser[0], riser[1], riser[2], x, y, z);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+  return g;
+}
+
+/** Pilot sitting in a pod harness, legs forward. */
+function pilotGeometry(suit: string, helmet: string): THREE.BufferGeometry {
+  const pod = new THREE.CapsuleGeometry(0.28, 1.0, 4, 8);
+  pod.rotateX(Math.PI / 2 - 0.25);
+  return mergeParts([
+    tint(at(pod, 0, 0.55, 0.35), "#24262b"),
+    tint(at(new THREE.CylinderGeometry(0.2, 0.24, 0.62, 8), 0, 0.98, -0.05), suit),
+    tint(at(new THREE.SphereGeometry(0.19, 10, 8), 0, 1.42, -0.02), helmet),
+    tint(at(new THREE.BoxGeometry(0.34, 0.45, 0.2), 0, 0.95, -0.32), "#3a3d44"),
+  ]);
+}
+
+/** Paragliders launching off the mountain ridges and gliding down to the landing field. */
 class Paragliders {
   group = new THREE.Group();
-  private gliders: { obj: THREE.Group; canopy: THREE.Mesh; from: THREE.Vector3; t: number; dur: number; wait: number; seed: number; prev: THREE.Vector3; roll: number; yaw: number }[] = [];
+  private gliders: { obj: THREE.Group; wing: THREE.Group; lines: THREE.LineSegments; from: THREE.Vector3; t: number; dur: number; wait: number; seed: number; prev: THREE.Vector3; roll: number; yaw: number }[] = [];
   private ground: number;
+  private static readonly H = 7.4; // wing height above the pilot
 
   constructor(engine: CityEngine) {
     const { x, z } = ADVENTURE.landing;
-    this.ground = engine.surfaceY(x, z, () => true, 30) ?? 5;
-    // Landing field: windsock and a target circle.
-    const field = new THREE.Mesh(new THREE.RingGeometry(3, 4, 32), new THREE.MeshBasicMaterial({ color: "#ff7a2f", side: THREE.DoubleSide }));
+    // Open grass only, never a roof or a tree.
+    this.ground = engine.surfaceY(x, z, (m) => /terrain|grass|earth/.test(m), 30) ?? 1;
+    const field = new THREE.Mesh(new THREE.RingGeometry(3.2, 4, 40), new THREE.MeshBasicMaterial({ color: "#ff7a2f", side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
     field.rotation.x = -Math.PI / 2;
-    field.position.set(x, this.ground + 0.08, z);
-    this.group.add(field);
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 5, 6), new THREE.MeshStandardMaterial({ color: "#e8e4dc" }));
-    pole.position.set(x + 7, this.ground + 2.5, z);
+    field.position.set(x, this.ground + 0.06, z);
+    const cross = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 3.2), field.material);
+    cross.rotation.x = -Math.PI / 2;
+    cross.position.set(x, this.ground + 0.06, z);
+    const cross2 = cross.clone();
+    cross2.rotation.z = Math.PI / 2;
+    this.group.add(field, cross, cross2);
+    const sy = engine.surfaceY(x + 6, z - 5, (m) => /terrain|grass|earth/.test(m), 30) ?? this.ground;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 5, 6), new THREE.MeshStandardMaterial({ color: "#e8e4dc" }));
+    pole.position.set(x + 6, sy + 2.5, z - 5);
     const sock = new THREE.Mesh(new THREE.ConeGeometry(0.4, 1.8, 10, 1, true).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: "#ff5a1f", side: THREE.DoubleSide }));
-    sock.position.set(x + 8, this.ground + 4.8, z);
+    sock.position.set(x + 7, sy + 4.8, z - 5);
     this.group.add(pole, sock);
 
+    const lineMat = new THREE.LineBasicMaterial({ color: "#d9d6cf", transparent: true, opacity: 0.75 });
     for (let i = 0; i < 5; i++) {
       const g = new THREE.Group();
-      // Canopy: a curved, ribbed wing; lines to a pilot in a harness.
-      const arc = new THREE.CylinderGeometry(4.5, 4.5, 2.6, 18, 1, true, -1.0, 2.0);
-      arc.rotateZ(Math.PI / 2);
-      arc.scale(1, 0.55, 1);
-      const col = new Float32Array(arc.getAttribute("position").count * 3);
-      const p = arc.getAttribute("position") as THREE.BufferAttribute;
-      const a = new THREE.Color(GEAR[i % GEAR.length]);
-      const b = new THREE.Color("#ffffff");
-      for (let k = 0; k < p.count; k++) {
-        const band = Math.floor((Math.atan2(p.getZ(k), p.getY(k)) + 1.2) * 4) % 2;
-        const c = band ? a : b;
-        col.set([c.r, c.g, c.b], k * 3);
-      }
-      arc.setAttribute("color", new THREE.BufferAttribute(col, 3));
-      const canopy = new THREE.Mesh(arc, new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.7 }));
-      canopy.position.y = 6.2;
+      const wing = new THREE.Group();
+      const canopy = new THREE.Mesh(wingGeometry(GEAR[i % GEAR.length], GEAR[(i + 3) % GEAR.length]), new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.6 }));
       canopy.castShadow = true;
-      g.add(canopy);
-      const lines: Part[] = [];
-      for (const lx of [-3.4, -1.6, 1.6, 3.4]) {
-        const len = Math.hypot(lx, 5);
-        const l = new THREE.CylinderGeometry(0.015, 0.015, len, 3);
-        l.rotateZ(Math.atan2(lx, 5));
-        l.translate(lx / 2, 3.6 - 1.1, 0);
-        lines.push(tint(l, "#dddddd"));
-      }
-      g.add(new THREE.Mesh(mergeParts(lines), new THREE.MeshBasicMaterial({ vertexColors: true })));
-      const pilot = new THREE.Mesh(person(GEAR[(i + 2) % GEAR.length], "#1d1d1f"), vmat(0.7, 0));
-      pilot.position.y = -0.4;
+      wing.add(canopy);
+      wing.position.y = Paragliders.H;
+      g.add(wing);
+      const lines = new THREE.LineSegments(wingLines(Paragliders.H), lineMat);
+      g.add(lines);
+      const pilot = new THREE.Mesh(pilotGeometry(GEAR[(i + 2) % GEAR.length], i % 2 ? "#f2f2f2" : "#1d1d1f"), vmat(0.7, 0));
       g.add(pilot);
       this.group.add(g);
-      this.gliders.push({ obj: g, canopy, from: new THREE.Vector3(), t: 0, dur: 1, wait: i * 22, seed: i * 1.7 + 0.3, prev: new THREE.Vector3(), roll: 0, yaw: 0 });
+      this.gliders.push({ obj: g, wing, lines, from: new THREE.Vector3(), t: 0, dur: 1, wait: 6 + i * 22, seed: i * 1.7 + 0.3, prev: new THREE.Vector3(), roll: 0, yaw: 0 });
     }
   }
 
@@ -1500,6 +1523,10 @@ class Paragliders {
     gl.t = 0;
     gl.dur = 110 + Math.random() * 40;
     gl.prev.copy(gl.from);
+    gl.wing.position.set(0, Paragliders.H, 0);
+    gl.wing.rotation.set(0, 0, 0);
+    gl.wing.scale.set(1, 1, 1);
+    gl.lines.visible = true;
   }
 
   update(dt: number, t: number) {
@@ -1523,28 +1550,32 @@ class Paragliders {
       const pos = base.addScaledVector(side, weave);
       pos.x += Math.cos(t * 0.35 + gl.seed) * thermal;
       pos.z += Math.sin(t * 0.35 + gl.seed) * thermal;
-      const h = (gl.from.y - this.ground) * (1 - u) ** 1.35 + this.ground + 1.0;
-      pos.y = h;
+      pos.y = (gl.from.y - this.ground) * (1 - u) ** 1.35 + this.ground + 0.05;
       const d = pos.clone().sub(gl.prev);
-      if (d.lengthSq() > 1e-6) {
+      if (d.lengthSq() > 1e-6 && gl.t < gl.dur) {
         const yaw = Math.atan2(d.x, d.z);
         let dy = yaw - gl.yaw;
         dy = Math.atan2(Math.sin(dy), Math.cos(dy));
         gl.yaw += dy * Math.min(1, dt * 3);
-        gl.roll += (THREE.MathUtils.clamp(-dy / Math.max(dt, 1e-3) * 0.6, -0.45, 0.45) - gl.roll) * Math.min(1, dt * 2);
+        gl.roll += (THREE.MathUtils.clamp(-dy / Math.max(dt, 1e-3) * 0.6, -0.4, 0.4) - gl.roll) * Math.min(1, dt * 2);
       }
       gl.prev.copy(pos);
       gl.obj.position.copy(pos);
-      gl.obj.rotation.set(0, gl.yaw, gl.roll, "YXZ");
-      // Touchdown: the wing deflates onto the grass, then the pilot packs up.
+      // Bank into turns: the whole system swings around the wing, pilot outboard.
+      gl.obj.rotation.set(0.06, gl.yaw, gl.roll, "YXZ");
+      // Touchdown: the wing falls back behind the pilot and settles on the grass.
       const landed = gl.t - gl.dur;
-      gl.canopy.scale.set(1, landed > 0 ? Math.max(0.05, 1 - landed / 2) : 1, 1);
-      gl.canopy.position.y = landed > 0 ? Math.max(0.3, 6.2 - landed * 3) : 6.2;
-      if (landed > 8) {
-        gl.wait = 8 + Math.random() * 20;
-        gl.canopy.scale.set(1, 1, 1);
-        gl.canopy.position.y = 6.2;
+      if (landed > 0) {
+        const k = Math.min(1, landed / 2.5);
+        gl.obj.rotation.set(0, gl.yaw, 0, "YXZ");
+        gl.wing.rotation.x = -k * 1.45;
+        gl.wing.position.set(0, Paragliders.H * (1 - k) + 0.25 * k, -k * (Paragliders.H * 0.75));
+        gl.wing.scale.set(1, 1 - k * 0.7, 1);
+        gl.lines.visible = k < 0.3;
+      } else {
+        gl.wing.rotation.x = Math.sin(t * 1.3 + gl.seed) * 0.03;
       }
+      if (landed > 10) gl.wait = 8 + Math.random() * 20;
     }
   }
 
@@ -1645,7 +1676,7 @@ class Boats {
     if (ferry) {
       const s = Math.sin(t * 0.05);
       // Stay on the reach south of the road bridge so the hull never clips a deck.
-      ferry.position.z = -105 + s * 52;
+      ferry.position.z = -102 + s * 48; // turns back short of the barrage
       ferry.rotation.y = Math.cos(t * 0.05) >= 0 ? Math.PI : 0;
       ferry.rotation.z = Math.sin(t * 0.8) * 0.015;
     }
@@ -1893,6 +1924,7 @@ export class CityLife {
   boats: Boats;
   birds: Birds;
   horizon: Horizon;
+  scenery: Scenery;
   crossings: LevelCrossing[] = [];
   root = new THREE.Group();
 
@@ -1915,7 +1947,8 @@ export class CityLife {
     this.boats = new Boats(engine);
     this.birds = new Birds();
     this.horizon = new Horizon();
-    this.root.add(this.lamps.group, this.train.group, this.fair.group, this.clock.group, this.adventure.group, this.boats.group, this.birds.group, this.horizon.group);
+    this.scenery = new Scenery(engine);
+    this.root.add(this.lamps.group, this.train.group, this.fair.group, this.clock.group, this.adventure.group, this.boats.group, this.birds.group, this.horizon.group, this.scenery.group);
     if (engine.plane) {
       this.airliner = new Airliner(engine.plane);
       this.root.add(this.airliner.group);
@@ -1956,6 +1989,7 @@ export class CityLife {
     this.boats.update(dt, n, t);
     this.birds.update(dt, n, t);
     this.horizon.update(dt, n, t, (this.engine.scene.fog as THREE.Fog | null)?.color);
+    this.scenery.update(dt, t, n);
     for (const c of this.crossings) c.update(dt, t);
   };
 
@@ -1965,6 +1999,7 @@ export class CityLife {
       plane: this.airliner?.status ?? "—",
       fair: this.fair.status,
       adventure: this.adventure.status,
+      ...this.scenery.status,
       lamps: this.lamps.count,
       crossingClosed: this.crossings.some((c) => c.closed),
     };
