@@ -565,6 +565,8 @@ class Barrage {
   private lampMat: THREE.MeshBasicMaterial;
   private mist: { s: THREE.Sprite; x: number; life: number }[] = [];
   private toeZ: number;
+  /** The concrete structure (deck, piers, spillway), for ride-mode collisions. */
+  solid: THREE.Mesh;
   readonly bays: number;
   readonly open: number;
 
@@ -648,6 +650,7 @@ class Barrage {
     }
     this.open = open;
     const dam = new THREE.Mesh(mergeParts(P), vmat(0.85, 0.05));
+    this.solid = dam;
     dam.castShadow = true;
     dam.receiveShadow = true;
     this.group.add(dam);

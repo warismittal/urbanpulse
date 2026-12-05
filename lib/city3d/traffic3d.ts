@@ -148,6 +148,8 @@ export class Traffic3D {
   inn: number[][] = [];
   queues: number[][] = [];
   cars: Car3[] = [];
+  /** The visitor's own vehicle in ride mode: AI drivers brake for it. */
+  player: { x: number; z: number; r: number; v: number; yaw: number } | null = null;
   units: Unit3[] = [];
   blocked = new Set<number>();
   signalised: boolean[] = [];
@@ -1031,6 +1033,24 @@ export class Traffic3D {
               }
               capS = Math.min(capS, c.s + Math.max(0, c.hazardGap - 0.6));
             }
+          }
+        }
+
+        // 4. The visitor's car (ride mode): brake for it like any obstacle on the path.
+        if (this.player) {
+          const P = this.player;
+          const dx = P.x - c.x, dz = P.z - c.z;
+          const fwd = dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw);
+          const side = Math.abs(dx * Math.cos(c.yaw) - dz * Math.sin(c.yaw));
+          if (fwd > -1 && fwd < 30 && side < 2.8) {
+            const gap = Math.max(0.05, fwd - c.len / 2 - P.r);
+            const along = Math.max(0, P.v * Math.cos(P.yaw - c.yaw));
+            const a2 = c.spec.accel * (1 - (c.v / vmax) ** 4) + this.idm(c, gap, c.v - along, 1.5);
+            if (a2 < acc) {
+              acc = a2;
+              state = "brake";
+            }
+            capS = Math.min(capS, c.s + Math.max(0, gap - 0.5));
           }
         }
 

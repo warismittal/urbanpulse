@@ -119,6 +119,11 @@ class SteamTrain {
   private beam: THREE.SpotLight;
   private stationStopped = false;
   status = "In the west tunnel";
+  /** Someone is riding in the cab: shorter waits in the tunnels and at the station. */
+  riding = false;
+  get rideState() {
+    return { x: this.x, dir: this.dir, v: this.v, visible: this.phase !== "hidden", loco: this.cars[0].length, phase: this.phase };
+  }
   /** Called with true when the train nears a level crossing at x. */
   crossings: { x: number; closed: boolean; onChange?: (closed: boolean) => void }[] = [];
 
@@ -283,6 +288,7 @@ class SteamTrain {
     const total = this.trainLength();
     const vmax = 13;
     if (this.phase === "hidden") {
+      if (this.riding) this.timer = Math.min(this.timer, 2.5);
       this.timer -= dt;
       this.group.visible = false;
       if (this.timer <= 0) {
@@ -292,6 +298,7 @@ class SteamTrain {
         this.v = vmax * 0.6;
       }
     } else if (this.phase === "dwell") {
+      if (this.riding) this.timer = Math.min(this.timer, 8);
       this.timer -= dt;
       this.v = 0;
       this.status = `Boarding at Railway Station · departs in ${Math.ceil(this.timer)} s`;

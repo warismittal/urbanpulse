@@ -294,6 +294,8 @@ export class CityEngine {
   autoSky = true;
   /** Scripted motion for the plane and ferry lives in the world layer when set. */
   externalMotion = false;
+  /** When set (ride mode), drives the camera each frame instead of the orbit rig. */
+  cameraDriver: ((dt: number) => void) | null = null;
   plane: THREE.Object3D | null = null;
   boat: THREE.Object3D | null = null;
 
@@ -614,6 +616,16 @@ export class CityEngine {
     this.scene.add(this.beach);
     this.colorBeach();
     this.buildPebbles(distance, region, heights);
+    this.shoreHeights = heights;
+  }
+
+  private shoreHeights: Float32Array | null = null;
+  /** Height of the beach shelf at a point (very low out at sea, beyond the field). */
+  beachHeight(x: number, z: number) {
+    const { cols, rows, x0, z0, step } = FIELD;
+    const c = Math.round((x - x0) / step), r = Math.round((z - z0) / step);
+    if (!this.shoreHeights || c < 0 || r < 0 || c >= cols || r >= rows) return -30;
+    return this.shoreHeights[r * cols + c];
   }
 
   /**
@@ -1005,7 +1017,7 @@ export class CityEngine {
     this.last = now;
     this.time += dt;
     this.waterUniforms.uTime.value += dt;
-    this.rig.update(dt);
+    if (!this.cameraDriver) this.rig.update(dt);
     this.sky.position.copy(this.camera.position);
     this.stars.position.copy(this.camera.position);
     this.updateSky(dt);
@@ -1038,6 +1050,11 @@ export class CityEngine {
     fa.value += (this.filmTarget - (fa.value as number)) * Math.min(1, dt * 3);
     fu.get("filmClock")!.value = this.time % 1000;
     for (const f of this.onFrame) f(dt, this.time);
+    if (this.cameraDriver) {
+      this.cameraDriver(dt);
+      this.sky.position.copy(this.camera.position);
+      this.stars.position.copy(this.camera.position);
+    }
     this.composer.render(dt);
   };
 

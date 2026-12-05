@@ -30,6 +30,8 @@ import {
   Waves,
 } from "lucide-react";
 import { CityView, WorldLabels, useCity3D, type PaletteId, type Quality } from "@/components/city3d/CityView";
+import { RideLayer } from "@/components/city3d/RideUI";
+import type { RideMode } from "@/lib/city3d/ride";
 import { Segmented, Toggle } from "@/components/common/kit";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
@@ -84,6 +86,7 @@ export default function City3DPage() {
   const [quality, setQuality] = useState<Quality>(() => (typeof window !== "undefined" && window.innerWidth < 768 ? "medium" : "high"));
   const [mode, setMode] = useState<Mode>("overview");
   const [reporting, setReporting] = useState<null | "pothole" | "garbage" | "water">(null);
+  const [riding, setRiding] = useState<RideMode | null>(null);
   const { addComplaint } = useCity();
   const { toast } = useToast();
 
@@ -97,7 +100,7 @@ export default function City3DPage() {
 
   return (
     <CityView key={quality} palette={palette} quality={quality} onCanvasClick={onCanvasClick}>
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 top-14 z-10">
+      <div className={cn("pointer-events-none fixed inset-x-0 bottom-0 top-14 z-10 transition-opacity duration-300", riding && "invisible opacity-0")}>
         <SidePanel mode={mode} setMode={setMode} reporting={reporting} setReporting={setReporting} />
         <TopRight palette={palette} setPalette={setPalette} quality={quality} setQuality={setQuality} />
         <AlertTicker />
@@ -111,7 +114,8 @@ export default function City3DPage() {
           </div>
         ) : null}
       </div>
-      <PlaceLabels mode={mode} />
+      {riding ? null : <PlaceLabels mode={mode} />}
+      <RideLayer onRiding={setRiding} />
       <ModeSync mode={mode} />
       <CityActions setMode={setMode} />
       <div className="h-[calc(100vh-56px)]" aria-hidden="true" />
