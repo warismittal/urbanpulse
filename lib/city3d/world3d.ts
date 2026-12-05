@@ -123,7 +123,8 @@ class SteamTrain {
   /** Someone is riding in the cab: shorter waits in the tunnels and at the station. */
   riding = false;
   get rideState() {
-    return { x: this.x, dir: this.dir, v: this.v, visible: this.phase !== "hidden", loco: this.cars[0].length, phase: this.phase };
+    const coach = this.cars[3] ?? this.cars[this.cars.length - 1];
+    return { x: this.x, dir: this.dir, v: this.v, visible: this.phase !== "hidden", loco: this.cars[0].length, phase: this.phase, coach: coach.offset + coach.length / 2 };
   }
   /** Called with true when the train nears a level crossing at x. */
   crossings: { x: number; closed: boolean; onChange?: (closed: boolean) => void }[] = [];
@@ -2083,7 +2084,7 @@ export class CityLife {
     this.birds.update(dt, n, t);
     this.horizon.update(dt, n, t, (this.engine.scene.fog as THREE.Fog | null)?.color);
     this.scenery.update(dt, t, n);
-    this.newtown.update(t, n);
+    this.newtown.update(t, n, this.engine.hour);
     for (const c of this.crossings) c.update(dt, t);
   };
 

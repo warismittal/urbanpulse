@@ -90,7 +90,7 @@ export class OrbitRig {
   private goal = { target: this.target.clone(), radius: this.radius, phi: this.phi, theta: this.theta };
   private dragging: null | { button: number; x: number; y: number } = null;
   enabled = true;
-  limits = { minR: 30, maxR: 1100, minPhi: 0.12, maxPhi: 1.45, x0: -420, x1: 260, z0: -460, z1: 240 };
+  limits = { minR: 30, maxR: 1100, minPhi: 0.12, maxPhi: 1.45, x0: -420, x1: 300, z0: -460, z1: 240 };
   private tween: null | { t: number; dur: number; from: { target: THREE.Vector3; radius: number; phi: number; theta: number } } = null;
   private shake = 0;
 

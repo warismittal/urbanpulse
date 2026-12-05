@@ -9,12 +9,13 @@
 import * as THREE from "three";
 import type { CityEngine } from "./engine";
 import { Amenities, type LampSpot, MatBatch } from "./amenities3d";
+import { Heritage, lanternLamp } from "./heritage3d";
 import { at, tint, type Part } from "./parts";
 import { buildVehicle, mergeParts } from "./vehicles";
 
-export const NEWTOWN = { x0: 78, x1: 212, z0: -212, z1: -8, causeway: { x0: 43, z: -27.5 } };
+export const NEWTOWN = { x0: 78, x1: 274, z0: -212, z1: -8, causeway: { x0: 43, z: -27.5 } };
 const EW = [-27.5, -75, -122, -169]; // east–west street centrelines (z)
-const NS = [98, 145, 192]; // north–south street centrelines (x)
+const NS = [98, 145, 192, 239]; // north–south street centrelines (x)
 const ROAD = 10;
 const WALK = 3;
 
@@ -26,7 +27,8 @@ export class NewTown {
   /** Meshes for ride-mode collisions (roads, walks, buildings, rails, cars). */
   meshes: THREE.Mesh[] = [];
   private lampMat = new THREE.MeshBasicMaterial({ color: "#ffe2a8", toneMapped: false });
-  private fountain: THREE.Mesh[] = [];
+  /** Basilica, Hall of Heroes, rotunda, town hall and clock tower, café streets, the park statue. */
+  heritage!: Heritage;
   /** Mall, hotels, school, playway, nursery, sports park, billboards. */
   amenities: Amenities;
 
@@ -106,21 +108,21 @@ export class NewTown {
 
     // Street lamps every ~18 m on alternate sides.
     const lamps: Part[] = [];
+    const iron: Part[] = [];
     const spots: LampSpot[] = [];
+    // Cast-iron lantern lamps; festival banners hang on the pavement side of the post.
     const lamp = (x: number, z: number, ox: number, oz: number, banner = false) => {
-      if (banner) spots.push({ x, z, ox, oz });
-      B.box("m_white_trim", 0.16, 6, 0.16, x, 3, z);
-      B.box("m_white_trim", Math.abs(ox) > 0 ? 1.4 : 0.12, 0.12, Math.abs(oz) > 0 ? 1.4 : 0.12, x + ox * 0.7, 6, z + oz * 0.7);
-      lamps.push(tint(at(new THREE.BoxGeometry(0.5, 0.14, 0.5), x + ox * 1.3, 5.9, z + oz * 1.3), "#fff"));
+      if (banner) spots.push({ x, z, ox: -ox, oz: -oz });
+      lanternLamp(x, z, ox, oz, iron, lamps);
     };
     for (const z of [...EW]) for (let x = ex0 + 6, k = 0; x < ex1 - 4; x += 18, k++) if (!NS.some((n) => Math.abs(n - x) < 8)) lamp(x, z + (k % 2 ? 1 : -1) * (ROAD / 2 + 0.6), 0, k % 2 ? -1 : 1, true);
     for (const x of NS) for (let z = nz0 + 6, k = 0; z < nz1 - 4; z += 18, k++) if (!EW.some((e) => Math.abs(e - z) < 8)) lamp(x + (k % 2 ? 1 : -1) * (ROAD / 2 + 0.6), z, k % 2 ? -1 : 1, 0, x === NS[1]);
 
     // City blocks between the streets.
-    const xs = [NS[0] + 8, NS[1] - 8, NS[1] + 8, NS[2] - 8];
+    const xs = [NS[0] + 8, NS[1] - 8, NS[1] + 8, NS[2] - 8, NS[2] + 8, NS[3] - 8, NS[3] + 8, x1 - 8];
     const zs = [EW[3] - 8, z0 + 8, EW[2] - 8, EW[3] + 8, EW[1] - 8, EW[2] + 8, EW[0] - 8, EW[1] + 8];
     const blocks: [number, number, number, number][] = [];
-    for (let i = 0; i < 2; i++) for (let j = 0; j < 4; j++) blocks.push([xs[i * 2], xs[i * 2 + 1], zs[j * 2 + 1], zs[j * 2]]);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) blocks.push([xs[i * 2], xs[i * 2 + 1], zs[j * 2 + 1], zs[j * 2]]);
     const trees: Part[] = [];
     const tree = (x: number, z: number, s = 1) => {
       trees.push(tint(at(new THREE.ConeGeometry(1.6 * s, 4.2 * s, 7), x, 2.6 * s + 0.2, z), rnd() > 0.5 ? "#3f7d3a" : "#4f8f43"));
@@ -129,26 +131,14 @@ export class NewTown {
     blocks.forEach(([bx0, bx1, bz0, bz1], bi) => {
       const w = bx1 - bx0, d = bz1 - bz0;
       if (bi === 2) {
-        // Central park with a fountain, paths and trees.
+        // Central park: lawns, crossing paths and trees round the statue plaza (built by the heritage layer).
         B.box("m_grass", w, 0.2, d, (bx0 + bx1) / 2, 0.12, (bz0 + bz1) / 2);
         B.box("m_pavement", w, 0.22, 3, (bx0 + bx1) / 2, 0.13, (bz0 + bz1) / 2);
         B.box("m_pavement", 3, 0.22, d, (bx0 + bx1) / 2, 0.13, (bz0 + bz1) / 2);
         const fx = (bx0 + bx1) / 2, fz = (bz0 + bz1) / 2;
-        B.add("m_white_trim", tint(at(new THREE.CylinderGeometry(4.2, 4.4, 0.7, 24), fx, 0.45, fz), "#fff"));
-        B.add("m_white_trim", tint(at(new THREE.CylinderGeometry(0.5, 0.7, 2.4, 12), fx, 1.4, fz), "#fff"));
-        const water = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 3.8, 0.1, 24), new THREE.MeshStandardMaterial({ color: "#6fb7cf", roughness: 0.1, metalness: 0.2 }));
-        water.position.set(fx, 0.78, fz);
-        this.group.add(water);
-        for (let k = 0; k < 3; k++) {
-          const jet = new THREE.Mesh(new THREE.ConeGeometry(0.35 + k * 0.5, 2.4 - k * 0.5, 12, 1, true), new THREE.MeshStandardMaterial({ color: "#e8f6fb", transparent: true, opacity: 0.55, depthWrite: false }));
-          jet.position.set(fx, 2.6 + (2.4 - k * 0.5) / 2 - k * 0.6, fz);
-          jet.rotation.x = Math.PI;
-          this.fountain.push(jet);
-          this.group.add(jet);
-        }
         for (let k = 0; k < 16; k++) {
           const tx = bx0 + 2 + rnd() * (w - 4), tz = bz0 + 2 + rnd() * (d - 4);
-          if (Math.abs(tx - fx) < 6 && Math.abs(tz - fz) < 6) continue;
+          if (Math.hypot(tx - fx, tz - fz) < 10.5) continue;
           if (Math.abs(tx - fx) < 2.5 || Math.abs(tz - fz) < 2.5) continue;
           tree(tx, tz, 0.9 + rnd() * 0.6);
         }
@@ -183,8 +173,8 @@ export class NewTown {
       [
         { x: x0 + 6.5, z: EW[0] - 14.5, ry: -Math.PI / 2 + 0.35, front: "sale", back: "food" },
         { x: 120, z: z1 - 8, ry: Math.PI + 0.35, front: "juice", back: "cafe" },
-        { x: x1 - 9, z: -55, ry: -Math.PI / 2 - 0.35, front: "phone", back: "school" },
-        { x: x1 - 9, z: -146, ry: -Math.PI / 2 - 0.35, front: "nursery", back: "ev" },
+        { x: x1 - 3.5, z: -55, ry: -Math.PI / 2 - 0.35, front: "phone", back: "school" },
+        { x: x1 - 3.5, z: -146, ry: -Math.PI / 2 - 0.35, front: "nursery", back: "ev" },
       ],
       [
         { x: 120, z: EW[0] - 6.8, ry: 0, ad: "gym" },
@@ -194,6 +184,10 @@ export class NewTown {
     );
     this.group.add(this.amenities.group);
     this.meshes.push(...this.amenities.meshes);
+    // Heritage quarter (third column of blocks and the eastern street) and the park statue.
+    this.heritage = new Heritage(B, { basilica: R(11), hall: R(10), rotunda: R(9), townhall: R(8), cafes: R(15), square: R(14), shops: R(13), showroom: R(12), park: R(2) });
+    this.group.add(this.heritage.group);
+    this.meshes.push(...this.heritage.meshes);
 
     // Build one mesh per material, using the city's own (palette-driven) materials.
     for (const [name, parts] of B.parts) {
@@ -208,6 +202,10 @@ export class NewTown {
     treeMesh.castShadow = true;
     this.group.add(treeMesh);
     this.group.add(new THREE.Mesh(mergeParts(lamps), this.lampMat));
+    const posts = new THREE.Mesh(mergeParts(iron), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.6 }));
+    posts.castShadow = true;
+    this.group.add(posts);
+    this.meshes.push(posts);
     for (const c of cars) {
       this.group.add(c);
       this.meshes.push(c as THREE.Mesh);
@@ -254,11 +252,9 @@ export class NewTown {
     if (floors > 15) B.box("m_road_paint", 0.15, 6, 0.15, x, top + 3.6, z);
   }
 
-  update(t: number, night: number) {
+  update(t: number, night: number, hour = 12) {
     this.lampMat.color.setScalar(0.25 + night * 2.4);
     this.amenities.update(t, night);
-    this.fountain.forEach((f, i) => {
-      f.scale.y = 0.85 + Math.sin(t * 3 + i) * 0.15;
-    });
+    this.heritage.update(t, night, hour);
   }
 }

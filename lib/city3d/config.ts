@@ -216,7 +216,7 @@ export const ROAD_NAMES: Record<string, string> = {
 export interface Place {
   id: string;
   name: string;
-  kind: "command" | "hospital" | "police" | "fire" | "civic" | "residential" | "shelter" | "station" | "airport" | "industrial" | "park" | "hotel" | "shopping" | "school";
+  kind: "command" | "hospital" | "police" | "fire" | "civic" | "residential" | "shelter" | "station" | "airport" | "industrial" | "park" | "hotel" | "shopping" | "school" | "landmark";
   x: number;
   z: number;
   height: number;
@@ -256,6 +256,13 @@ export const PLACES: Place[] = [
   { id: "playway", name: "Little Steps Playway", kind: "park", x: 168.5, z: -145, height: 8 },
   { id: "nursery", name: "Greenleaf Nursery", kind: "park", x: 168.5, z: -190, height: 6 },
   { id: "sportspark", name: "New Town Sports Park", kind: "park", x: 168.5, z: -98, height: 6 },
+  { id: "statue", name: "Admin Annoyance Terminal", kind: "landmark", x: 121.5, z: -98.5, height: 11 },
+  { id: "basilica", name: "Basilica of New Town", kind: "landmark", x: 215.5, z: -53, height: 39 },
+  { id: "heroes", name: "Hall of Heroes", kind: "landmark", x: 215.5, z: -101.5, height: 40 },
+  { id: "rotunda", name: "Marble Rotunda", kind: "landmark", x: 215.5, z: -146.5, height: 34 },
+  { id: "townhall", name: "New Town Hall & Clock Tower", kind: "landmark", x: 226.5, z: -183.5, height: 65 },
+  { id: "cafes", name: "Café Row", kind: "landmark", x: 259, z: -51, height: 10 },
+  { id: "veloce", name: "Veloce Motors", kind: "shopping", x: 257, z: -190.5, height: 7 },
 ];
 
 export const placeById = (id: string) => PLACES.find((p) => p.id === id)!;

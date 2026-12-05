@@ -1265,7 +1265,7 @@ export class Amenities {
 
   private parkExtras(r: Rect) {
     const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2, y = 0.22;
-    for (const [dx, dz, ry] of [[-6.5, 0, Math.PI / 2], [6.5, 0, -Math.PI / 2], [0, -6.5, 0], [0, 6.5, Math.PI]] as [number, number, number][]) {
+    for (const [dx, dz, ry] of [[-10, 0, Math.PI / 2], [10, 0, -Math.PI / 2], [0, -10, 0], [0, 10, Math.PI]] as [number, number, number][]) {
       const ox = dz === 0 ? 0 : 3.2, oz = dx === 0 ? 0 : 3.2;
       this.bench(cx + dx + ox, y, cz + dz + oz, ry);
       this.bench(cx + dx - ox, y, cz + dz - oz, ry);
@@ -1282,7 +1282,7 @@ export class Amenities {
       }
     });
     this.board(signArt("CENTRAL PARK", "#2d5a2f", "#f4efe2", `@ ${F_SERIF}`.replace("@", "700 @"), "open 5 am – 10 pm"), 1024, 200, cx + 7, 2.6, r.z1 - 0.3, 5, 0, "#5a3e26", "#2d5a2f", 1.2);
-    this.people([[cx - 3, y, cz + 9, "#e24a3b"], [cx + 2.2, y, cz - 10, "#2f5f9e"], [cx + 10, y, cz + 2, "#f2c230"], [cx - 9, y, cz - 4, "#7d4fa3"], [cx - 8.4, y, cz - 4.6, "#ff7a2f", 1.0]]);
+    this.people([[cx - 3, y, cz + 12, "#e24a3b"], [cx + 0.4, y, cz - 12.5, "#2f5f9e"], [cx + 12.5, y, cz + 1, "#f2c230"], [cx - 12, y, cz - 6, "#7d4fa3"], [cx - 11.4, y, cz - 6.6, "#ff7a2f", 1.0]]);
   }
 
   /* ------------------------------------------- banners, boards, shelters */

@@ -6,11 +6,12 @@ import { useCity3D } from "@/components/city3d/CityView";
 import { cn } from "@/lib/utils";
 
 const MODES: { id: RideMode; label: string; icon: string; blurb: string }[] = [
-  { id: "car", label: "Drive a car", icon: "🚗", blurb: "Sports car on Harbour Drive" },
+  { id: "walk", label: "Walk around", icon: "🚶", blurb: "On foot in New Town, hop in a car" },
+  { id: "car", label: "Drive a car", icon: "🚗", blurb: "Track coupé on Harbour Drive" },
   { id: "bike", label: "Ride a bike", icon: "🏍️", blurb: "Superbike, leans into turns" },
   { id: "plane", label: "Fly a plane", icon: "✈️", blurb: "Take off from runway 09" },
   { id: "boat", label: "Speedboat", icon: "🚤", blurb: "Open sea off the harbour" },
-  { id: "train", label: "Train cab", icon: "🚂", blurb: "Ride the steam train" },
+  { id: "train", label: "Train ride", icon: "🚂", blurb: "Window seat or the driver's cab" },
 ];
 
 const glass = "pointer-events-auto rounded-card border border-white/40 bg-white/75 shadow-pop backdrop-blur-md dark:border-white/10 dark:bg-[#141816]/80";
@@ -88,7 +89,7 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
     return (
       <div className="pointer-events-none fixed bottom-[104px] left-1/2 z-20 -translate-x-1/2 md:bottom-6">
         {open ? (
-          <div className={cn(glass, "mb-2 grid w-[min(94vw,640px)] grid-cols-2 gap-2 p-2 md:grid-cols-5")}>
+          <div className={cn(glass, "mb-2 grid w-[min(94vw,760px)] grid-cols-2 gap-2 p-2 md:grid-cols-6")}>
             {MODES.map((m) => (
               <button
                 key={m.id}
@@ -123,8 +124,28 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
   const speedLines = road ? Math.max(0, Math.min(1, (hud.speed - 80) / 90)) : 0;
   const isPlane = mode === "plane";
   const isTrain = mode === "train";
+  const isWalk = mode === "walk";
+  const trainWindow = isTrain && ride.view === "window";
   return (
     <div className="pointer-events-none fixed inset-0 z-30 select-none">
+      {/* Train window seat: the carriage's frame, curtains and sill around the view. */}
+      {trainWindow ? (
+        <div aria-hidden className="absolute inset-0">
+          <div
+            className="absolute inset-0"
+            style={{
+              background: "#3a2618",
+              WebkitMaskImage: "radial-gradient(ellipse 62% 56% at 50% 46%, transparent 98%, black 100%)",
+              maskImage: "radial-gradient(ellipse 62% 56% at 50% 46%, transparent 98%, black 100%)",
+            }}
+          />
+          <div className="absolute inset-y-0 left-0 w-[17%] bg-gradient-to-r from-[#5a1f1f] via-[#7a2a26] to-transparent opacity-95" style={{ maskImage: "repeating-linear-gradient(90deg, black 0 18px, rgba(0,0,0,0.7) 18px 30px)" }} />
+          <div className="absolute inset-y-0 right-0 w-[17%] bg-gradient-to-l from-[#5a1f1f] via-[#7a2a26] to-transparent opacity-95" style={{ maskImage: "repeating-linear-gradient(90deg, black 0 18px, rgba(0,0,0,0.7) 18px 30px)" }} />
+          <div className="absolute inset-x-0 bottom-0 h-[13%] bg-gradient-to-b from-[#7b5636] to-[#3b2616] shadow-[0_-6px_20px_rgba(0,0,0,0.5)]" />
+          <div className="absolute bottom-[9%] left-[58%] h-6 w-9 rounded-b-xl bg-white/90 shadow" />
+          <div className="absolute inset-x-0 top-[3%] h-[3px] bg-[#c9a45c]/70" />
+        </div>
+      ) : null}
       {/* Speed lines at the edges when you're really moving. */}
       <div
         aria-hidden
@@ -143,13 +164,23 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
           <div className="max-w-[56vw] truncate text-[14px] font-medium">{hud.status || "—"}</div>
         </div>
         <div className="flex flex-wrap justify-end gap-2">
+          {isWalk && ride.nearby ? (
+            <button className={cn(dark, "bg-emerald-600/90 px-3 py-2.5 text-[13px] font-semibold active:scale-95")} onClick={() => ride.enterOrExit()}>
+              {ride.nearby === "car" ? "🚗 Get in (E)" : "🏍️ Get on (E)"}
+            </button>
+          ) : null}
+          {road ? (
+            <button className={cn(dark, "px-3 py-2.5 text-[13px] font-medium active:scale-95")} onClick={() => ride.enterOrExit()}>
+              🚶 Get out (E)
+            </button>
+          ) : null}
           {road ? (
             <button className={cn(dark, "px-3 py-2.5 text-[13px] font-medium active:scale-95")} onClick={() => ride.switchVehicle()}>
               {mode === "car" ? "🏍️ Switch to bike" : "🚗 Switch to car"}
             </button>
           ) : null}
           <button className={cn(dark, "px-3 py-2.5 text-[13px] font-medium active:scale-95")} onClick={() => ride.toggleView()}>
-            {ride.view === "chase" ? "🎥 Inside view" : "🎥 Chase view"}
+            {isTrain ? (ride.view === "cockpit" ? "🪟 Window seat" : ride.view === "window" ? "🎥 Outside view" : "🚂 Driver's cab") : isWalk ? (ride.view === "chase" ? "👀 First person" : "🎥 Third person") : ride.view === "chase" ? "🎥 Inside view" : "🎥 Chase view"}
           </button>
           <button
             className={cn(dark, "px-3 py-2.5 text-[13px] active:scale-95")}
@@ -178,10 +209,10 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
             <div className="text-[40px] font-semibold leading-none tabular-nums">{Math.round(hud.speed)}</div>
             <div className="mt-1 text-[11px] uppercase tracking-[0.14em] text-white/60">km/h</div>
           </div>
-          {road ? (
+          {road || isWalk ? (
             <div className="pb-1 text-center">
               <div className="text-[24px] font-semibold leading-none">{hud.gear}</div>
-              <div className="mt-1 text-[11px] uppercase tracking-[0.14em] text-white/60">gear</div>
+              <div className="mt-1 text-[11px] uppercase tracking-[0.14em] text-white/60">{isWalk ? "pace" : "gear"}</div>
             </div>
           ) : null}
           {isPlane ? (
@@ -201,17 +232,28 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
         </div>
         <p className="mt-2 hidden text-center text-[12px] text-white drop-shadow md:block">
           {isTrain
-            ? "Drag to look around · C to switch view · Esc to get off"
+            ? "Drag to look around · C to switch window seat / outside / driver's cab · Esc to get off"
+            : isWalk
+              ? "W/A/S/D move · Shift run · Space jump · drag to turn the camera · E get in a car or bike · 1 wave · 2 dance · 3 sit · 4 phone · C first person · Esc exit"
             : isPlane
               ? "Hold W for throttle — she lifts off at 110 km/h · ↑/↓ climb/dive · A/D or ←/→ turn · S slow down · C view · Esc exit"
               : road
-                ? "W/↑ accelerate · S/↓ brake & reverse · A/D or ←/→ steer · Shift boost · Space handbrake · B car/bike · C view · drag to look · Esc exit"
+                ? "W/↑ accelerate · S/↓ brake & reverse · A/D or ←/→ steer · Shift boost · Space handbrake · E get out · B car/bike · P paint · C view · drag to look · Esc exit"
                 : "W/↑ throttle · S/↓ reverse · A/D or ←/→ steer · Shift boost · C view · drag to look · Esc exit"}
         </p>
       </div>
 
       {/* Touch controls (phones and tablets). */}
-      {!isTrain ? <TouchControls ride={ride} plane={isPlane} /> : null}
+      {isWalk ? (
+        <div className="absolute bottom-40 left-1/2 flex -translate-x-1/2 gap-2 md:bottom-36">
+          {([["wave", "👋"], ["dance", "💃"], ["sit", "🪑"], ["phone", "📱"]] as const).map(([e, icon]) => (
+            <button key={e} aria-label={e} className={cn(dark, "grid h-11 w-11 place-items-center text-[20px] active:scale-95")} onClick={() => ride.act(e)}>
+              {icon}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {!isTrain ? <TouchControls ride={ride} plane={isPlane} walk={isWalk} /> : null}
     </div>
   );
 }
@@ -243,7 +285,7 @@ function Hold({ label, onDown, onUp, className }: { label: string; onDown: () =>
   );
 }
 
-function TouchControls({ ride, plane }: { ride: Ride; plane: boolean }) {
+function TouchControls({ ride, plane, walk }: { ride: Ride; plane: boolean; walk?: boolean }) {
   const t = ride.touch;
   return (
     <div className="lg:hidden">
@@ -258,6 +300,7 @@ function TouchControls({ ride, plane }: { ride: Ride; plane: boolean }) {
       <div className="absolute bottom-28 right-4 flex flex-col items-center gap-2 md:bottom-10">
         <Hold label={plane ? "＋" : "⬆"} className="h-20 w-20 bg-emerald-600/70" onDown={() => (t.throttle = 1)} onUp={() => (t.throttle = 0)} />
         <Hold label={plane ? "－" : "⬇"} className="bg-red-600/70" onDown={() => (t.throttle = -1)} onUp={() => (t.throttle = 0)} />
+        {walk ? <Hold label="🏃" className="bg-sky-600/70" onDown={() => (t.pitch = 1)} onUp={() => (t.pitch = 0)} /> : null}
       </div>
     </div>
   );
