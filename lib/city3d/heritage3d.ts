@@ -242,10 +242,12 @@ export function lanternLamp(x: number, z: number, ox: number, oz: number, iron: 
 /* ============================================================ heritage */
 
 export interface HeritageBlocks {
-  basilica: Rect;
-  hall: Rect;
-  rotunda: Rect;
+  museum: Rect;
   townhall: Rect;
+  varwix: Rect;
+  grabito: Rect;
+  ideoTowers: Rect;
+  ideoClub: Rect;
   cafes: Rect;
   square: Rect;
   shops: Rect;
@@ -273,12 +275,14 @@ export class Heritage {
   private glassMat = new THREE.MeshPhysicalMaterial({ color: "#cfe6ee", roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
 
   constructor(private B: MatBatch, r: HeritageBlocks) {
-    this.basilica(r.basilica);
-    this.hall(r.hall);
-    this.rotunda(r.rotunda);
+    this.museum(r.museum);
     this.townhall(r.townhall);
+    this.varwix(r.varwix);
+    this.grabito(r.grabito);
+    this.ideoTowers(r.ideoTowers);
+    this.ideoClub(r.ideoClub);
     this.terrace(r.cafes, [
-      { name: "lumen café", board: chalkboard("COFFEE", ["espresso · flat white", "cold brew · chai", "croissants", "open 7 am"]), stripes: ["#1aa19a", "#f5efe0", "#ef7d2d", "#f5efe0"] },
+      { name: "VARWIX Café", board: chalkboard("COFFEE", ["espresso · flat white", "cold brew · chai", "croissants", "open 7 am"]), stripes: ["#1aa19a", "#f5efe0", "#ef7d2d", "#f5efe0"] },
       { name: "Crumb & Co.", board: chalkboard("BAKERY", ["sourdough", "cinnamon buns", "pain au choc", "fresh at 8"]), stripes: ["#c8231d", "#f5efe0"] },
       { name: "Page Turner", board: chalkboard("BOOKS", ["new arrivals", "poetry corner", "kids' shelf", "café inside"]), stripes: ["#2f6d4f", "#f5efe0"] },
     ]);
@@ -290,10 +294,10 @@ export class Heritage {
     this.square(r.square);
     this.showroom(r.showroom);
     this.statue(r.park);
-    this.spot = new THREE.SpotLight("#ffe2b0", 0, 30, 0.45, 0.6, 1.2);
+    this.spot = new THREE.SpotLight("#ffe2b0", 0, 40, 0.5, 0.6, 1.2);
     const pc = { x: (r.park.x0 + r.park.x1) / 2, z: (r.park.z0 + r.park.z1) / 2 };
-    this.spot.position.set(pc.x, 1.0, pc.z + 9);
-    this.spot.target.position.set(pc.x, 8, pc.z);
+    this.spot.position.set(pc.x, 1.2, pc.z + 11);
+    this.spot.target.position.set(pc.x, 10, pc.z);
     this.group.add(this.spot, this.spot.target);
 
     const add = (parts: Part[], mat: THREE.Material, solid = true) => {
@@ -338,6 +342,14 @@ export class Heritage {
     this.lit.push(m);
     return m;
   }
+  /** A sign board: the picture on a dark backing slab with two legs, facing along ry. */
+  private board(draw: Draw, tw: number, th: number, x: number, y: number, z: number, w: number, ry: number, _legs: null = null, bg = "#123d2b", boost = 1.4) {
+    const h = (w * th) / tw, nx = Math.sin(ry), nz = Math.cos(ry);
+    this.box(this.I, w + 0.3, h + 0.3, 0.14, x, y, z, "#1d1f22", ry);
+    for (const s of [-0.35, 0.35]) this.box(this.I, 0.16, y - h / 2, 0.16, x + Math.cos(ry) * s * w, (y - h / 2) / 2, z - Math.sin(ry) * s * w, "#1d1f22");
+    this.plane(draw, tw, th, w, h, x + nx * 0.09, y, z + nz * 0.09, ry, bg, boost);
+  }
+
   private plane(draw: Draw, tw: number, th: number, w: number, h: number, x: number, y: number, z: number, ry: number, fallback = STONE2, boost = 0.4) {
     const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), this.litMat(canvasTexture(tw, th, draw), fallback, boost));
     p.position.set(x, y, z);
@@ -434,185 +446,329 @@ export class Heritage {
     this.S.push(tint(at(new THREE.BoxGeometry(0.5, 0.25, 0.5), x, y - 0.1, z), STONE2));
   }
 
-  /* ----------------------------------------------------------- basilica */
+  /* --------------------------------------------------- New Town Museum */
 
-  private basilica(r: Rect) {
-    const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2 - 1.5;
-    const B = this.B;
-    B.box("m_pavement", r.x1 - r.x0, 0.3, r.z1 - r.z0, cx, 0.1, (r.z0 + r.z1) / 2);
-    // Cross-shaped body.
-    const H = 13;
-    this.box(this.S, 22, H, 16, cx, H / 2 + 0.25, cz, STONE);
-    this.box(this.S, 12, H, 24, cx, H / 2 + 0.25, cz, STONE);
-    for (const [w, d] of [[22.6, 16.6], [12.6, 24.6]]) {
-      this.box(this.S, w, 0.7, d, cx, H + 0.6, cz, STONE2);
-      this.box(this.S, w + 0.2, 0.5, d + 0.2, cx, 0.5, cz, STONE2);
-      this.box(this.S, w, 0.25, d, cx, 6.2, cz, STONE2);
-    }
-    for (const s of [-1, 1]) for (const k of [-1, 0, 1]) {
-      this.archWindow(cx + s * 11.02, 7.0, cz + k * 4.5, s * Math.PI / 2, 1.6, 4.0);
-      this.archWindow(cx + s * 11.02, 1.4, cz + k * 4.5, s * Math.PI / 2, 1.3, 3.0);
-    }
-    // Rooftop balustrades on the transepts.
+  /**
+   * One giant monument where the basilica, the hall and the rotunda used to be:
+   * a long colonnaded museum with a Panthéon-style portico and pediment, twin
+   * bell towers, a great ribbed central dome on a ring of columns, two green
+   * copper domes over the galleries and a rounded apse at the back.
+   */
+  private museum(r: Rect) {
+    const cx = (r.x0 + r.x1) / 2;
+    this.B.box("m_pavement", r.x1 - r.x0, 0.3, r.z1 - r.z0, cx, 0.1, (r.z0 + r.z1) / 2);
+    const H = 16, W = 25;
+    const fz = r.z1 - 9, bz = r.z0 + 9, L = fz - bz, mz = (fz + bz) / 2;
+    // Long body with two storeys of arched windows, pilasters and a rooftop balustrade with statues.
+    this.box(this.S, W, H, L, cx, H / 2 + 0.25, mz, STONE);
+    this.box(this.S, W + 0.8, 0.9, L + 0.8, cx, 0.6, mz, STONE2);
+    this.box(this.S, W + 0.8, 1.0, L + 0.8, cx, H + 0.6, mz, STONE2);
+    this.box(this.S, W + 0.4, 0.3, L + 0.4, cx, 7.8, mz, STONE2);
     for (const s of [-1, 1]) {
-      this.straightBalustrade(cx + s * 11, cz - 8, cx + s * 11, cz + 8, H + 0.95);
-      this.straightBalustrade(cx + s * 6, cz - 8, cx + s * 11, cz - 8, H + 0.95);
-      this.straightBalustrade(cx + s * 6, cz + 8, cx + s * 11, cz + 8, H + 0.95);
-    }
-    this.straightBalustrade(cx - 6, cz - 12, cx + 6, cz - 12, H + 0.95);
-    // Pilasters.
-    for (const s of [-1, 1]) for (let k = -3; k <= 3; k++) this.box(this.S, 0.3, H, 0.6, cx + s * 11.1, H / 2 + 0.25, cz + k * 2.3, STONE2);
-    // Twin bell towers on the front corners with little domes.
-    const fz = cz + 12;
-    for (const s of [-1, 1]) {
-      const tx = cx + s * 8.2, tz = fz - 2;
-      this.box(this.S, 4.6, 24, 4.6, tx, 12.25, tz, STONE);
-      this.box(this.S, 5.0, 0.5, 5.0, tx, 13.6, tz, STONE2);
-      this.box(this.S, 5.0, 0.6, 5.0, tx, 24.4, tz, STONE2);
-      for (const ry of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
-        this.archWindow(tx + Math.sin(ry) * 2.32, 17.2, tz + Math.cos(ry) * 2.32, ry, 1.5, 4.6);
+      for (let z = bz + 3; z <= fz - 3; z += 4.5) {
+        this.box(this.S, 0.35, H, 0.7, cx + s * (W / 2 + 0.1), H / 2 + 0.25, z - 2.25, STONE2);
+        this.archWindow(cx + s * (W / 2 + 0.02), 1.6, z, s * Math.PI / 2, 1.5, 4.2);
+        this.archWindow(cx + s * (W / 2 + 0.02), 9.0, z, s * Math.PI / 2, 1.6, 4.8);
       }
-      this.cyl(this.S, 1.9, 2.1, 1.6, tx, 25.5, tz, STONE, 16);
-      this.dome(tx, 26.3, tz, 2.0, 2.6, LEAD, 8, LEAD);
-      this.cyl(this.M, 0.25, 0.5, 1.4, tx, 29.4, tz, LEAD, 8);
-      this.G.push(tint(at(new THREE.SphereGeometry(0.28, 12, 8), tx, 30.3, tz), GOLD));
-      this.box(this.G, 0.08, 0.8, 0.08, tx, 30.9, tz, GOLD);
+      this.straightBalustrade(cx + s * (W / 2 + 0.2), bz, cx + s * (W / 2 + 0.2), fz, H + 1.1);
+      for (let z = bz + 6; z < fz - 4; z += 9) this.statuette(cx + s * (W / 2 + 0.2), H + 1.35, z, 1.7);
     }
-    // Portico: four columns, pediment and inscription between the towers.
-    for (let k = 0; k < 4; k++) this.column(cx - 4.2 + k * 2.8, 0.6, fz + 1.2, 9, 0.48);
-    this.box(this.S, 12.2, 1.3, 2.8, cx, 10.2, fz + 0.4, STONE);
-    this.pediment(cx, 10.85, fz + 0.4, 12.4, 2.8, 2.6, 0);
-    this.plane(inscription("BASILICA OF NEW TOWN"), 1024, 96, 10.4, 0.98, cx, 10.2, fz + 1.81, 0);
-    this.plane(relief, 1024, 256, 9.4, 2.0, cx, 11.85, fz + 1.72, 0);
-    this.box(this.P, 2.6, 4.6, 0.2, cx, 2.9, fz - 0.95, "#4a2f1f");
-    for (let k = 0; k < 4; k++) this.box(this.S, 13 - k * 0.4, 0.2, 1.2 - k * 0.2, cx, 0.35 + k * 0.2, fz + 2.4 + (3 - k) * 0.35, STONE2);
-    // Drum with columns, windows, cornice, balustrade; ribbed lead dome; lantern.
-    const dy = H + 1;
-    this.cyl(this.S, 6.2, 6.4, 1.0, cx, dy, cz, STONE2, 32);
-    this.cyl(this.S, 5.6, 5.6, 7.0, cx, dy + 4, cz, STONE, 32);
-    this.colonnade(cx, cz, dy + 0.5, 6.1, 16, 6.6, 0.3);
+    // Front: twin towers and an eight-column portico with an inscription and a sculpted pediment.
+    for (const s of [-1, 1]) {
+      const tx = cx + s * (W / 2 - 2.2), tz = fz - 2.4;
+      this.box(this.S, 5, 28, 5, tx, 14.25, tz, STONE);
+      for (const y of [16.5, 28.2]) this.box(this.S, 5.5, 0.6, 5.5, tx, y, tz, STONE2);
+      for (const ry of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) this.archWindow(tx + Math.sin(ry) * 2.52, 20.5, tz + Math.cos(ry) * 2.52, ry, 1.6, 5.0);
+      this.cyl(this.S, 2.1, 2.3, 1.8, tx, 29.4, tz, STONE, 16);
+      this.dome(tx, 30.3, tz, 2.2, 2.9, LEAD, 8, GOLD, this.G);
+      this.cyl(this.M, 0.25, 0.5, 1.4, tx, 33.6, tz, LEAD, 8);
+      this.G.push(tint(at(new THREE.SphereGeometry(0.3, 12, 8), tx, 34.5, tz), GOLD));
+      this.box(this.G, 0.09, 0.9, 0.09, tx, 35.1, tz, GOLD);
+    }
+    const pz = fz + 4;
+    this.box(this.S, W + 1, 0.7, 9, cx, 0.6, pz, STONE2);
+    for (let k = 0; k < 6; k++) this.box(this.S, W + 1 - k * 0.2, 0.2, 1.0, cx, 0.12 + k * 0.17, r.z1 - 0.6 - (5 - k) * 0.3, STONE2);
     for (let k = 0; k < 8; k++) {
-      const a = ((k + 0.5) / 8) * Math.PI * 2;
-      this.archWindow(cx + Math.cos(a) * 5.62, dy + 1.5, cz + Math.sin(a) * 5.62, Math.PI / 2 - a, 1.4, 3.8);
+      this.column(cx - 10.5 + k * 3, 0.95, fz + 7.2, 12.4, 0.62);
+      if (k === 0 || k === 7) this.column(cx - 10.5 + k * 3, 0.95, fz + 3.2, 12.4, 0.62);
     }
-    this.cyl(this.S, 6.6, 6.6, 0.6, cx, dy + 7.4, cz, STONE2, 32);
-    this.balustrade(cx, cz, dy + 7.7, 6.3);
-    this.cyl(this.S, 5.5, 5.6, 1.4, cx, dy + 8.4, cz, STONE, 32);
+    this.box(this.S, W + 0.6, 1.8, 8.6, cx, 14.2, pz, STONE);
+    this.box(this.S, W + 1.4, 0.45, 9.2, cx, 15.3, pz, STONE2);
+    this.pediment(cx, 15.5, pz, W + 1.6, 5.2, 8.9, 0);
+    this.plane(inscription("NEW TOWN MUSEUM · ART · HISTORY · SCIENCE"), 1536, 96, W - 2, 1.25, cx, 14.2, pz + 4.32, 0);
+    this.plane(relief, 1024, 220, W - 5, 3.6, cx, 17.3, pz + 4.47, 0);
+    for (let k = -1; k <= 1; k++) this.box(this.P, 2.4, 5.4, 0.2, cx + k * 6.5, 3.6, fz + 0.12, "#3b2a1c");
+    const banner = (title: string, sub: string, col: string): Draw => (c, w, h) => {
+      c.fillStyle = col;
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = "#f4efe2";
+      c.textAlign = "center";
+      c.font = `600 ${w * 0.1}px ${F_SANS}`;
+      c.fillText("NOW SHOWING", w / 2, h * 0.1);
+      c.font = `700 ${w * 0.2}px ${F_SERIF}`;
+      title.split(" ").forEach((t2, i) => c.fillText(t2, w / 2, h * 0.3 + i * w * 0.22));
+      c.font = `${w * 0.09}px ${F_SANS}`;
+      c.fillText(sub, w / 2, h * 0.92);
+    };
+    this.plane(banner("City of Domes", "architecture · 1700–2026", "#8e1c22"), 256, 768, 1.9, 5.6, cx - 3.25, 7.2, fz + 5.2, 0, "#8e1c22", 0.6);
+    this.plane(banner("Machines That Think", "AI & data science gallery", "#1c3e6e"), 256, 768, 1.9, 5.6, cx + 3.25, 7.2, fz + 5.2, 0, "#1c3e6e", 0.6);
+    // The great dome on a drum ringed with columns.
+    const dz = mz - 4, dy = H + 1.1;
+    this.cyl(this.S, 12.2, 12.4, 1.4, cx, dy + 0.2, dz, STONE2, 48);
+    this.cyl(this.S, 10.4, 10.4, 8.4, cx, dy + 5.0, dz, STONE, 48);
+    this.colonnade(cx, dz, dy + 0.9, 11.4, 22, 7.8, 0.36);
+    for (let k = 0; k < 11; k++) {
+      const a = ((k + 0.5) / 11) * Math.PI * 2;
+      this.archWindow(cx + Math.cos(a) * 10.42, dy + 2.2, dz + Math.sin(a) * 10.42, Math.PI / 2 - a, 1.6, 4.6);
+    }
+    this.cyl(this.S, 12.1, 12.1, 0.8, cx, dy + 9.1, dz, STONE2, 48);
+    this.balustrade(cx, dz, dy + 9.5, 11.7);
     for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2;
-      this.box(this.S, 0.5, 1.6, 0.5, cx + Math.cos(a) * 6.4, dy + 8.4, cz + Math.sin(a) * 6.4, STONE2);
-      this.G.push(tint(at(new THREE.SphereGeometry(0.2, 8, 6), cx + Math.cos(a) * 6.4, dy + 9.4, cz + Math.sin(a) * 6.4), "#b9b3a6"));
+      const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
+      this.statuette(cx + Math.cos(a) * 11.7, dy + 10.85, dz + Math.sin(a) * 11.7, 1.9);
     }
-    this.dome(cx, dy + 9.1, cz, 5.6, 6.2, LEAD, 16, "#4e5955", this.M, 1);
-    for (let k = 0; k < 4; k++) {
-      const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
-      const dx = cx + Math.cos(a) * 4.6, dz = cz + Math.sin(a) * 4.6;
-      this.box(this.M, 0.9, 1.1, 0.9, dx, dy + 11.3, dz, LEAD, -a);
-      this.box(this.W, 0.5, 0.6, 0.95, dx, dy + 11.3, dz, "#fff", -a);
-    }
-    this.lantern(cx, dy + 15.0, cz, 1.3, LEAD);
-  }
-
-  /* -------------------------------------------------------- hall of heroes */
-
-  private hall(r: Rect) {
-    const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2 - 3;
-    this.B.box("m_pavement", r.x1 - r.x0, 0.3, r.z1 - r.z0, cx, 0.1, (r.z0 + r.z1) / 2);
-    const H = 14;
-    this.box(this.S, 24, H, 16, cx, H / 2 + 0.25, cz, STONE);
-    this.box(this.S, 24.6, 1.0, 16.6, cx, H + 0.6, cz, STONE2);
-    this.box(this.S, 24.4, 0.6, 16.4, cx, 0.55, cz, STONE2);
-    for (const s of [-1, 1]) this.box(this.S, 24.2, 0.25, 0.3, cx, 7, cz + s * 8.05, STONE2);
-    // Front portico: six columns, entablature with the inscription, a sculpted pediment.
-    const fz = cz + 8;
-    this.box(this.S, 24, 0.6, 7.2, cx, 0.5, fz + 3.6, STONE2);
-    for (let k = 0; k < 5; k++) this.box(this.S, 24 - k * 0.2, 0.2, 1.0, cx, 0.12 + k * 0.18, fz + 7.6 + (4 - k) * 0.3, STONE2);
+    this.cyl(this.S, 10.2, 10.3, 2.6, cx, dy + 10.9, dz, STONE, 48);
+    this.dome(cx, dy + 12.2, dz, 10.4, 12.5, "#6f7d78", 24, "#5d6a65", this.M, 1);
     for (let k = 0; k < 6; k++) {
-      this.column(cx - 10 + k * 4, 0.8, fz + 6.2, 11.5, 0.62);
-      if (k === 0 || k === 5) this.column(cx - 10 + k * 4, 0.8, fz + 2.4, 11.5, 0.62);
+      const a = (k / 6) * Math.PI * 2;
+      const ox = cx + Math.cos(a) * 8.6, oz = dz + Math.sin(a) * 8.6;
+      this.box(this.M, 1.3, 1.5, 1.2, ox, dy + 15.2, oz, "#6f7d78", Math.PI / 2 - a);
+      this.box(this.W, 0.7, 0.8, 1.25, ox, dy + 15.2, oz, "#fff", Math.PI / 2 - a);
     }
-    this.box(this.S, 23.6, 1.6, 7.4, cx, 13.1, fz + 3.7, STONE);
-    this.box(this.S, 24.4, 0.4, 7.9, cx, 14.1, fz + 3.8, STONE2);
-    this.pediment(cx, 14.3, fz + 3.8, 24.6, 4.4, 7.6, 0);
-    this.plane(inscription("TO THE GREAT MINDS · THE GRATEFUL CITY"), 1536, 96, 21, 1.1, cx, 13.1, fz + 7.42, 0);
-    this.plane(relief, 1024, 220, 17.6, 3.0, cx, 15.6, fz + 7.62, 0);
-    for (let k = -1; k <= 1; k++) {
-      this.box(this.P, 2.0, 4.8, 0.2, cx + k * 6, 3.4, fz + 0.12, k === 0 ? "#3b2a1c" : "#463424");
-      this.plane(relief, 512, 256, 3.4, 1.6, cx + k * 6, 7.8, fz + 0.12, 0);
+    this.lantern(cx, dy + 24.4, dz, 2.0, "#6f7d78");
+    // Green copper domes over the front and back galleries.
+    for (const gz of [fz - 14, bz + 12]) {
+      this.cyl(this.S, 5.4, 5.6, 1.0, cx, H + 1.6, gz, STONE2, 32);
+      this.cyl(this.S, 4.6, 4.6, 3.6, cx, H + 3.8, gz, STONE, 32);
+      this.colonnade(cx, gz, H + 2.0, 5.0, 12, 3.6, 0.2);
+      this.cyl(this.S, 5.4, 5.4, 0.5, cx, H + 5.8, gz, STONE2, 32);
+      this.dome(cx, H + 6.0, gz, 5.0, 5.6, COPPER, 14, GOLD, this.G);
+      this.lantern(cx, H + 11.4, gz, 0.9, COPPER);
     }
-    // Colonnaded drum, balustrade, attic, dome and lantern.
-    const dy = H + 1.1;
-    this.cyl(this.S, 6.8, 7.0, 1.4, cx, dy + 0.3, cz, STONE2, 36);
-    this.cyl(this.S, 5.0, 5.0, 6.4, cx, dy + 4.0, cz, STONE, 32);
-    this.colonnade(cx, cz, dy + 1.0, 6.1, 20, 6.0, 0.3);
-    for (let k = 0; k < 10; k++) {
-      const a = ((k + 0.5) / 10) * Math.PI * 2;
-      this.archWindow(cx + Math.cos(a) * 5.02, dy + 2.0, cz + Math.sin(a) * 5.02, Math.PI / 2 - a, 1.1, 3.0);
+    // Rounded apse at the back with a colonnade and statues.
+    this.cyl(this.S, 9, 9, H, cx, H / 2 + 0.25, bz, STONE, 40);
+    this.cyl(this.S, 9.6, 9.6, 1.0, cx, H + 0.6, bz, STONE2, 40);
+    for (let k = 0; k <= 10; k++) {
+      const a = Math.PI + (k / 10) * Math.PI;
+      this.column(cx + Math.cos(a) * 9.35, 0.6, bz + Math.sin(a) * 9.35, 15.2, 0.34);
+      if (k % 2 === 0) this.statuette(cx + Math.cos(a) * 9.2, H + 1.35, bz + Math.sin(a) * 9.2, 1.7);
     }
-    this.cyl(this.S, 6.6, 6.6, 0.7, cx, dy + 7.3, cz, STONE2, 40);
-    this.balustrade(cx, cz, dy + 7.65, 6.2);
-    this.cyl(this.S, 4.9, 5.0, 2.6, cx, dy + 9.0, cz, STONE, 32);
-    for (let k = 0; k < 12; k++) {
-      const a = (k / 12) * Math.PI * 2;
-      this.box(this.W, 0.6, 1.0, 0.1, cx + Math.cos(a) * 4.95, dy + 9.0, cz + Math.sin(a) * 4.95, "#fff", Math.PI / 2 - a);
-    }
-    this.dome(cx, dy + 10.3, cz, 5.0, 5.4, "#c9c2b4", 16, "#bdb5a6");
-    this.lantern(cx, dy + 15.4, cz, 1.0, "#c9c2b4");
+    // Lamps and benches along the forecourt.
+    for (const s of [-1, 1]) for (const lz of [r.z1 - 2.5, fz - 30, fz - 60]) lanternLamp(cx + s * (W / 2 + 1.8), lz, s * -0.6, 0, this.I, this.L, 4.4);
   }
 
-  /* -------------------------------------------------------- marble rotunda */
+  /* ------------------------------------------ VARWIX, Grabito, Ideociety */
 
-  private rotunda(r: Rect) {
-    const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2 - 1;
-    this.B.box("m_pavement", r.x1 - r.x0, 0.3, r.z1 - r.z0, cx, 0.1, (r.z0 + r.z1) / 2);
-    const R = 11;
-    this.cyl(this.S, R + 0.4, R + 0.6, 0.8, cx, 0.6, cz, STONE2, 48);
-    this.cyl(this.S, R, R, 12.5, cx, 7.2, cz, "#ddd4c4", 48);
-    for (let k = 0; k < 16; k++) {
-      const a = (k / 16) * Math.PI * 2;
-      this.column(cx + Math.cos(a) * (R + 0.15), 1.0, cz + Math.sin(a) * (R + 0.15), 12.0, 0.34);
-      const wa = a + Math.PI / 16;
-      this.archWindow(cx + Math.cos(wa) * (R + 0.02), 6.4, cz + Math.sin(wa) * (R + 0.02), Math.PI / 2 - wa, 1.5, 3.6);
-      this.box(this.W, 1.2, 1.0, 0.1, cx + Math.cos(wa) * (R + 0.02), 2.6, cz + Math.sin(wa) * (R + 0.02), "#fff", Math.PI / 2 - wa);
+  /** A plain tower block with window bands (warm at night). */
+  private block(x: number, z: number, w: number, d: number, floors: number, fh: number, body: string, band: string, y0 = 0.25) {
+    const H = floors * fh;
+    this.box(this.S, w, H, d, x, y0 + H / 2, z, body);
+    for (let f = 0; f < floors; f++) {
+      this.box(this.W, w + 0.06, fh * 0.48, d + 0.06, x, y0 + f * fh + fh * 0.55, z, "#fff");
+      this.box(this.S, w + 0.18, 0.16, d + 0.18, x, y0 + (f + 1) * fh - 0.05, z, band);
     }
-    this.cyl(this.S, R + 0.9, R + 0.9, 1.2, cx, 13.9, cz, STONE2, 48);
-    this.balustrade(cx, cz, 14.5, R + 0.5);
-    for (let k = 0; k < 12; k++) {
-      const a = (k / 12) * Math.PI * 2;
-      this.statuette(cx + Math.cos(a) * (R + 0.5), 15.85, cz + Math.sin(a) * (R + 0.5), 1.55);
+    return y0 + H;
+  }
+
+  /** VARWIX: a black-glass tower with red fins, a stepped crown and a glowing red ring. */
+  private varwix(r: Rect) {
+    const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+    this.B.box("m_pavement", r.x1 - r.x0, 0.3, r.z1 - r.z0, cx, 0.1, cz);
+    const RED2 = "#d0021b", BLACK = "#121417";
+    this.box(this.W, 22, 7.5, 18, cx, 4.0, cz - 1, "#fff");
+    this.box(this.I, 22.4, 0.5, 18.4, cx, 7.9, cz - 1, BLACK);
+    this.box(this.I, 22.4, 0.4, 18.4, cx, 0.45, cz - 1, BLACK);
+    const tw = 15, floors = 26, fh = 3.4, base = 8.1, top = base + floors * fh;
+    this.box(this.W, tw, floors * fh, tw, cx, base + (floors * fh) / 2, cz - 1, "#fff");
+    for (let f = 0; f <= floors; f += 2) this.box(this.I, tw + 0.3, 0.22, tw + 0.3, cx, base + f * fh, cz - 1, "#2a2d31");
+    for (const s of [-1, 1]) for (const q of [-1, 1]) this.box(this.P, 0.6, floors * fh + 4, 0.6, cx + s * (tw / 2), base + (floors * fh) / 2 + 2, cz - 1 + q * (tw / 2), RED2);
+    for (const s of [-1, 1]) this.box(this.P, 0.4, floors * fh, 0.3, cx + s * 2.5, base + (floors * fh) / 2, cz - 1 + tw / 2 + 0.1, RED2);
+    for (let k = 0; k < 3; k++) this.box(this.I, tw - k * 3, 3, tw - k * 3, cx, top + 1.5 + k * 3, cz - 1, BLACK);
+    this.cyl(this.L, tw / 2 + 0.2, tw / 2 + 0.2, 0.35, cx, top + 0.3, cz - 1, "#fff", 32, true);
+    this.box(this.I, 0.3, 8, 0.3, cx, top + 13, cz - 1, "#c9ccd0");
+    const logo: Draw = (c, w, h) => {
+      c.fillStyle = BLACK;
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = RED2;
+      c.beginPath();
+      c.moveTo(w * 0.05, h * 0.18);
+      c.lineTo(w * 0.12, h * 0.18);
+      c.lineTo(w * 0.16, h * 0.62);
+      c.lineTo(w * 0.2, h * 0.18);
+      c.lineTo(w * 0.27, h * 0.18);
+      c.lineTo(w * 0.19, h * 0.82);
+      c.lineTo(w * 0.13, h * 0.82);
+      c.closePath();
+      c.fill();
+      c.fillStyle = "#ffffff";
+      c.textAlign = "left";
+      c.textBaseline = "middle";
+      c.font = `${h * 0.62}px ${F_CHALK}`;
+      c.fillText("VARWIX", w * 0.32, h * 0.55);
+    };
+    for (const ry of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      const d = tw / 2 + 0.02;
+      this.plane(logo, 512, 160, 11, 3.4, cx + Math.sin(ry) * d, top + 4.5, cz - 1 + Math.cos(ry) * d, ry, BLACK, 2.0);
     }
-    // Drum, green copper dome with gilt ribs and oval dormers, lantern.
-    this.cyl(this.S, R - 0.6, R - 0.4, 2.2, cx, 15.6, cz, "#ddd4c4", 48);
-    this.dome(cx, 16.6, cz, R - 0.5, 9.0, COPPER, 20, GOLD, this.G);
-    for (let k = 0; k < 5; k++) {
-      const a = (k / 5) * Math.PI * 2 + Math.PI / 2;
-      const dx = cx + Math.cos(a) * (R - 2.0), dz = cz + Math.sin(a) * (R - 2.0);
-      this.box(this.M, 1.6, 1.5, 1.2, dx, 19.2, dz, "#7a2b1e", Math.PI / 2 - a);
-      const ring = new THREE.TorusGeometry(0.45, 0.08, 6, 18);
-      this.put(this.G, ring, GOLD, dx + Math.cos(a) * 0.62, 19.3, dz + Math.sin(a) * 0.62, Math.PI / 2 - a);
-      const ov = new THREE.CircleGeometry(0.42, 14);
-      this.put(this.W, ov, "#fff", dx + Math.cos(a) * 0.63, 19.3, dz + Math.sin(a) * 0.63, Math.PI / 2 - a);
+    this.plane(logo, 512, 160, 8, 2.5, cx - 11.08, 6.0, cz - 1, -Math.PI / 2, BLACK, 1.6);
+    this.plane(shopName("financial data science · ML platform", BLACK, "#e9e9e9"), 1024, 96, 10, 0.95, cx - 11.08, 3.0, cz - 1, -Math.PI / 2, BLACK, 1.0);
+    // A big red "V" sculpture on the plaza.
+    for (const s of [-1, 1]) {
+      const g = new THREE.BoxGeometry(0.9, 6.5, 0.9);
+      g.rotateZ(s * 0.33);
+      this.P.push(tint(at(g, r.x0 + 6 + s * 1.05, 3.4, r.z1 - 3), RED2));
     }
-    this.cyl(this.M, 2.2, 2.4, 1.0, cx, 25.4, cz, COPPER, 20);
-    for (let k = 0; k < 10; k++) {
-      const a = (k / 10) * Math.PI * 2;
-      this.cyl(this.M, 0.1, 0.12, 2.4, cx + Math.cos(a) * 1.9, 27.0, cz + Math.sin(a) * 1.9, COPPER, 6);
+    this.box(this.S, 3.6, 0.4, 2.0, r.x0 + 6, 0.45, r.z1 - 3, "#2a2d31");
+  }
+
+  /** Grabito HQ: forest-green and cream, orange stripe, a cloud kitchen and a row of delivery scooters. */
+  private grabito(r: Rect) {
+    const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+    this.B.box("m_pavement", r.x1 - r.x0, 0.3, r.z1 - r.z0, cx, 0.1, cz);
+    const GREEN = "#1f4d36", CREAM = "#f3e9d2", ORANGE = "#f08a24";
+    const bx = cx + 3, bw = 20, bd = 22;
+    const top = this.block(bx, cz, bw, bd, 6, 3.6, GREEN, CREAM);
+    this.box(this.P, 1.2, top, bd + 0.2, bx - bw / 2 - 0.1, top / 2 + 0.25, cz, ORANGE);
+    this.box(this.S, bw + 0.6, 0.8, bd + 0.6, bx, top + 0.6, cz, CREAM);
+    // Rooftop name board facing the street (-x) and the tagline.
+    const name: Draw = (c, w, h) => {
+      c.fillStyle = "#123d2b";
+      c.fillRect(0, 0, w, h);
+      c.strokeStyle = "#d8a93f";
+      c.lineWidth = 5;
+      c.beginPath();
+      c.arc(w / 2, h * 1.6, h * 1.35, Math.PI * 1.2, Math.PI * 1.8);
+      c.stroke();
+      c.fillStyle = "#f3e9d2";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.font = `700 ${h * 0.56}px ${F_SERIF}`;
+      c.fillText("Grabito", w / 2, h * 0.48);
+      c.fillStyle = ORANGE;
+      c.fillRect(w * 0.27, h * 0.8, w * 0.46, h * 0.04);
+      c.beginPath();
+      c.ellipse(w * 0.585, h * 0.18, h * 0.04, h * 0.08, 0.6, 0, Math.PI * 2);
+      c.fill();
+    };
+    this.board(name, 1024, 300, bx - bw / 2 + 0.4, top + 4.0, cz, 14, -Math.PI / 2);
+    this.plane(shopName("Grab the goodness", "#123d2b", "#d8a93f", true), 768, 96, 10, 1.25, bx - bw / 2 - 0.75, 4.6, cz, -Math.PI / 2, "#123d2b", 1.2);
+    this.plane(shopName("GRABITO CLOUD KITCHEN · 24×7", ORANGE, "#ffffff"), 1024, 96, 9, 0.84, bx - bw / 2 - 0.75, 3.3, cz + 0.01, -Math.PI / 2, ORANGE, 1.2);
+    // Delivery scooters with insulated boxes, and riders waiting for orders.
+    for (let k = 0; k < 9; k++) {
+      const sx = r.x0 + 2.2, sz = r.z0 + 3 + k * 2.6;
+      const parts: [THREE.BufferGeometry, string][] = [
+        [new THREE.TorusGeometry(0.22, 0.06, 6, 14).rotateY(Math.PI / 2).translate(0, 0.28, 0.55), "#151515"],
+        [new THREE.TorusGeometry(0.22, 0.06, 6, 14).rotateY(Math.PI / 2).translate(0, 0.28, -0.55), "#151515"],
+        [new THREE.BoxGeometry(0.34, 0.3, 1.1).translate(0, 0.5, 0), ORANGE],
+        [new THREE.BoxGeometry(0.3, 0.7, 0.12).rotateX(-0.3).translate(0, 0.85, 0.5), ORANGE],
+        [new THREE.BoxGeometry(0.5, 0.05, 0.05).translate(0, 1.2, 0.6), "#222"],
+        [new THREE.BoxGeometry(0.5, 0.48, 0.5).translate(0, 1.05, -0.45), CREAM],
+        [new THREE.BoxGeometry(0.06, 0.2, 0.2).translate(0.26, 1.08, -0.45), GREEN],
+      ];
+      for (const [g, c] of parts) this.put(this.P, g, c, sx, 0.25, sz, Math.PI / 2 + 0.25);
     }
-    this.cyl(this.W, 1.6, 1.6, 2.3, cx, 27.0, cz, "#fff", 16);
-    this.cyl(this.G, 2.25, 2.25, 0.25, cx, 28.3, cz, GOLD, 24);
-    this.dome(cx, 28.4, cz, 2.2, 2.4, COPPER, 10, GOLD, this.G);
-    this.cyl(this.M, 0.1, 0.18, 1.2, cx, 31.3, cz, COPPER, 8);
-    this.G.push(tint(at(new THREE.SphereGeometry(0.3, 12, 8), cx, 32.0, cz), GOLD));
-    this.box(this.G, 0.1, 1.2, 0.1, cx, 32.8, cz, GOLD);
-    this.box(this.G, 0.62, 0.1, 0.1, cx, 32.95, cz, GOLD);
-    // Entrance portico facing the avenue, with inscription tablets.
-    const fz = cz + R + 1.4;
-    for (let k = 0; k < 4; k++) this.column(cx - 3.3 + k * 2.2, 1.0, fz + 1.3, 8.5, 0.4);
-    this.box(this.S, 8.4, 1.0, 3.4, cx, 9.9, fz, STONE);
-    this.pediment(cx, 10.4, fz, 8.8, 2.0, 3.2, 0);
-    this.plane(inscription("MARBLE ROTUNDA · CONCERT HALL", "#cfc5b3"), 1024, 96, 7.6, 0.72, cx, 9.9, fz + 1.72, 0);
-    this.box(this.P, 2.0, 4.0, 0.2, cx, 2.9, fz - 1.25, "#3b2a1c");
-    for (let k = 0; k < 4; k++) this.box(this.S, 9 - k * 0.3, 0.2, 1.0, cx, 0.35 + k * 0.2, fz + 3.6 - k * 0.3, STONE2);
+    for (const [dx, dz] of [[4.2, 4], [4.8, 9], [3.8, 15]]) {
+      const g = person(ORANGE);
+      g.scale(1.55, 1.55, 1.55);
+      this.P.push(at(g, r.x0 + dx, 0.25, r.z0 + dz));
+    }
+  }
+
+  /** Ideociety: a gated residential society — three towers, a gate with the name, security and a garden. */
+  private ideoTowers(r: Rect) {
+    const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+    this.B.box("m_grass", r.x1 - r.x0, 0.24, r.z1 - r.z0, cx, 0.12, cz);
+    const WHITE = "#eef0f2", TEAL = "#2fb5a0", NAVY = "#0d1b3d";
+    const spots: [number, number, string][] = [[cx - 7, cz - 7, "A"], [cx + 7, cz - 7, "B"], [cx - 7, cz + 6, "C"]];
+    for (const [x, z, n] of spots) {
+      const top = this.block(x, z, 9, 9, 14, 3.1, WHITE, TEAL);
+      for (let f = 1; f < 14; f++) for (const s of [-1, 1]) {
+        this.box(this.S, 3.2, 0.15, 1.2, x + s * 2.2, 0.25 + f * 3.1, z + 5.1, WHITE);
+        this.box(this.W, 3.2, 0.9, 0.06, x + s * 2.2, 0.25 + f * 3.1 + 0.5, z + 5.68, "#fff");
+      }
+      this.box(this.P, 9.4, 1.2, 9.4, x, top + 0.6, z, TEAL);
+      this.plane(shopName(`TOWER ${n}`, NAVY, "#ffffff"), 256, 64, 3, 0.75, x, top - 1.2, z + 4.53, 0, NAVY, 1.2);
+    }
+    // Garden with a gazebo in the fourth corner.
+    const gx = cx + 7, gz = cz + 6;
+    this.cyl(this.S, 2.2, 2.2, 0.2, gx, 0.35, gz, "#d6cdbd", 16);
+    for (let k = 0; k < 6; k++) this.cyl(this.S, 0.1, 0.1, 2.6, gx + Math.cos(k) * 2, 1.6, gz + Math.sin(k) * 2, WHITE, 6);
+    const roof = new THREE.ConeGeometry(2.8, 1.3, 6);
+    this.P.push(tint(at(roof, gx, 3.5, gz), TEAL));
+    // Compound wall, gate arch with the name, security cabin and a boom barrier.
+    const wz = r.z1 - 0.4, g0 = cx - 3, g1 = cx + 3;
+    this.box(this.S, g0 - r.x0, 1.8, 0.3, (r.x0 + g0) / 2, 1.15, wz, WHITE);
+    this.box(this.S, r.x1 - g1, 1.8, 0.3, (r.x1 + g1) / 2, 1.15, wz, WHITE);
+    for (const gx2 of [g0, g1]) this.box(this.P, 0.9, 4.4, 0.9, gx2, 2.45, wz, NAVY);
+    const sign: Draw = (c, w, h) => {
+      c.fillStyle = NAVY;
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = "#5fe3c6";
+      c.beginPath();
+      c.arc(h * 0.6, h * 0.5, h * 0.3, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = "#ffffff";
+      c.textAlign = "left";
+      c.textBaseline = "middle";
+      c.font = `${h * 0.6}px ${F_CHALK}`;
+      c.fillText("IDEOCIETY", h * 1.1, h * 0.54);
+    };
+    this.board(sign, 768, 160, cx, 4.9, wz, 7.4, 0, null, NAVY, 1.6);
+    this.box(this.P, 2.2, 2.6, 2.0, g1 + 2.2, 1.55, wz - 1.3, "#f4f4f4");
+    this.box(this.W, 1.6, 0.9, 2.05, g1 + 2.2, 1.9, wz - 1.3, "#fff");
+    this.box(this.P, 2.6, 0.15, 2.4, g1 + 2.2, 2.95, wz - 1.3, NAVY);
+    this.box(this.P, 0.3, 1.1, 0.3, g0 + 0.6, 0.8, wz + 0.4, "#555a60");
+    for (let k = 0; k < 5; k++) this.box(this.P, 1.0, 0.12, 0.12, g0 + 1.2 + k * 1.0, 1.25, wz + 0.4, k % 2 ? "#ffffff" : "#d6252b");
+    const guard = person(NAVY);
+    guard.scale(1.6, 1.6, 1.6);
+    this.P.push(at(guard, g1 + 0.8, 0.25, wz - 1.4));
+    for (const [x, z, c] of [[cx - 1, cz + 1, "#e24a3b"], [cx + 2, cz - 1, "#2f5f9e"], [gx - 3, gz + 2, "#7d4fa3"]] as [number, number, string][]) {
+      const g = person(c);
+      g.scale(1.55, 1.55, 1.55);
+      this.P.push(at(g, x, 0.25, z));
+    }
+  }
+
+  /** Ideociety clubhouse: glass pavilion with solar roof, pool, EV chargers and a play corner. */
+  private ideoClub(r: Rect) {
+    const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+    this.B.box("m_grass", r.x1 - r.x0, 0.24, r.z1 - r.z0, cx, 0.12, cz);
+    const WHITE = "#eef0f2", TEAL = "#2fb5a0", NAVY = "#0d1b3d";
+    const hx = cx - 5, hz = cz + 5;
+    this.box(this.W, 14, 3.4, 9, hx, 2.0, hz, "#fff");
+    this.box(this.S, 14.6, 0.5, 9.6, hx, 3.95, hz, WHITE);
+    this.box(this.W, 11, 3.0, 7, hx - 1, 5.7, hz, "#fff");
+    this.box(this.S, 11.6, 0.5, 7.6, hx - 1, 7.45, hz, WHITE);
+    for (let k = 0; k < 4; k++) {
+      const g = new THREE.BoxGeometry(2.4, 0.08, 1.4);
+      g.rotateX(-0.35);
+      this.P.push(tint(at(g, hx - 5 + k * 2.7, 8.2, hz), "#1c3c78"));
+    }
+    this.plane(shopName("IDEOCIETY CLUBHOUSE", NAVY, "#ffffff"), 1024, 96, 9, 0.85, hx, 4.6, hz + 4.82, 0, NAVY, 1.4);
+    // Pool with deck and loungers.
+    const px = cx + 4, pz = cz - 6;
+    this.box(this.S, 13, 0.35, 7, px, 0.35, pz, "#f2efe8");
+    const water = new THREE.Mesh(new THREE.BoxGeometry(12, 0.1, 6), new THREE.MeshStandardMaterial({ color: "#3ab9de", roughness: 0.06, metalness: 0.15 }));
+    water.position.set(px, 0.5, pz);
+    this.group.add(water);
+    for (let k = 0; k < 4; k++) this.box(this.P, 0.7, 0.3, 1.9, px - 4.5 + k * 3, 0.55, pz + 4.6, "#ffffff");
+    // EV chargers with green lights, and a small play corner.
+    for (let k = 0; k < 4; k++) {
+      const ex = r.x0 + 2, ez = r.z0 + 4 + k * 3.4;
+      this.box(this.P, 0.4, 1.5, 0.3, ex, 1.0, ez, WHITE);
+      this.box(this.L, 0.3, 0.12, 0.05, ex, 1.5, ez + 0.16, "#fff");
+      this.box(this.P, 0.06, 0.06, 0.6, ex + 0.25, 1.1, ez, "#222");
+    }
+    this.box(this.P, 2.4, 0.08, 2.4, r.x1 - 3, 0.3, r.z0 + 3, "#f2b84b");
+    this.box(this.P, 0.4, 1.6, 0.4, r.x1 - 3, 1.1, r.z0 + 3, TEAL);
+    const slide = new THREE.BoxGeometry(0.6, 0.06, 2.4);
+    slide.rotateX(0.55);
+    this.P.push(tint(at(slide, r.x1 - 3, 0.95, r.z0 + 4.4), "#e24a3b"));
+    for (const [x, z, c] of [[px - 2, pz + 4.6, "#2f5f9e"], [hx + 5, hz + 5.5, "#e24a3b"], [r.x1 - 4, r.z0 + 4, "#f2c230"]] as [number, number, string][]) {
+      const g = person(c);
+      g.scale(1.5, 1.5, 1.5);
+      this.P.push(at(g, x, 0.25, z));
+    }
   }
 
   /* ------------------------------------------------- town hall + clock */
@@ -939,50 +1095,64 @@ export class Heritage {
   /** The bronze statue on a granite pedestal at the heart of Central Park, ringed by fountains. */
   private statue(r: Rect) {
     const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
-    // Three circular granite steps and a fountain ring.
-    for (let k = 0; k < 3; k++) this.cyl(this.S, 6.4 - k * 0.7, 6.5 - k * 0.7, 0.24, cx, 0.34 + k * 0.24, cz, k % 2 ? "#6a625a" : GRANITE, 48);
-    const topY = 0.22 + 3 * 0.24;
-    this.cyl(this.S, 4.6, 4.6, 0.5, cx, topY + 0.25, cz, "#6a625a", 40, true);
-    this.cyl(this.S, 4.75, 4.75, 0.1, cx, topY + 0.5, cz, "#7a7168", 40, true);
-    const water = new THREE.Mesh(new THREE.RingGeometry(2.1, 4.55, 40), new THREE.MeshStandardMaterial({ color: "#5aa6c2", roughness: 0.06, metalness: 0.25 }));
+    // Three broad circular granite steps (like the photo) with fountain jets round the top step.
+    const steps = [7.6, 6.9, 6.2];
+    steps.forEach((rad, k) => this.cyl(this.S, rad, rad + 0.08, 0.26, cx, 0.35 + k * 0.26, cz, k % 2 ? "#6a625a" : "#585049", 56));
+    const topY = 0.22 + 3 * 0.26;
+    this.cyl(this.S, 5.9, 5.9, 0.08, cx, topY + 0.04, cz, "#7a7168", 56);
+    const water = new THREE.Mesh(new THREE.RingGeometry(4.4, 5.8, 48), new THREE.MeshStandardMaterial({ color: "#5aa6c2", roughness: 0.05, metalness: 0.3 }));
     water.rotation.x = -Math.PI / 2;
-    water.position.set(cx, topY + 0.35, cz);
+    water.position.set(cx, topY + 0.1, cz);
     this.group.add(water);
-    const jetMat = new THREE.MeshStandardMaterial({ color: "#eef8fb", transparent: true, opacity: 0.6, depthWrite: false, roughness: 0.2 });
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
-      const big = k % 2 === 0;
-      const j = new THREE.Mesh(new THREE.ConeGeometry(big ? 0.22 : 0.12, big ? 2.4 : 1.0, 10, 1, true), jetMat);
-      j.position.set(cx + Math.cos(a) * 3.4, topY + 0.35 + (big ? 1.2 : 0.5), cz + Math.sin(a) * 3.4);
-      j.userData.h = big ? 2.4 : 1.0;
+    this.cyl(this.S, 4.4, 4.4, 0.35, cx, topY + 0.2, cz, "#4f4842", 48, true);
+    this.cyl(this.S, 5.85, 5.85, 0.3, cx, topY + 0.18, cz, "#4f4842", 56, true);
+    const jetMat = new THREE.MeshStandardMaterial({ color: "#f2fbff", transparent: true, opacity: 0.62, depthWrite: false, roughness: 0.15 });
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      const big = k % 4 === 0;
+      const h = big ? 3.2 : k % 2 ? 0.8 : 1.6;
+      const j = new THREE.Mesh(new THREE.ConeGeometry(big ? 0.26 : 0.12, h, 10, 1, true), jetMat);
+      j.position.set(cx + Math.cos(a) * 5.1, topY + 0.1 + h / 2, cz + Math.sin(a) * 5.1);
       this.group.add(j);
       this.jets.push(j);
     }
-    // Granite pedestal: plinth, die with the laurel plaque on all four sides, cornice.
+    // Square granite pedestal: stepped base, a tall die with the laurel and plaque on the front, cornice.
     const py = topY;
-    this.box(this.S, 3.8, 0.7, 3.8, cx, py + 0.35, cz, GRANITE);
-    this.box(this.S, 3.3, 0.3, 3.3, cx, py + 0.85, cz, "#6a625a");
-    this.box(this.S, 3.0, 3.2, 3.0, cx, py + 2.6, cz, "#4f4842");
-    this.box(this.S, 3.5, 0.35, 3.5, cx, py + 4.35, cz, "#6a625a");
-    this.box(this.S, 3.2, 0.2, 3.2, cx, py + 4.6, cz, GRANITE);
+    this.box(this.S, 4.8, 0.6, 4.8, cx, py + 0.3, cz, "#4c4540");
+    this.box(this.S, 4.4, 0.45, 4.4, cx, py + 0.82, cz, GRANITE);
+    this.box(this.S, 3.9, 3.9, 3.9, cx, py + 3.0, cz, "#4a433d");
+    for (const s of [-1, 1]) for (const q of [-1, 1]) this.box(this.S, 0.25, 3.9, 0.25, cx + s * 1.95, py + 3.0, cz + q * 1.95, "#3f3934");
+    for (let k = 1; k < 4; k++) this.box(this.S, 3.92, 0.03, 3.92, cx, py + 1.05 + k * 0.98, cz, "#3a3430"); // stone courses
+    this.box(this.S, 4.4, 0.4, 4.4, cx, py + 5.15, cz, "#5a524b");
+    this.box(this.S, 4.6, 0.3, 4.6, cx, py + 5.5, cz, "#4c4540");
     const tex = canvasTexture(1024, 1024, plaque);
-    for (const ry of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
-      const p = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 2.9), this.litMat(tex, "#4b443e", 0.6));
-      p.position.set(cx + Math.sin(ry) * 1.51, py + 2.6, cz + Math.cos(ry) * 1.51);
-      p.rotation.y = ry;
-      this.group.add(p);
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.6), this.litMat(tex, "#4b443e", 0.6));
+    p.position.set(cx, py + 3.0, cz + 1.96);
+    this.group.add(p);
+    const side = canvasTexture(256, 256, (c, w, h) => {
+      c.fillStyle = "#4a433d";
+      c.fillRect(0, 0, w, h);
+      c.strokeStyle = "#5c544d";
+      c.lineWidth = 6;
+      c.strokeRect(24, 24, w - 48, h - 48);
+    });
+    for (const ry of [Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      const s2 = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.6), this.litMat(side, "#4a433d", 0.1));
+      s2.position.set(cx + Math.sin(ry) * 1.96, py + 3.0, cz + Math.cos(ry) * 1.96);
+      s2.rotation.y = ry;
+      this.group.add(s2);
     }
-    // The figure: the visitor's own rig, cast in bronze, standing tall with hands in pockets.
-    const bronze = new THREE.MeshStandardMaterial({ color: "#8c6a3f", roughness: 0.38, metalness: 0.85 });
+    // The figure: Waris's own rig cast in bronze, about 8 m tall, feet planted wide, hands in pockets.
+    const bronze = new THREE.MeshStandardMaterial({ color: "#8f6a3c", roughness: 0.34, metalness: 0.9, emissive: "#2a1a08", emissiveIntensity: 0.25 });
     const fig = new Avatar({ material: bronze });
     fig.hold("pockets");
-    fig.root.scale.setScalar(3.4);
-    fig.root.position.set(cx, py + 4.7, cz);
+    fig.root.scale.setScalar(4.5);
+    fig.root.position.set(cx, py + 5.65, cz);
     this.group.add(fig.root);
     // Lamp posts round the plaza.
     for (let k = 0; k < 4; k++) {
       const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
-      lanternLamp(cx + Math.cos(a) * 8, cz + Math.sin(a) * 8, -Math.cos(a) * 0.6, -Math.sin(a) * 0.6, this.I, this.L, 4.2);
+      lanternLamp(cx + Math.cos(a) * 8.6, cz + Math.sin(a) * 8.6, -Math.cos(a) * 0.6, -Math.sin(a) * 0.6, this.I, this.L, 4.4);
     }
   }
 

@@ -1274,7 +1274,7 @@ export function adLatte(c: CanvasRenderingContext2D, w: number, h: number) {
   }
   c.fillStyle = "#fff";
   c.font = `64px ${F_SCRIPT}`;
-  c.fillText("Lumen", cx, top + ch - 80);
+  c.fillText("VARWIX", cx, top + ch - 80);
   // Info block.
   c.fillStyle = "#ffffff";
   c.textAlign = "center";
@@ -1425,9 +1425,9 @@ export function adCafe(c: CanvasRenderingContext2D, w: number, h: number) {
   c.shadowColor = "#ffcf6b";
   c.shadowBlur = 30;
   c.fillStyle = "#ffe2a0";
-  c.font = "italic 700 150px Georgia, serif";
+  c.font = "italic 700 132px Georgia, serif";
   c.textAlign = "center";
-  c.fillText("lumen", w * 0.66, h * 0.55);
+  c.fillText("VARWIX", w * 0.66, h * 0.55);
   c.font = "600 52px Helvetica, Arial, sans-serif";
   c.fillText("C O M M U N E", w * 0.66, h * 0.72);
   c.restore();

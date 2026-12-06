@@ -13,9 +13,12 @@ import { Heritage, lanternLamp } from "./heritage3d";
 import { at, tint, type Part } from "./parts";
 import { buildVehicle, mergeParts } from "./vehicles";
 
-export const NEWTOWN = { x0: 78, x1: 274, z0: -212, z1: -8, causeway: { x0: 43, z: -27.5 } };
+export const NEWTOWN = { x0: 78, x1: 330, z0: -212, z1: -8, causeway: { x0: 43, z: -27.5 } };
 const EW = [-27.5, -75, -122, -169]; // east–west street centrelines (z)
-const NS = [98, 145, 192, 239]; // north–south street centrelines (x)
+const NS = [98, 145, 192, 239, 286]; // north–south street centrelines (x)
+/** The museum spans the third column: avenues 2 and 3 stop at it. */
+const GAP = { x0: NS[2] + 5, x1: NS[3] - 5, z: [-75, -122] };
+const inGap = (x: number, z: number) => GAP.z.includes(z) && x > GAP.x0 - 0.5 && x < GAP.x1 + 0.5;
 const ROAD = 10;
 const WALK = 3;
 
@@ -71,15 +74,19 @@ export class NewTown {
     const ex0 = x0 + 6, ex1 = x1 - 6, nz0 = z0 + 6, nz1 = z1 - 6;
     for (const z of EW) {
       const xa = z === NEWTOWN.causeway.z ? x0 - 0.2 : ex0;
-      B.box("m_asphalt", ex1 - xa, 0.12, ROAD, (xa + ex1) / 2, 0.02, z);
-      for (const s of [-1, 1]) B.box("m_pavement", ex1 - xa, 0.3, WALK, (xa + ex1) / 2, 0.1, z + s * (ROAD / 2 + WALK / 2));
-      for (let x = xa + 2; x < ex1 - 2; x += 6) if (!NS.some((nx) => Math.abs(nx - x) < ROAD / 2 + 3)) B.box("m_road_paint", 3, 0.02, 0.18, x + 1.5, 0.09, z);
+      const segs: [number, number][] = GAP.z.includes(z) ? [[xa, GAP.x0], [GAP.x1, ex1]] : [[xa, ex1]];
+      for (const [a, b] of segs) {
+        B.box("m_asphalt", b - a, 0.12, ROAD, (a + b) / 2, 0.02, z);
+        for (const s of [-1, 1]) B.box("m_pavement", b - a, 0.3, WALK, (a + b) / 2, 0.1, z + s * (ROAD / 2 + WALK / 2));
+      }
+      for (let x = xa + 2; x < ex1 - 2; x += 6) if (!NS.some((nx) => Math.abs(nx - x) < ROAD / 2 + 3) && !inGap(x + 1.5, z)) B.box("m_road_paint", 3, 0.02, 0.18, x + 1.5, 0.09, z);
     }
     for (const x of NS) {
       B.box("m_asphalt", ROAD, 0.12, nz1 - nz0, x, 0.021, (nz0 + nz1) / 2);
       for (const s of [-1, 1]) {
         // Sidewalks between the cross streets only.
-        const cuts = [nz0, ...EW.flatMap((z) => [z - ROAD / 2 - WALK, z + ROAD / 2 + WALK]), nz1].sort((a, b) => a - b);
+        const facesGap = (x === NS[2] && s > 0) || (x === NS[3] && s < 0);
+        const cuts = [nz0, ...EW.filter((z) => !(facesGap && GAP.z.includes(z))).flatMap((z) => [z - ROAD / 2 - WALK, z + ROAD / 2 + WALK]), nz1].sort((a, b) => a - b);
         for (let k = 0; k + 1 < cuts.length; k += 2) {
           const a = cuts[k], b = cuts[k + 1];
           if (b - a > 1) B.box("m_pavement", WALK, 0.3, b - a, x + s * (ROAD / 2 + WALK / 2), 0.1, (a + b) / 2);
@@ -90,7 +97,8 @@ export class NewTown {
       for (const z of EW) {
         for (const side of [-1, 1]) {
           for (let k = -4; k <= 4; k++) B.box("m_road_paint", 0.55, 0.02, 2.2, x + k * 1.05, 0.09, z + side * (ROAD / 2 + 1.6));
-          for (let k = -4; k <= 4; k++) B.box("m_road_paint", 2.2, 0.02, 0.55, x + side * (ROAD / 2 + 1.6), 0.09, z + k * 1.05);
+          if (!inGap(x + side * (ROAD / 2 + 1.6), z)) for (let k = -4; k <= 4; k++) B.box("m_road_paint", 2.2, 0.02, 0.55, x + side * (ROAD / 2 + 1.6), 0.09, z + k * 1.05);
+
         }
       }
     }
@@ -115,14 +123,14 @@ export class NewTown {
       if (banner) spots.push({ x, z, ox: -ox, oz: -oz });
       lanternLamp(x, z, ox, oz, iron, lamps);
     };
-    for (const z of [...EW]) for (let x = ex0 + 6, k = 0; x < ex1 - 4; x += 18, k++) if (!NS.some((n) => Math.abs(n - x) < 8)) lamp(x, z + (k % 2 ? 1 : -1) * (ROAD / 2 + 0.6), 0, k % 2 ? -1 : 1, true);
+    for (const z of [...EW]) for (let x = ex0 + 6, k = 0; x < ex1 - 4; x += 18, k++) if (!NS.some((n) => Math.abs(n - x) < 8) && !inGap(x, z)) lamp(x, z + (k % 2 ? 1 : -1) * (ROAD / 2 + 0.6), 0, k % 2 ? -1 : 1, true);
     for (const x of NS) for (let z = nz0 + 6, k = 0; z < nz1 - 4; z += 18, k++) if (!EW.some((e) => Math.abs(e - z) < 8)) lamp(x + (k % 2 ? 1 : -1) * (ROAD / 2 + 0.6), z, k % 2 ? -1 : 1, 0, x === NS[1]);
 
     // City blocks between the streets.
-    const xs = [NS[0] + 8, NS[1] - 8, NS[1] + 8, NS[2] - 8, NS[2] + 8, NS[3] - 8, NS[3] + 8, x1 - 8];
+    const xs = [NS[0] + 8, NS[1] - 8, NS[1] + 8, NS[2] - 8, NS[2] + 8, NS[3] - 8, NS[3] + 8, NS[4] - 8, NS[4] + 8, x1 - 8];
     const zs = [EW[3] - 8, z0 + 8, EW[2] - 8, EW[3] + 8, EW[1] - 8, EW[2] + 8, EW[0] - 8, EW[1] + 8];
     const blocks: [number, number, number, number][] = [];
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) blocks.push([xs[i * 2], xs[i * 2 + 1], zs[j * 2 + 1], zs[j * 2]]);
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) blocks.push([xs[i * 2], xs[i * 2 + 1], zs[j * 2 + 1], zs[j * 2]]);
     const trees: Part[] = [];
     const tree = (x: number, z: number, s = 1) => {
       trees.push(tint(at(new THREE.ConeGeometry(1.6 * s, 4.2 * s, 7), x, 2.6 * s + 0.2, z), rnd() > 0.5 ? "#3f7d3a" : "#4f8f43"));
@@ -146,7 +154,7 @@ export class NewTown {
       }
     });
     // Trees along the avenues' sidewalks.
-    for (const z of EW) for (let x = ex0 + 15; x < ex1 - 6; x += 15) if (!NS.some((n) => Math.abs(n - x) < 9)) for (const s of [-1, 1]) tree(x, z + s * (ROAD / 2 + WALK - 0.8), 0.75);
+    for (const z of EW) for (let x = ex0 + 15; x < ex1 - 6; x += 15) if (!NS.some((n) => Math.abs(n - x) < 9) && !inGap(x, z)) for (const s of [-1, 1]) tree(x, z + s * (ROAD / 2 + WALK - 0.8), 0.75);
     // Parking strip on the west edge, parked cars along it.
     B.box("m_asphalt", 6, 0.12, NS.length ? EW[0] - 8 - (z0 + 8) : 10, x0 + 9, 0.02, (EW[0] - 8 + z0 + 8) / 2);
     const cars: THREE.Object3D[] = [];
@@ -185,7 +193,8 @@ export class NewTown {
     this.group.add(this.amenities.group);
     this.meshes.push(...this.amenities.meshes);
     // Heritage quarter (third column of blocks and the eastern street) and the park statue.
-    this.heritage = new Heritage(B, { basilica: R(11), hall: R(10), rotunda: R(9), townhall: R(8), cafes: R(15), square: R(14), shops: R(13), showroom: R(12), park: R(2) });
+    const museum = { x0: blocks[9][0], x1: blocks[9][1], z0: blocks[9][2], z1: blocks[11][3] };
+    this.heritage = new Heritage(B, { museum, townhall: R(8), cafes: R(15), square: R(14), shops: R(13), showroom: R(12), park: R(2), ideoClub: R(16), ideoTowers: R(17), grabito: R(18), varwix: R(19) });
     this.group.add(this.heritage.group);
     this.meshes.push(...this.heritage.meshes);
 

@@ -164,6 +164,11 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
           <div className="max-w-[56vw] truncate text-[14px] font-medium">{hud.status || "—"}</div>
         </div>
         <div className="flex flex-wrap justify-end gap-2">
+          {isWalk && ride.canShoot ? (
+            <button className={cn(dark, "bg-orange-600/90 px-3 py-2.5 text-[13px] font-semibold active:scale-95")} onClick={() => ride.shoot()}>
+              🏀 Shoot (Q)
+            </button>
+          ) : null}
           {isWalk && ride.nearby ? (
             <button className={cn(dark, "bg-emerald-600/90 px-3 py-2.5 text-[13px] font-semibold active:scale-95")} onClick={() => ride.enterOrExit()}>
               {ride.nearby === "car" ? "🚗 Get in (E)" : "🏍️ Get on (E)"}
@@ -234,7 +239,7 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
           {isTrain
             ? "Drag to look around · C to switch window seat / outside / driver's cab · Esc to get off"
             : isWalk
-              ? "W/A/S/D move · Shift run · Space jump · drag to turn the camera · E get in a car or bike · 1 wave · 2 dance · 3 sit · 4 phone · C first person · Esc exit"
+              ? "W/A/S/D move · Shift run · Space jump · drag to turn the camera · E get in a car or bike · Q shoot hoops on the court · run into the football to kick · 1 wave · 2 dance · 3 sit · 4 phone · C first person · Esc exit"
             : isPlane
               ? "Hold W for throttle — she lifts off at 110 km/h · ↑/↓ climb/dive · A/D or ←/→ turn · S slow down · C view · Esc exit"
               : road

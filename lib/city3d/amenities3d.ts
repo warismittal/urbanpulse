@@ -1,6 +1,6 @@
 /**
  * New Town's purpose-built blocks: Harbour Square Mall, the Azure Bay and
- * Seabreeze hotels, New Town Public School, Little Steps Playway, Greenleaf
+ * Seabreeze hotels, Mount Litera International School, Little Steps Playway, Greenleaf
  * plant nursery, a sports park and extras for Central Park — plus the
  * district's advertising: rooftop and roadside billboards, an LED wall,
  * lamp-post banners and bus shelters. All brands are fictional.
@@ -9,6 +9,8 @@ import * as THREE from "three";
 import { at, canvasTexture, person, seated, tint, type Part, vmat } from "./parts";
 import { adBeauty, adCafe, adFood, adGym, adLatte } from "./scenery3d";
 import { buildVehicle, mergeParts } from "./vehicles";
+import { Avatar } from "./avatar3d";
+import { SportsGames } from "./sports3d";
 
 /** Parts batched per city material name (built into palette-driven meshes by the district). */
 export class MatBatch {
@@ -127,114 +129,130 @@ const adMallInfo: Draw = fit((c) => {
   c.fillText("open daily 10 am – 11 pm  ·  free parking", 512, 420);
 }, 1024, 480);
 
-const adPhone: Draw = fit((c) => {
-  const g = c.createRadialGradient(330, 240, 30, 330, 240, 620);
-  g.addColorStop(0, "#3b2a6b");
-  g.addColorStop(1, "#07060d");
+/** Ideociety — smart residential society platform (Waris's project). */
+const adIdeociety: Draw = fit((c) => {
+  const g = c.createLinearGradient(0, 0, 0, 480);
+  g.addColorStop(0, "#0d1b3d");
+  g.addColorStop(1, "#14476b");
   c.fillStyle = g;
   c.fillRect(0, 0, 1024, 480);
-  // City lights bokeh.
-  for (let i = 0; i < 40; i++) {
-    c.fillStyle = `hsla(${200 + ((i * 37) % 120)}, 90%, 70%, ${0.08 + (i % 5) * 0.03})`;
+  // A ring of society towers with lit windows, and a garden in front.
+  const towers: [number, number, number][] = [[60, 120, 250], [150, 95, 300], [235, 120, 230], [330, 100, 280]];
+  for (const [x, w, h] of towers) {
+    c.fillStyle = "#1f3d66";
+    c.fillRect(x, 430 - h, w, h);
+    c.fillStyle = "#2c5a8c";
+    c.fillRect(x, 430 - h, 10, h);
+    for (let y = 430 - h + 14; y < 420; y += 22) for (let xx = x + 16; xx < x + w - 12; xx += 20) {
+      c.fillStyle = (xx * 7 + y * 3) % 5 < 3 ? "#ffd98a" : "#35567f";
+      c.fillRect(xx, y, 11, 12);
+    }
+  }
+  c.fillStyle = "#2f8a5a";
+  c.fillRect(0, 430, 460, 50);
+  for (let k = 0; k < 9; k++) {
+    c.fillStyle = "#3fae6c";
     c.beginPath();
-    c.arc((i * 211) % 1024, 60 + ((i * 97) % 380), 8 + (i % 7) * 5, 0, Math.PI * 2);
+    c.arc(20 + k * 52, 432, 20, Math.PI, 0);
     c.fill();
   }
-  // The phone, seen from the back.
-  c.save();
-  c.translate(300, 240);
-  c.rotate(-0.18);
-  c.fillStyle = "#1b1b22";
+  // Wordmark and features.
+  c.fillStyle = "#5fe3c6";
   c.beginPath();
-  c.roundRect(-110, -205, 220, 410, 34);
+  c.arc(520, 108, 26, 0, Math.PI * 2);
   c.fill();
-  c.strokeStyle = "#8f86c9";
-  c.lineWidth = 4;
-  c.stroke();
-  c.fillStyle = "#2a2735";
+  c.fillStyle = "#0d1b3d";
   c.beginPath();
-  c.roundRect(-92, -186, 120, 130, 26);
+  c.moveTo(505, 116);
+  c.lineTo(520, 96);
+  c.lineTo(535, 116);
+  c.closePath();
   c.fill();
-  for (const [x, y] of [[-58, -152], [-6, -152], [-58, -96]]) {
-    c.fillStyle = "#0b0b10";
-    c.beginPath();
-    c.arc(x, y, 22, 0, Math.PI * 2);
-    c.fill();
-    c.strokeStyle = "#6c63a8";
-    c.lineWidth = 3;
-    c.stroke();
-    c.fillStyle = "#3c3a7a";
-    c.beginPath();
-    c.arc(x + 4, y - 4, 7, 0, Math.PI * 2);
-    c.fill();
-  }
-  c.restore();
   c.fillStyle = "#ffffff";
   c.textAlign = "left";
-  c.font = `150px ${F_BEBAS}`;
-  c.fillText("NOVA X", 520, 220);
-  c.fillStyle = "#c3baff";
-  c.font = `italic 600 44px ${F_SANS}`;
-  c.fillText("shoot the night.", 526, 285);
-  c.fillStyle = "#8d88b0";
-  c.font = `26px ${F_SANS}`;
-  c.fillText("200 MP night camera  ·  2-day battery", 528, 360);
-  c.fillText("at Byte Store, Harbour Square", 528, 398);
+  c.font = `96px ${F_BEBAS}`;
+  c.fillText("IDEOCIETY", 560, 140);
+  c.fillStyle = "#5fe3c6";
+  c.font = `italic 600 40px ${F_SANS}`;
+  c.fillText("your society, smarter.", 502, 210);
+  c.fillStyle = "#cfe0f2";
+  c.font = `600 26px ${F_SANS}`;
+  ["visitor passes  ·  maintenance  ·  notices", "amenity booking  ·  AI helpdesk", "one app for every resident"].forEach((t, i) => c.fillText(t, 504, 280 + i * 42));
+  c.fillStyle = "#5fe3c6";
+  c.font = `600 24px ${F_SANS}`;
+  c.fillText("ideociety.vercel.app", 504, 430);
 }, 1024, 480);
 
-const adEV: Draw = fit((c) => {
-  const g = c.createLinearGradient(0, 0, 0, 480);
-  g.addColorStop(0, "#ff9a5a");
-  g.addColorStop(0.55, "#ffcf8a");
-  g.addColorStop(0.56, "#3a4251");
-  g.addColorStop(1, "#1e232c");
-  c.fillStyle = g;
+/** Grabito — food delivery (Waris's project): forest green, cream wordmark, orange leaf and fork, gold arc. */
+const adGrabito: Draw = fit((c) => {
+  c.fillStyle = "#123d2b";
   c.fillRect(0, 0, 1024, 480);
-  c.fillStyle = "#ffeccc";
+  c.strokeStyle = "#d8a93f";
+  c.lineWidth = 6;
   c.beginPath();
-  c.arc(760, 262, 70, Math.PI, 0);
-  c.fill();
-  // Low, sleek car silhouette.
-  c.fillStyle = "#e8edf2";
-  c.beginPath();
-  c.moveTo(480, 360);
-  c.bezierCurveTo(500, 300, 600, 282, 690, 278);
-  c.bezierCurveTo(760, 248, 850, 246, 900, 290);
-  c.bezierCurveTo(960, 300, 1000, 320, 1004, 360);
-  c.closePath();
-  c.fill();
-  c.fillStyle = "#26303d";
-  c.beginPath();
-  c.moveTo(712, 282);
-  c.bezierCurveTo(770, 256, 840, 256, 880, 290);
-  c.lineTo(712, 292);
-  c.closePath();
-  c.fill();
-  for (const x of [580, 900]) {
-    c.fillStyle = "#14171c";
+  c.arc(700, 520, 430, Math.PI * 1.08, Math.PI * 1.92);
+  c.stroke();
+  // Delivery scooter with an insulated food box.
+  const sx = 120, sy = 360;
+  c.fillStyle = "#141414";
+  for (const x of [sx, sx + 210]) {
     c.beginPath();
-    c.arc(x, 362, 36, 0, Math.PI * 2);
+    c.arc(x, sy, 38, 0, Math.PI * 2);
     c.fill();
-    c.fillStyle = "#8a96a6";
+    c.fillStyle = "#9aa3ab";
     c.beginPath();
-    c.arc(x, 362, 18, 0, Math.PI * 2);
+    c.arc(x, sy, 15, 0, Math.PI * 2);
     c.fill();
+    c.fillStyle = "#141414";
   }
-  c.fillStyle = "#38e1ff";
-  c.fillRect(486, 334, 40, 6);
-  c.fillStyle = "#1d2330";
+  c.fillStyle = "#f08a24";
+  c.beginPath();
+  c.moveTo(sx - 30, sy - 30);
+  c.lineTo(sx + 150, sy - 30);
+  c.quadraticCurveTo(sx + 200, sy - 30, sx + 230, sy - 70);
+  c.lineTo(sx + 250, sy - 150);
+  c.lineTo(sx + 225, sy - 150);
+  c.lineTo(sx + 195, sy - 70);
+  c.lineTo(sx + 40, sy - 70);
+  c.closePath();
+  c.fill();
+  c.fillStyle = "#f3e9d2";
+  c.fillRect(sx - 40, sy - 200, 130, 115);
+  c.fillStyle = "#123d2b";
+  c.font = `34px ${F_COND}`;
+  c.textAlign = "center";
+  c.fillText("G", sx + 25, sy - 128);
+  // Rider.
+  c.fillStyle = "#f08a24";
+  c.beginPath();
+  c.roundRect(sx + 95, sy - 190, 70, 110, 20);
+  c.fill();
+  c.fillStyle = "#1d1d1f";
+  c.beginPath();
+  c.arc(sx + 132, sy - 215, 32, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = "#2b2b2b";
+  c.fillRect(sx + 110, sy - 85, 26, 60);
+  // Wordmark: cream "Grabito", orange leaf on the i, orange fork underline.
+  c.fillStyle = "#f3e9d2";
   c.textAlign = "left";
-  c.font = `130px ${F_COND}`;
-  c.fillText("VOLTA", 46, 150);
-  c.fillStyle = "#ffffff";
-  c.font = `800 40px ${F_SANS}`;
-  c.fillText("EV", 380, 150);
-  c.fillStyle = "#1d2330";
-  c.font = `600 36px ${F_SANS}`;
-  c.fillText("520 km on one charge.", 50, 212);
-  c.fillStyle = "#e6ecf3";
-  c.font = `26px ${F_SANS}`;
-  c.fillText("test drives at Harbour Square, level 1", 50, 430);
+  c.font = `700 120px ${F_SERIF}`;
+  c.fillText("Grabito", 450, 210);
+  c.fillStyle = "#f08a24";
+  c.beginPath();
+  c.ellipse(757, 112, 9, 20, 0.6, 0, Math.PI * 2);
+  c.fill();
+  c.fillRect(455, 232, 330, 7);
+  for (let k = 0; k < 4; k++) c.fillRect(785 + k * 11, 214, 5, 25);
+  c.fillStyle = "#d8a93f";
+  c.font = `italic 44px ${F_SCRIPT}`;
+  c.fillText("Grab the goodness", 460, 300);
+  c.fillStyle = "#f3e9d2";
+  c.font = `600 26px ${F_SANS}`;
+  c.fillText("biryani · momos · pizza · dosa — delivered hot", 460, 360);
+  c.fillStyle = "#f08a24";
+  c.font = `700 28px ${F_SANS}`;
+  c.fillText("order on the Grabito app", 460, 420);
 }, 1024, 480);
 
 const adJuice: Draw = fit((c) => {
@@ -344,7 +362,7 @@ const adSchool: Draw = fit((c) => {
   c.font = `600 30px ${F_SANS}`;
   c.fillText("Nursery to Class XII  ·  CBSE", 414, 305);
   c.font = `26px ${F_SANS}`;
-  c.fillText("New Town Public School, Avenue 3", 414, 350);
+  c.fillText("Mount Litera International School", 414, 350);
 }, 1024, 480);
 
 const adNursery: Draw = fit((c) => {
@@ -482,6 +500,8 @@ export class Amenities {
   private lit: THREE.MeshStandardMaterial[] = [];
   private screens: { mat: THREE.MeshStandardMaterial; ads: (THREE.Texture | null)[]; i: number; phase: number }[] = [];
   private anims: ((t: number) => void)[] = [];
+  /** Live basketball, tennis and the school kick-about. */
+  games = new SportsGames();
   private tex = new Map<Draw, THREE.Texture | null>();
   private glass = new THREE.MeshStandardMaterial({ color: "#e4f6f2", transparent: true, opacity: 0.32, roughness: 0.08, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false });
   private waterMat = new THREE.MeshStandardMaterial({ color: "#39b7dc", roughness: 0.06, metalness: 0.15 });
@@ -498,6 +518,7 @@ export class Amenities {
     this.sports(blocks.sports);
     this.parkExtras(blocks.park);
     this.roadside(lampSpots);
+    this.group.add(this.games.group);
 
     const solid = new THREE.Mesh(mergeParts(this.C), vmat(0.7, 0.08));
     solid.castShadow = true;
@@ -543,14 +564,6 @@ export class Amenities {
       g.scale(s, s, s);
       this.C.push(at(g, x, y, z));
     }
-  }
-  private walker(shirt: string, s = 1.6) {
-    const g = person(shirt);
-    g.scale(s, s, s);
-    const m = new THREE.Mesh(g, vmat());
-    m.castShadow = true;
-    this.group.add(m);
-    return m;
   }
   private car(type: "sedan" | "suv" | "hatch" | "ev" | "bus", paint: string, x: number, y: number, z: number, ry: number) {
     const geo = buildVehicle(type);
@@ -690,7 +703,7 @@ export class Amenities {
       this.box(8.8, 4.5, 0.3, x, 9.0, front + 0.3, "#15181c");
       if (info) this.poster(this.texture(adMallInfo, 1024, 480), "#14213d", 8.2, 3.85, x, 9.0, front + 0.47, 0);
       else {
-        const ads = [this.texture(adMallSale, 1024, 480), this.texture(adPhone, 1024, 480), this.texture(adJuice, 1024, 480)];
+        const ads = [this.texture(adMallSale, 1024, 480), this.texture(adIdeociety, 1024, 480), this.texture(adJuice, 1024, 480)];
         const m = this.litMat(ads[0], "#d7182a", 1.2);
         this.poster(null, "", 8.2, 3.85, x, 9.0, front + 0.47, 0, 1, m);
         this.screens.push({ mat: m, ads, i: 0, phase: 0 });
@@ -714,7 +727,7 @@ export class Amenities {
     const bwid = 16, bh = bwid * (480 / 1024), by = ry + 2 + bh / 2, bz = bzc - 2;
     for (let k = -2; k <= 2; k++) this.box(0.35, by + bh / 2 - ry, 0.35, cx + (k * bwid) / 4.4, (by + bh / 2 + ry) / 2, bz, steelCol);
     this.box(bwid + 0.6, bh + 0.6, 0.45, cx, by, bz, "#22262b");
-    this.poster(this.texture(adEV, 1024, 480), "#ffb27a", bwid, bh, cx, by, bz + 0.24, 0);
+    this.poster(this.texture(adGrabito, 1024, 480), "#123d2b", bwid, bh, cx, by, bz + 0.24, 0);
     this.poster(this.texture(adFood, 1024, 480), "#b9876a", bwid, bh, cx, by, bz - 0.24, Math.PI);
     B.box("m_glass", 8, 0.9, 5, cx - 7, ry + 0.4, bzc + 4);
     for (let k = 0; k < 4; k++) this.box(2.2, 1.4, 1.8, bx1 - 3 - k * 2.8, ry + 0.7, bz0 + 3, "#c9ced3");
@@ -844,7 +857,7 @@ export class Amenities {
     // L-shaped teaching block: a long wing on the south and a short one on the west.
     building(cx, r.z0 + 5, w - 2, 8, 3, "m_facade_orange");
     building(r.x0 + 5, r.z0 + 17, 8, 15, 3, "m_facade_orange");
-    const nameDraw = signArt("NEW TOWN PUBLIC SCHOOL", "#7a1f2b", "#f6ecd2", `@ ${F_SERIF}`.replace("@", "700 @"), undefined, "#e0b64a");
+    const nameDraw = signArt("MOUNT LITERA INTERNATIONAL SCHOOL", "#7a1f2b", "#f6ecd2", `@ ${F_SERIF}`.replace("@", "700 @"), undefined, "#e0b64a");
     this.board(nameDraw, 1024, 110, cx + 4, 12.7, r.z0 + 9.15, 17, 0, null, "#7a1f2b", 1.4);
     // Clock on the west wing.
     const clockZ = r.z0 + 24.6;
@@ -876,23 +889,9 @@ export class Amenities {
       this.box(0.1, 0.1, 4.9, gx, y + 2.0, pcz, "#ffffff");
       this.box(0.04, 1.9, 4.8, gx + (gx < pcx ? -0.6 : 0.6), y + 1.0, pcz, "#d8dde2");
     }
-    // Kids in uniform, and a ball being chased.
-    const kids: [number, number, number, string, number][] = [];
-    for (let k = 0; k < 10; k++) kids.push([px0 + 2 + this.ctx.rnd() * (pw - 4), y, pz0 + 1.5 + this.ctx.rnd() * (pd - 3), k % 3 ? "#f4f4f4" : "#23306b", 1.05]);
-    kids.push([r.x0 + 12, y, r.z0 + 12, "#f4f4f4", 1.05], [r.x0 + 12.8, y, r.z0 + 12.6, "#f4f4f4", 1.05], [r.x0 + 11.5, y, r.z0 + 13.5, "#7a1f2b", 1.6]);
-    this.people(kids);
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.5 }));
-    ball.castShadow = true;
-    this.group.add(ball);
-    const runners = [this.walker("#f4f4f4", 1.05), this.walker("#23306b", 1.05)];
-    this.anims.push((t) => {
-      const bx = pcx + Math.sin(t * 0.55) * (pw / 2 - 2.5), bz = pcz + Math.sin(t * 0.9) * (pd / 2 - 2.5);
-      ball.position.set(bx, y + 0.2 + Math.abs(Math.sin(t * 4)) * 0.6, bz);
-      runners.forEach((m, i) => {
-        const lag = 0.5 + i * 0.6;
-        m.position.set(pcx + Math.sin((t - lag) * 0.55) * (pw / 2 - 2.5) - 0.6 + i, y + Math.abs(Math.sin(t * 9 + i)) * 0.08, pcz + Math.sin((t - lag) * 0.9) * (pd / 2 - 2.5));
-      });
-    });
+    // A live kick-about: kids chase the ball and shoot at both goals (the visitor can join in).
+    this.games.addFootball({ x0: px0 + 0.4, x1: px1 - 0.4, z0: pz0 + 0.4, z1: pz1 - 0.4, y: y + 0.06, mouth: 2.3 });
+    this.people([[r.x0 + 12, y, r.z0 + 12, "#f4f4f4", 1.05], [r.x0 + 12.8, y, r.z0 + 12.6, "#f4f4f4", 1.05], [r.x0 + 11.5, y, r.z0 + 13.5, "#7a1f2b", 1.6], [px1 + 0.6, y, pcz + 3, "#23306b", 1.05], [px1 + 0.6, y, pcz - 4, "#f4f4f4", 1.05]]);
     // Compound wall, gate arch, flagpole and the school bus.
     const gate0 = r.x0 + 4, gate1 = r.x0 + 10, wz = r.z1 - 0.35;
     const wall = (x0: number, x1: number, z0: number, z1: number) => {
@@ -906,7 +905,7 @@ export class Amenities {
     wall(r.x1 - 0.35, r.x1 - 0.35, r.z0 + 0.2, r.z1 - 0.2);
     for (const gx of [gate0, gate1]) this.box(0.8, 3.0, 0.8, gx, y + 1.5, wz, "#7a1f2b");
     this.box(gate1 - gate0 + 0.8, 1.0, 0.4, (gate0 + gate1) / 2, y + 3.5, wz, "#7a1f2b");
-    this.poster(this.texture(signArt("NEW TOWN PUBLIC SCHOOL", "#7a1f2b", "#f6ecd2", `@ ${F_SERIF}`.replace("@", "700 @"), "EST. 2026"), 768, 140), "#7a1f2b", 6.4, 0.95, (gate0 + gate1) / 2, y + 3.5, wz + 0.21, 0, 1.4);
+    this.poster(this.texture(signArt("MOUNT LITERA INTERNATIONAL SCHOOL", "#7a1f2b", "#f6ecd2", `@ ${F_SERIF}`.replace("@", "700 @"), "EST. 2026"), 768, 140), "#7a1f2b", 6.4, 0.95, (gate0 + gate1) / 2, y + 3.5, wz + 0.21, 0, 1.4);
     const fpx = gate1 + 2, fpz = r.z1 - 3.5;
     this.cyl(0.07, 0.09, 8.5, fpx, y + 4.25, fpz, "#f2f2f2", 8);
     ["#ff9933", "#ffffff", "#138808"].forEach((c, i) => this.box(1.8, 0.4, 0.04, fpx + 0.95, y + 8.1 - i * 0.4, fpz, c));
@@ -1231,14 +1230,17 @@ export class Amenities {
     this.bench(r.x1 - 9, y, r.z1 - 8.5, 0);
     this.bench(r.x0 + 18, y, r.z1 - 8.5, 0);
     this.board(signArt("NEW TOWN SPORTS PARK", "#1f4f2f", "#ffffff", `@ ${F_COND}`, undefined, "#f2c230"), 1024, 140, cx, 3.0, r.z1 - 0.2, 7.5, 0, "#1f4f2f", "#1f4f2f", 1.2);
-    // Players and joggers.
-    this.people([
-      [bcx - 2, y, bcz - 3, "#e24a3b"], [bcx + 1.5, y, bcz - 4.2, "#2f5f9e"], [bcx + 0.5, y, bz0 + 2.2, "#f2c230"], [bcx - 1.8, y, bcz + 2, "#ffffff"],
-      [tcx, y, bz0 + 1.6, "#ffffff"], [tcx + 1, y, bz1 - 1.8, "#2fa3a0"], [r.x0 + 9, y, gz + 0.8, "#3a3f4a"],
-    ]);
-    const bb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshStandardMaterial({ color: "#e0702a", roughness: 0.7 }));
-    this.group.add(bb);
-    const joggers = [this.walker("#ff7a2f"), this.walker("#7d4fa3"), this.walker("#2fa3a0")];
+    // Live games: 2-on-2 basketball with a scoreboard (the visitor can shoot), a tennis rally; joggers on the loop.
+    this.games.addBasketball({ x0: bx0 + 0.3, x1: bx1 - 0.3, z0: bz0 + 0.3, z1: bz1 - 0.3, y: y + 0.04, hoopY: y + 2.95 });
+    this.games.addTennis({ x0: tx0 + 0.5, x1: tx1 - 0.5, z0: bz0 + 0.3, z1: bz1 - 0.3, y: y + 0.04 });
+    this.people([[r.x0 + 9, y, gz + 0.8, "#3a3f4a"], [bcx - 7.2, y, bcz, "#ffffff"]]);
+    const looks = [{ jacket: "#ff7a2f", trim: "#ff7a2f", tee: "#ff7a2f", jeans: "#202024" }, { jacket: "#7d4fa3", trim: "#7d4fa3", tee: "#7d4fa3", jeans: "#2b2b30", beardOn: false }, { jacket: "#2fa3a0", trim: "#2fa3a0", tee: "#2fa3a0", jeans: "#1d2330", skin: "#8d5a3c" }];
+    const joggers = looks.map((look) => {
+      const a = new Avatar({ look: { ...look, glasses: false, shoes: "#f2f2f2", laces: "#f2f2f2", sole: "#d0d0d0" } });
+      this.group.add(a.root);
+      return a;
+    });
+    let lastT = -1;
     const loop = 2 * (w - 2.2) + 2 * (d - 2.2);
     const onLoop = (s: number) => {
       s = ((s % loop) + loop) % loop;
@@ -1250,13 +1252,14 @@ export class Amenities {
       return [r.x0 + 1.1, r.z0 + 1.1 + s, 0];
     };
     this.anims.push((t) => {
-      const k = (t * 0.8) % 2;
-      const p = k < 1 ? k : 2 - k;
-      bb.position.set(bcx + Math.sin(t) * 0.4, y + 1.2 + Math.sin(p * Math.PI) * 1.9, bz0 + 2.2 - p * 1.2);
-      joggers.forEach((m, i) => {
-        const [x, z, ry] = onLoop(t * (2.6 + i * 0.4) + i * 30);
-        m.position.set(x, y + Math.abs(Math.sin(t * 8 + i)) * 0.1, z);
-        m.rotation.y = ry;
+      const dt = lastT < 0 ? 0 : Math.min(0.05, t - lastT);
+      lastT = t;
+      joggers.forEach((a, i) => {
+        const sp = 2.6 + i * 0.4;
+        const [x, z, ry] = onLoop(t * sp + i * 30);
+        a.root.position.set(x, y + 0.03, z);
+        a.root.rotation.y = ry;
+        a.update(dt, "run", sp);
       });
     });
   }
@@ -1334,7 +1337,7 @@ export class Amenities {
 
   /** Roadside billboards and bus shelters (positions chosen by the district). */
   billboards(spots: { x: number; z: number; ry: number; front: string; back: string }[], shelters: { x: number; z: number; ry: number; ad: string }[]) {
-    const art: Record<string, Draw> = { sale: adMallSale, phone: adPhone, ev: adEV, juice: adJuice, school: adSchool, nursery: adNursery, food: adFood, cafe: adCafe };
+    const art: Record<string, Draw> = { sale: adMallSale, phone: adIdeociety, ev: adGrabito, ideociety: adIdeociety, grabito: adGrabito, juice: adJuice, school: adSchool, nursery: adNursery, food: adFood, cafe: adCafe };
     for (const s of spots) this.unipole(s.x, s.z, s.ry, art[s.front], art[s.back]);
     const portrait: Record<string, [Draw, number, number]> = { gym: [adGym, 768, 1920], beauty: [adBeauty, 512, 1280], latte: [adLatte, 768, 1920] };
     const extra: Part[] = [];
@@ -1393,5 +1396,6 @@ export class Amenities {
       if (s.mat.emissiveMap) s.mat.emissiveIntensity = (0.35 + night * 0.9) * 1.2 * fade;
     }
     for (const a of this.anims) a(t);
+    this.games.update(dt);
   }
 }

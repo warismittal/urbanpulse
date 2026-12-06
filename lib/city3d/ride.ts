@@ -456,6 +456,10 @@ export class Ride {
   private spin: THREE.Object3D[] = [];
   private frontWheels: THREE.Object3D[] = [];
   private paint = 0;
+  private actT = 0;
+  private actState: AvatarState = "idle";
+  /** True while standing on the basketball court (shows the Shoot button). */
+  canShoot = false;
   /** Nearby vehicle you could get into (for the HUD prompt). */
   nearby: "car" | "bike" | null = null;
   onChange?: () => void;
@@ -507,6 +511,8 @@ export class Ride {
     if (!this.mode) return;
     if (this.mode === "train") this.life.train.riding = false;
     this.traffic.player = null;
+    this.life.newtown.amenities.games.player = null;
+    this.canShoot = false;
     this.removeObj();
     if (this.avatar) this.avatar.root.removeFromParent();
     for (const g of this.garage.values()) this.engine.scene.remove(g.obj);
@@ -578,6 +584,7 @@ export class Ride {
       if (k === "c" || k === "v") return this.toggleView();
       if (k === "b") return this.switchVehicle();
       if (k === "e" || k === "f") return this.enterOrExit();
+      if (k === "q" && this.mode === "walk") return this.shoot();
       if (k === "p" && this.mode === "car") return this.repaint();
       if (this.mode === "walk" && ["1", "2", "3", "4"].includes(k)) return this.act(({ "1": "wave", "2": "dance", "3": "sit", "4": "phone" } as const)[k as "1"]);
       if (k === "m") {
@@ -695,6 +702,22 @@ export class Ride {
     this.pos.copy(pos);
     this.yaw = yaw;
     this.v = v;
+  }
+
+  /** Q on the basketball court: take a shot. */
+  shoot() {
+    if (this.mode !== "walk") return;
+    const msg = this.life.newtown.amenities.games.shoot(this.pos.x, this.pos.z);
+    if (!msg) {
+      this.hud.status = "Walk onto the basketball court to shoot";
+      return;
+    }
+    this.actState = "shoot";
+    this.actT = 0.8;
+    this.avatar?.trigger("shoot");
+    this.v = 0;
+    this.hud.status = msg;
+    this.onChange?.();
   }
 
   /** Emotes while on foot (press again to stop). */
@@ -1017,7 +1040,17 @@ export class Ride {
       this.pos.y += (floor - this.pos.y) * Math.min(1, dt * 15);
     }
     this.air = this.vy !== 0;
-    const state: AvatarState = this.air ? "jump" : this.v > 3.2 ? "run" : this.v > 0.2 ? "walk" : (this.emote ?? "idle");
+    // Live games nearby: kick the football by running into it, shoot hoops with Q.
+    const games = this.life.newtown.amenities.games;
+    games.player = { x: this.pos.x, z: this.pos.z, y: this.pos.y, vx: Math.sin(this.yaw) * this.v, vz: Math.cos(this.yaw) * this.v };
+    if (games.kicked && this.actT <= 0) {
+      this.actState = "kick";
+      this.actT = 0.45;
+      a.trigger("kick");
+    }
+    this.canShoot = games.canShoot(this.pos.x, this.pos.z);
+    this.actT -= dt;
+    const state: AvatarState = this.actT > 0 ? this.actState : this.air ? "jump" : this.v > 3.2 ? "run" : this.v > 0.2 ? "walk" : (this.emote ?? "idle");
     a.root.position.copy(this.pos);
     a.root.rotation.set(0, this.yaw, 0);
     a.update(dt, state, this.v);
@@ -1035,8 +1068,10 @@ export class Ride {
     this.hud.speed = this.v * 3.6;
     this.hud.gear = state === "run" ? "RUN" : state === "walk" ? "WALK" : state.toUpperCase();
     this.nameClock -= dt;
+    const gameLine = games.status(this.pos.x, this.pos.z);
     if (this.nearby) this.hud.status = this.nearby === "car" ? "Press E to drive the coupé" : "Press E to ride the bike";
-    else if (this.nameClock <= 0) {
+    else if (gameLine && this.actT <= 0) this.hud.status = gameLine;
+    else if (this.nameClock <= 0 && this.actT <= 0) {
       this.nameClock = 0.5;
       let near = "";
       let bd = 28;
