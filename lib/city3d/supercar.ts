@@ -77,7 +77,8 @@ function wheel(rim: string): THREE.Group {
   return g;
 }
 
-export function supercar(paint = "#b9bcc0", rim = "#b08a52", stripe = "#141518"): SupercarParts {
+export function supercar(paint = "#b9bcc0", rim = "#b08a52", stripe = "#141518", opts: { wing?: boolean } = {}): SupercarParts {
+  const wing = opts.wing ?? true;
   const group = new THREE.Group();
   const bodyMat = new THREE.MeshPhysicalMaterial({ color: paint, roughness: 0.28, metalness: 0.55, clearcoat: 1, clearcoatRoughness: 0.08 });
   const body = new THREE.Mesh(extrude(profileBody(), 1.96, 0.16), bodyMat);
@@ -113,9 +114,11 @@ export function supercar(paint = "#b9bcc0", rim = "#b08a52", stripe = "#141518")
   box(1.7, 0.16, 0.3, 0, 0.32, -2.22, "#0b0c0e");
   for (let k = -2; k <= 2; k++) box(0.03, 0.14, 0.32, k * 0.28, 0.28, -2.28, "#0b0c0e");
   // Swan-neck wing.
-  for (const s of [-1, 1]) box(0.05, 0.44, 0.16, s * 0.42, 1.16, -1.98, stripe, -0.25);
-  box(1.95, 0.05, 0.34, 0, 1.4, -2.1, stripe, -0.08);
-  for (const s of [-1, 1]) box(0.03, 0.22, 0.42, s * 0.98, 1.38, -2.12, stripe);
+  if (wing) {
+    for (const s of [-1, 1]) box(0.05, 0.44, 0.16, s * 0.42, 1.16, -1.98, stripe, -0.25);
+    box(1.95, 0.05, 0.34, 0, 1.4, -2.1, stripe, -0.08);
+    for (const s of [-1, 1]) box(0.03, 0.22, 0.42, s * 0.98, 1.38, -2.12, stripe);
+  } else box(1.7, 0.04, 0.22, 0, 1.06, -2.12, stripe, 0.12); // ducktail lip
   const trim = new THREE.Mesh(mergeParts(T), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.3 }));
   trim.castShadow = true;
   group.add(trim);

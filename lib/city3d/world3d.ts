@@ -10,7 +10,7 @@
  * at dusk and go off at dawn.
  */
 import * as THREE from "three";
-import { ADVENTURE, CENTER, CLOCK_TOWER, FAIR, FAIR_SQUARE, PLACES, RAIL, RUNWAY } from "./config";
+import { ADVENTURE, CENTER, CLOCK_TOWER, FAIR, FAIR_SQUARE, NT_NODE0, PLACES, RAIL, RUNWAY } from "./config";
 import type { CityEngine } from "./engine";
 import type { Traffic3D } from "./traffic3d";
 import { mergeParts } from "./vehicles";
@@ -36,6 +36,8 @@ class StreetLamps {
       const key = `${Math.min(e.from, e.to)}-${Math.max(e.from, e.to)}`;
       if (seen.has(key)) continue;
       seen.add(key);
+      // New Town and its causeway have their own lantern lamps.
+      if (e.from >= NT_NODE0 || e.to >= NT_NODE0) continue;
       const a = traffic.nodes[e.from];
       const step = 21;
       const n = Math.floor((e.length - 16) / step);
@@ -87,9 +89,12 @@ class StreetLamps {
     this.group.add(posts, lamps, pools);
   }
 
+  /** Power cut in the old city (live-ops substation trip). */
+  blackout = false;
+
   update(night: number, t: number) {
     // Lamps warm up over a few seconds with a slight flicker, like gas mantles.
-    const on = THREE.MathUtils.smoothstep(night, 0.15, 0.55);
+    const on = this.blackout ? 0 : THREE.MathUtils.smoothstep(night, 0.15, 0.55);
     this.glass.color.setRGB(0.55 + on * 3.2, 0.5 + on * 2.4, 0.42 + on * 1.3).multiplyScalar(0.97 + 0.03 * Math.sin(t * 13));
     this.pools.opacity = on * 0.55;
   }
@@ -486,6 +491,14 @@ class Airliner {
   private runwayLights: THREE.MeshBasicMaterial;
   status = "Holding over the bay";
   group = new THREE.Group();
+  /** Where the airliner is (live tracking). */
+  get position() {
+    return this.plane.position;
+  }
+  /** Ground speed, m/s. */
+  get speed() {
+    return this.v;
+  }
 
   constructor(private plane: THREE.Object3D) {
     // Ground clearance from the model's bounding box.

@@ -1,13 +1,13 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import type { Ride, RideMode } from "@/lib/city3d/ride";
+import { CAR_MODELS, CAR_PAINTS, CAR_RIMS, CAR_TRIMS, type Ride, type RideMode } from "@/lib/city3d/ride";
 import { useCity3D } from "@/components/city3d/CityView";
 import { cn } from "@/lib/utils";
 
 const MODES: { id: RideMode; label: string; icon: string; blurb: string }[] = [
   { id: "walk", label: "Walk around", icon: "🚶", blurb: "On foot in New Town, hop in a car" },
-  { id: "car", label: "Drive a car", icon: "🚗", blurb: "Track coupé on Harbour Drive" },
+  { id: "car", label: "Drive a car", icon: "🚗", blurb: "Your own car — pick & customise it" },
   { id: "bike", label: "Ride a bike", icon: "🏍️", blurb: "Superbike, leans into turns" },
   { id: "plane", label: "Fly a plane", icon: "✈️", blurb: "Take off from runway 09" },
   { id: "boat", label: "Speedboat", icon: "🚤", blurb: "Open sea off the harbour" },
@@ -76,6 +76,8 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
     return () => window.removeEventListener("urbanpulse:city", on);
   }, [ride]);
 
+  const [garageOpen, setGarageOpen] = useState(false);
+
   // Refresh the dashboard ten times a second while riding.
   useEffect(() => {
     if (!mode) return;
@@ -130,20 +132,61 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
     <div className="pointer-events-none fixed inset-0 z-30 select-none">
       {/* Train window seat: the carriage's frame, curtains and sill around the view. */}
       {trainWindow ? (
-        <div aria-hidden className="absolute inset-0">
+        <div aria-hidden className="absolute inset-0 overflow-hidden">
+          {/* The window: a rounded pane cut into the carriage's teak panelling (the huge shadow is the wall). */}
           <div
-            className="absolute inset-0"
+            className="absolute left-1/2 top-[44%] h-[58vh] w-[min(70vw,1100px)] -translate-x-1/2 -translate-y-1/2 rounded-[34px]"
             style={{
-              background: "#3a2618",
-              WebkitMaskImage: "radial-gradient(ellipse 62% 56% at 50% 46%, transparent 98%, black 100%)",
-              maskImage: "radial-gradient(ellipse 62% 56% at 50% 46%, transparent 98%, black 100%)",
+              boxShadow: "0 0 0 200vmax #3d2414, inset 0 0 0 12px #b8904c, inset 0 0 0 15px #6e4f22, inset 0 0 40px 18px rgba(0,0,0,0.55)",
             }}
-          />
-          <div className="absolute inset-y-0 left-0 w-[17%] bg-gradient-to-r from-[#5a1f1f] via-[#7a2a26] to-transparent opacity-95" style={{ maskImage: "repeating-linear-gradient(90deg, black 0 18px, rgba(0,0,0,0.7) 18px 30px)" }} />
-          <div className="absolute inset-y-0 right-0 w-[17%] bg-gradient-to-l from-[#5a1f1f] via-[#7a2a26] to-transparent opacity-95" style={{ maskImage: "repeating-linear-gradient(90deg, black 0 18px, rgba(0,0,0,0.7) 18px 30px)" }} />
-          <div className="absolute inset-x-0 bottom-0 h-[13%] bg-gradient-to-b from-[#7b5636] to-[#3b2616] shadow-[0_-6px_20px_rgba(0,0,0,0.5)]" />
-          <div className="absolute bottom-[9%] left-[58%] h-6 w-9 rounded-b-xl bg-white/90 shadow" />
-          <div className="absolute inset-x-0 top-[3%] h-[3px] bg-[#c9a45c]/70" />
+          >
+            {/* Top-light sash and glazing bars. */}
+            <div className="absolute inset-x-[12px] top-[24%] h-[10px] bg-gradient-to-b from-[#d6b46e] to-[#8a6a2c] shadow-[0_3px_6px_rgba(0,0,0,0.45)]" />
+            <div className="absolute left-1/2 top-[12px] h-[calc(24%-12px)] w-[6px] -translate-x-1/2 bg-[#a98543]" />
+            {/* Glass: faint reflection streaks, a cool tint and misted corners. */}
+            <div className="absolute inset-[12px] rounded-[24px]" style={{ background: "linear-gradient(115deg, rgba(255,255,255,0) 30%, rgba(255,255,255,0.07) 36%, rgba(255,255,255,0) 44%, rgba(255,255,255,0) 62%, rgba(255,255,255,0.05) 66%, rgba(255,255,255,0) 70%), radial-gradient(ellipse at 50% 50%, rgba(180,210,230,0) 60%, rgba(220,230,240,0.18) 100%)" }} />
+            {/* Brass window catch and a little route plaque. */}
+            <div className="absolute bottom-[14px] left-1/2 h-3 w-14 -translate-x-1/2 rounded-full bg-gradient-to-b from-[#f0d48e] to-[#8a6a2c] shadow" />
+          </div>
+          {/* Panelling grain on the wall. */}
+          <div className="absolute inset-0 opacity-[0.18]" style={{ background: "repeating-linear-gradient(90deg, rgba(0,0,0,0.5) 0 2px, transparent 2px 46px), repeating-linear-gradient(0deg, rgba(255,220,170,0.25) 0 1px, transparent 1px 9px)", WebkitMaskImage: "radial-gradient(ellipse 38% 33% at 50% 44%, transparent 99%, black 100%)", maskImage: "radial-gradient(ellipse 38% 33% at 50% 44%, transparent 99%, black 100%)" }} />
+          {/* Velvet curtains, gathered with gold tie-backs. */}
+          {(["left", "right"] as const).map((side) => (
+            <div key={side} className={cn("absolute top-[6%] h-[80%] w-[19%]", side === "left" ? "left-[6%]" : "right-[6%]")}>
+              <div
+                className="h-full w-full"
+                style={{
+                  background: "repeating-linear-gradient(90deg, #5e1517 0 14px, #8e2a27 14px 26px, #6d1d1d 26px 36px)",
+                  clipPath: side === "left" ? "polygon(0 0, 100% 0, 62% 52%, 78% 100%, 0 100%)" : "polygon(0 0, 100% 0, 100% 100%, 22% 100%, 38% 52%)",
+                  boxShadow: "inset 0 -30px 40px rgba(0,0,0,0.4)",
+                  filter: "drop-shadow(0 8px 14px rgba(0,0,0,0.5))",
+                }}
+              />
+              <div className={cn("absolute top-[50%] h-3 w-[46%] rounded-full bg-gradient-to-b from-[#f2d58e] to-[#9b7631] shadow", side === "left" ? "left-[22%]" : "right-[22%]")} />
+            </div>
+          ))}
+          <div className="absolute inset-x-[4%] top-[5%] h-[10px] rounded-full bg-gradient-to-b from-[#d6b46e] to-[#7a5a22] shadow-lg" />
+          {/* Lamp sconce glow. */}
+          <div className="absolute left-[3%] top-[30%] h-40 w-40 rounded-full bg-[#ffcf7a]/20 blur-2xl" />
+          <div className="absolute right-[3%] top-[30%] h-40 w-40 rounded-full bg-[#ffcf7a]/20 blur-2xl" />
+          {/* Table by the window: teak edge, teacup on a saucer, the morning paper. */}
+          <div className="absolute inset-x-[10%] bottom-[7%] h-[9%] rounded-t-[18px] bg-gradient-to-b from-[#8a5d36] to-[#4a2c16] shadow-[0_-8px_24px_rgba(0,0,0,0.55)]" />
+          <div className="absolute bottom-[13.5%] left-[60%] h-2 w-16 rounded-full bg-white/90 shadow" />
+          <div className="absolute bottom-[14.2%] left-[61.2%] h-7 w-10 rounded-b-2xl bg-gradient-to-b from-white to-[#d9d9d9] shadow" />
+          <div className="absolute bottom-[15.5%] left-[64.6%] h-4 w-3 rounded-r-full border-[3px] border-l-0 border-white/90" />
+          <div className="absolute bottom-[19%] left-[61.8%] h-8 w-6 animate-pulse rounded-full bg-white/15 blur-md" />
+          <div className="absolute bottom-[13.8%] left-[30%] h-8 w-28 -rotate-6 rounded-sm bg-[#efe9d8] p-1 shadow">
+            <div className="text-[7px] font-bold leading-none tracking-wider text-[#222]">URBANPULSE TIMES</div>
+            <div className="mt-1 h-[2px] w-full bg-[#999]" />
+            <div className="mt-[3px] h-[2px] w-3/4 bg-[#bbb]" />
+            <div className="mt-[3px] h-[2px] w-5/6 bg-[#bbb]" />
+          </div>
+          {/* Journey card on the wall. */}
+          <div className="absolute bottom-[19%] right-[7%] rounded-lg border border-[#c9a45c]/60 bg-[#1d120a]/85 px-3 py-2 text-[#f3e3bd] shadow-lg">
+            <div className="text-[10px] uppercase tracking-[0.18em] text-[#c9a45c]">Coach B · Seat 12</div>
+            <div className="max-w-[26vw] truncate text-[12px]">{hud.status || "Riverside line"}</div>
+            <div className="text-[11px] tabular-nums text-[#f3e3bd]/70">{Math.round(hud.speed)} km/h</div>
+          </div>
         </div>
       ) : null}
       {/* Speed lines at the edges when you're really moving. */}
@@ -164,6 +207,16 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
           <div className="max-w-[56vw] truncate text-[14px] font-medium">{hud.status || "—"}</div>
         </div>
         <div className="flex flex-wrap justify-end gap-2">
+          {mode === "car" || isWalk ? (
+            <button className={cn(dark, "px-3 py-2.5 text-[13px] font-semibold active:scale-95", garageOpen && "bg-white/25")} onClick={() => setGarageOpen((o) => !o)} aria-expanded={garageOpen}>
+              🎨 My car
+            </button>
+          ) : null}
+          {isWalk ? (
+            <button className={cn(dark, "px-3 py-2.5 text-[13px] font-semibold active:scale-95", ride.runMode && "bg-emerald-600/90")} onClick={() => ride.toggleRun()}>
+              {ride.runMode ? "🏃 Running (R)" : "🚶 Walk · R to run"}
+            </button>
+          ) : null}
           {isWalk && ride.canShoot ? (
             <button className={cn(dark, "bg-orange-600/90 px-3 py-2.5 text-[13px] font-semibold active:scale-95")} onClick={() => ride.shoot()}>
               🏀 Shoot (Q)
@@ -207,6 +260,8 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
         <div className="absolute left-1/2 top-1/3 -translate-x-1/2 rounded-2xl bg-red-600/85 px-6 py-3 text-[18px] font-semibold text-white shadow-pop">💥 Crashed — respawning</div>
       ) : null}
 
+      {garageOpen && (mode === "car" || isWalk) ? <Garage ride={ride} onClose={() => setGarageOpen(false)} /> : null}
+
       {/* Speedometer. */}
       <div className="absolute bottom-6 left-1/2 -translate-x-1/2 md:bottom-8">
         <div className={cn(dark, "flex items-end gap-4 px-5 py-3")}>
@@ -239,9 +294,9 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
           {isTrain
             ? "Drag to look around · C to switch window seat / outside / driver's cab · Esc to get off"
             : isWalk
-              ? "W/A/S/D move · Shift run · Space jump · drag to turn the camera · E get in a car or bike · Q shoot hoops on the court · run into the football to kick · 1 wave · 2 dance · 3 sit · 4 phone · C first person · Esc exit"
+              ? "W/A/S/D move · R run mode · Shift sprint · Space jump · drag to turn the camera · E get in a car or bike · Q shoot hoops on the court · run into the football to kick · 1 wave · 2 dance · 3 sit · 4 phone · C first person · Esc exit"
             : isPlane
-              ? "Hold W for throttle — she lifts off at 110 km/h · ↑/↓ climb/dive · A/D or ←/→ turn · S slow down · C view · Esc exit"
+              ? "Hold W for power — she lifts off at 95 km/h and climbs to 70 m by herself · ↑ or Space climb · ↓ or X dive · A/D or ←/→ bank · S slow down · C view · Esc exit"
               : road
                 ? "W/↑ accelerate · S/↓ brake & reverse · A/D or ←/→ steer · Shift boost · Space handbrake · E get out · B car/bike · P paint · C view · drag to look · Esc exit"
                 : "W/↑ throttle · S/↓ reverse · A/D or ←/→ steer · Shift boost · C view · drag to look · Esc exit"}
@@ -307,6 +362,91 @@ function TouchControls({ ride, plane, walk }: { ride: Ride; plane: boolean; walk
         <Hold label={plane ? "－" : "⬇"} className="bg-red-600/70" onDown={() => (t.throttle = -1)} onUp={() => (t.throttle = 0)} />
         {walk ? <Hold label="🏃" className="bg-sky-600/70" onDown={() => (t.pitch = 1)} onUp={() => (t.pitch = 0)} /> : null}
       </div>
+    </div>
+  );
+}
+
+
+/** Pick and customise your car: model, paint, wheels, trim and wing. Saved in this browser. */
+function Garage({ ride, onClose }: { ride: Ride; onClose: () => void }) {
+  const c = ride.car;
+  const isCoupe = c.model === "coupe";
+  const bar = (v: number, max: number) => (
+    <div className="h-1 w-full overflow-hidden rounded-full bg-white/15">
+      <div className="h-full rounded-full bg-emerald-400" style={{ width: `${Math.round((v / max) * 100)}%` }} />
+    </div>
+  );
+  const swatch = (col: string, on: boolean, pick: () => void, label: string) => (
+    <button
+      key={col}
+      aria-label={label}
+      aria-pressed={on}
+      onClick={pick}
+      className={cn("h-7 w-7 rounded-full border-2 shadow-inner transition-transform active:scale-90", on ? "scale-110 border-white" : "border-white/20")}
+      style={{ background: `radial-gradient(circle at 35% 30%, rgba(255,255,255,0.55), transparent 45%), ${col}` }}
+    />
+  );
+  return (
+    <div className={cn(dark, "absolute right-3 top-32 max-h-[calc(100vh-190px)] w-[300px] overflow-y-auto p-4 md:right-5")}>
+      <div className="mb-3 flex items-center justify-between">
+        <div>
+          <div className="text-[11px] uppercase tracking-[0.14em] text-white/60">Garage</div>
+          <div className="text-[15px] font-semibold">{ride.carModel.label}</div>
+        </div>
+        <button onClick={onClose} className="rounded-full px-2 py-1 text-[13px] text-white/70 hover:bg-white/10" aria-label="Close garage">
+          ✕
+        </button>
+      </div>
+      <div className="mb-1 text-[11px] uppercase tracking-[0.14em] text-white/60">Model</div>
+      <div className="grid grid-cols-2 gap-1.5">
+        {CAR_MODELS.map((m) => (
+          <button
+            key={m.id}
+            onClick={() => ride.setCar({ model: m.id })}
+            aria-pressed={c.model === m.id}
+            className={cn("rounded-xl border px-2.5 py-2 text-left transition-colors", c.model === m.id ? "border-emerald-400 bg-emerald-500/20" : "border-white/10 bg-white/5 hover:bg-white/10")}
+          >
+            <div className="text-[13px] font-semibold">{m.label}</div>
+            <div className="mb-1.5 text-[10.5px] text-white/60">{m.blurb}</div>
+            <div className="space-y-1">
+              {bar(m.boost, 48)}
+              {bar(m.accel, 8.5)}
+            </div>
+          </button>
+        ))}
+      </div>
+      <div className="mt-1 flex justify-end gap-3 text-[10px] text-white/50">
+        <span>top bar: top speed</span>
+        <span>lower: acceleration</span>
+      </div>
+      <div className="mb-1.5 mt-3 text-[11px] uppercase tracking-[0.14em] text-white/60">Paint</div>
+      <div className="flex flex-wrap gap-2">{CAR_PAINTS.map((p) => swatch(p, c.paint === p, () => ride.setCar({ paint: p }), `Paint ${p}`))}</div>
+      <label className="mt-2 flex items-center gap-2 text-[12px] text-white/70">
+        Custom
+        <input type="color" value={c.paint} onChange={(e) => ride.setCar({ paint: e.target.value })} className="h-7 w-12 cursor-pointer rounded border-0 bg-transparent" />
+      </label>
+      {isCoupe ? (
+        <>
+          <div className="mb-1.5 mt-3 text-[11px] uppercase tracking-[0.14em] text-white/60">Wheels</div>
+          <div className="flex gap-2">{CAR_RIMS.map((p) => swatch(p, c.rim === p, () => ride.setCar({ rim: p }), `Wheels ${p}`))}</div>
+          <div className="mb-1.5 mt-3 text-[11px] uppercase tracking-[0.14em] text-white/60">Trim & stripes</div>
+          <div className="flex gap-2">{CAR_TRIMS.map((p) => swatch(p, c.trim === p, () => ride.setCar({ trim: p }), `Trim ${p}`))}</div>
+          <label className="mt-3 flex items-center justify-between text-[13px]">
+            Rear wing
+            <button
+              role="switch"
+              aria-checked={c.wing}
+              onClick={() => ride.setCar({ wing: !c.wing })}
+              className={cn("relative h-6 w-11 rounded-full transition-colors", c.wing ? "bg-emerald-500" : "bg-white/20")}
+            >
+              <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all", c.wing ? "left-[22px]" : "left-0.5")} />
+            </button>
+          </label>
+        </>
+      ) : (
+        <p className="mt-3 text-[11.5px] text-white/55">Wheels, trim and the wing can be changed on the track coupé.</p>
+      )}
+      <p className="mt-3 text-[11px] text-white/50">{ride.mode === "car" ? "Changes apply straight away. P cycles paint." : "Your parked car changes too — walk up and press E."}</p>
     </div>
   );
 }

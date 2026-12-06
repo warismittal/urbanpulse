@@ -16,7 +16,7 @@ export interface RoleInfo {
   home: string;
   areas: Area[];
   /** Panels of the 3D city this role sees. */
-  modes: ("overview" | "traffic" | "emergency" | "surveillance" | "environment" | "citizen")[];
+  modes: ("overview" | "live" | "traffic" | "emergency" | "surveillance" | "environment" | "citizen")[];
   demo: { name: string; email: string; password: string };
 }
 
@@ -28,7 +28,7 @@ export const ROLES: RoleInfo[] = [
     blurb: "Everything: live city, all dashboards, scenarios and broadcasts.",
     home: "/",
     areas: ["city3d", "dashboard", "traffic", "emergency", "surveillance", "environment", "citizen"],
-    modes: ["overview", "traffic", "emergency", "surveillance", "environment", "citizen"],
+    modes: ["overview", "live", "traffic", "emergency", "surveillance", "environment", "citizen"],
     demo: { name: "Anita Rao", email: "commissioner@urbanpulse.gov.in", password: "demo1234" },
   },
   {
@@ -38,7 +38,7 @@ export const ROLES: RoleInfo[] = [
     blurb: "Signals, congestion, forecasts, CCTV and ANPR, green waves.",
     home: "/traffic",
     areas: ["city3d", "dashboard", "traffic", "surveillance"],
-    modes: ["overview", "traffic", "surveillance"],
+    modes: ["overview", "live", "traffic", "surveillance"],
     demo: { name: "Insp. Harpreet Singh", email: "traffic@urbanpulse.gov.in", password: "demo1234" },
   },
   {
@@ -48,7 +48,7 @@ export const ROLES: RoleInfo[] = [
     blurb: "Incident scenarios, dispatch, evacuation and citizen alerts.",
     home: "/emergency",
     areas: ["city3d", "dashboard", "emergency", "traffic", "surveillance"],
-    modes: ["overview", "emergency", "traffic", "surveillance"],
+    modes: ["overview", "live", "emergency", "traffic", "surveillance"],
     demo: { name: "DFO Meera Iyer", email: "eoc@urbanpulse.gov.in", password: "demo1234" },
   },
   {
@@ -58,7 +58,7 @@ export const ROLES: RoleInfo[] = [
     blurb: "AQI, PM2.5/PM10, sources, noise, heat, green cover, ML forecast.",
     home: "/environment",
     areas: ["city3d", "dashboard", "environment"],
-    modes: ["overview", "environment"],
+    modes: ["overview", "live", "environment"],
     demo: { name: "Dr. Kabir Sethi", email: "pcb@urbanpulse.gov.in", password: "demo1234" },
   },
   {
@@ -68,7 +68,7 @@ export const ROLES: RoleInfo[] = [
     blurb: "Ambulance dispatch with signal priority, incidents and air quality.",
     home: "/emergency",
     areas: ["city3d", "emergency", "environment"],
-    modes: ["overview", "emergency", "traffic", "environment"],
+    modes: ["overview", "live", "emergency", "traffic", "environment"],
     demo: { name: "Dr. Neha Kapoor", email: "hospital@urbanpulse.gov.in", password: "demo1234" },
   },
   {

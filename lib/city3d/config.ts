@@ -299,7 +299,7 @@ export const PLACES: Place[] = [
   { id: "sportspark", name: "New Town Sports Park", kind: "park", x: 168.5, z: -98, height: 6 },
   { id: "statue", name: "Admin Annoyance Terminal", kind: "landmark", x: 121.5, z: -98.5, height: 15 },
   { id: "museum", name: "New Town Museum", kind: "landmark", x: 217.5, z: -98, height: 62 },
-  { id: "museumgate", name: "Museum West Gate", kind: "landmark", x: 201.5, z: -122, height: 19 },
+  { id: "museumgate", name: "Museum West Gate", kind: "landmark", x: 201.1, z: -122, height: 24 },
   { id: "swiss", name: "Swiss Quarter · Alpenrose", kind: "landmark", x: 215.5, z: -188, height: 18 },
   { id: "cafes", name: "Café Row", kind: "landmark", x: 265, z: -51, height: 10 },
   { id: "veloce", name: "Veloce Motors", kind: "shopping", x: 262.5, z: -190.5, height: 7 },

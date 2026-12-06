@@ -261,7 +261,11 @@ export class NewTown {
     if (floors > 15) B.box("m_road_paint", 0.15, 6, 0.15, x, top + 3.6, z);
   }
 
+  /** Power cut (live-ops substation trip): street lamps, windows and screens go dark. */
+  blackout = false;
+
   update(t: number, night: number, hour = 12) {
+    if (this.blackout) night = 0;
     this.lampMat.color.setScalar(0.25 + night * 2.4);
     this.amenities.update(t, night);
     this.heritage.update(t, night, hour);

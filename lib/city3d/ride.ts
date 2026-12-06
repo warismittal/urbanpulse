@@ -13,7 +13,7 @@ import { CENTER, PLACES, RAIL, ROAD_LINKS, ROAD_NAMES, ROAD_NODES, RUNWAY } from
 import type { CityEngine } from "./engine";
 import { at, softTexture, tint } from "./parts";
 import type { Traffic3D } from "./traffic3d";
-import { mergeParts } from "./vehicles";
+import { buildVehicle, mergeParts } from "./vehicles";
 import type { CityLife } from "./world3d";
 import { NEWTOWN } from "./district3d";
 import { Avatar, type AvatarState } from "./avatar3d";
@@ -394,14 +394,39 @@ class EngineSound {
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** Handling for the two road vehicles. */
-/** Coupé colours: paint and wheel finish (P cycles). */
-const PAINTS: [string, string][] = [
-  ["#b9bcc0", "#b08a52"],
-  ["#f26a12", "#2a2a2c"],
-  ["#c8102e", "#b08a52"],
-  ["#1d1f22", "#b08a52"],
-  ["#1f5fbf", "#d9d9d9"],
+/* ------------------------------------------------------ your own car */
+
+export type CarModel = "coupe" | "sports" | "sedan" | "hatch" | "suv" | "ev";
+export interface CarConfig {
+  model: CarModel;
+  paint: string;
+  rim: string;
+  trim: string;
+  wing: boolean;
+}
+/** Models you can pick, with their handling (m/s, m/s²). */
+export const CAR_MODELS: { id: CarModel; label: string; blurb: string; vmax: number; boost: number; accel: number; lock: number }[] = [
+  { id: "coupe", label: "Track coupé", blurb: "Rear engine, big wing", vmax: 33, boost: 46, accel: 6.5, lock: 0.55 },
+  { id: "sports", label: "Roadster", blurb: "Light and twitchy", vmax: 35, boost: 48, accel: 7.2, lock: 0.6 },
+  { id: "ev", label: "Electric", blurb: "Instant torque, silent", vmax: 31, boost: 43, accel: 8.5, lock: 0.52 },
+  { id: "sedan", label: "Saloon", blurb: "Comfy cruiser", vmax: 27, boost: 37, accel: 4.6, lock: 0.5 },
+  { id: "hatch", label: "Hatchback", blurb: "Nippy in town", vmax: 25, boost: 34, accel: 5.2, lock: 0.62 },
+  { id: "suv", label: "SUV", blurb: "High seat, heavy", vmax: 25, boost: 34, accel: 4.2, lock: 0.45 },
 ];
+export const CAR_PAINTS = ["#b9bcc0", "#f26a12", "#c8102e", "#1d1f22", "#1f5fbf", "#f6f6f2", "#2f8f5b", "#f2c230", "#7a3fa0", "#8e4a26", "#2fa3a0", "#e85d9a"];
+export const CAR_RIMS = ["#b08a52", "#2a2a2c", "#d9d9d9", "#c8102e"];
+export const CAR_TRIMS = ["#141518", "#d9d9d9", "#c8102e", "#b08a52"];
+const CAR_KEY = "urbanpulse:car";
+function loadCar(): CarConfig {
+  const def: CarConfig = { model: "coupe", paint: CAR_PAINTS[0], rim: CAR_RIMS[0], trim: CAR_TRIMS[0], wing: true };
+  try {
+    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(CAR_KEY) : null;
+    if (raw) return { ...def, ...JSON.parse(raw) };
+  } catch {
+    /* storage unavailable */
+  }
+  return def;
+}
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -433,6 +458,7 @@ export class Ride {
   private steer = 0;
   private vy = 0;
   private throttle = 0;
+  private liftT = 0;
   private onGround = true;
   private crashT = 0;
   private bumpT = 0;
@@ -455,7 +481,6 @@ export class Ride {
   private garage = new Map<"car" | "bike", { obj: THREE.Group; pos: THREE.Vector3; yaw: number; spin: THREE.Object3D[]; front: THREE.Object3D[] }>();
   private spin: THREE.Object3D[] = [];
   private frontWheels: THREE.Object3D[] = [];
-  private paint = 0;
   private actT = 0;
   private actState: AvatarState = "idle";
   /** True while standing on the basketball court (shows the Shoot button). */
@@ -586,6 +611,7 @@ export class Ride {
       if (k === "e" || k === "f") return this.enterOrExit();
       if (k === "q" && this.mode === "walk") return this.shoot();
       if (k === "p" && this.mode === "car") return this.repaint();
+      if (k === "r" && this.mode === "walk") return this.toggleRun();
       if (this.mode === "walk" && ["1", "2", "3", "4"].includes(k)) return this.act(({ "1": "wave", "2": "dance", "3": "sit", "4": "phone" } as const)[k as "1"]);
       if (k === "m") {
         this.sound.muted = !this.sound.muted;
@@ -648,11 +674,19 @@ export class Ride {
     this.spin = [];
     this.frontWheels = [];
     if (this.mode === "car") {
-      const [paint, rim] = PAINTS[this.paint % PAINTS.length];
-      const car = supercar(paint, rim);
-      this.obj.add(car.group);
-      this.spin = car.wheels;
-      this.frontWheels = car.front;
+      const c = this.car;
+      if (c.model === "coupe") {
+        const car = supercar(c.paint, c.rim, c.trim, { wing: c.wing });
+        this.obj.add(car.group);
+        this.spin = car.wheels;
+        this.frontWheels = car.front;
+      } else {
+        const geo = buildVehicle(c.model);
+        const body = new THREE.Mesh(geo.body, new THREE.MeshPhysicalMaterial({ vertexColors: true, color: c.paint, roughness: 0.3, metalness: 0.45, clearcoat: 0.8, clearcoatRoughness: 0.1 }));
+        body.castShadow = true;
+        const lights = new THREE.Mesh(geo.lights, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+        this.obj.add(body, lights);
+      }
       const cabin = new THREE.Mesh(carCabin(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }));
       cabin.position.set(0, 0.1, 0.05);
       cabin.scale.x = 0.95;
@@ -694,14 +728,65 @@ export class Ride {
     return this.avatar;
   }
 
+  /** Your car: model, paint, wheels, trim and wing (kept between visits). */
+  car: CarConfig = loadCar();
+  get carModel() {
+    return CAR_MODELS.find((m) => m.id === this.car.model) ?? CAR_MODELS[0];
+  }
+
+  /** Change the car; rebuilds it in place whether you're driving it or it's parked. */
+  setCar(patch: Partial<CarConfig>) {
+    this.car = { ...this.car, ...patch };
+    try {
+      localStorage.setItem(CAR_KEY, JSON.stringify(this.car));
+    } catch {
+      /* storage unavailable */
+    }
+    if (this.mode === "car") {
+      const pos = this.pos.clone(), yaw = this.yaw, v = this.v;
+      this.removeObj();
+      this.makeRoadVehicle();
+      this.pos.copy(pos);
+      this.yaw = yaw;
+      this.v = v;
+      this.obj!.position.copy(pos);
+      this.obj!.rotation.set(0, yaw, 0);
+    } else {
+      const g = this.garage.get("car");
+      if (g) {
+        g.obj.removeFromParent();
+        this.garage.delete("car");
+        const keep = { obj: this.obj, wheel: this.wheel, spin: this.spin, front: this.frontWheels };
+        this.park("car", g.pos.x, g.pos.z, g.yaw);
+        Object.assign(this, { obj: keep.obj, wheel: keep.wheel, spin: keep.spin, frontWheels: keep.front });
+        if (this.mode === "walk" && this.avatar) this.placeWalkerKeep();
+      }
+    }
+    this.hud.status = `${this.carModel.label} · ready`;
+    this.onChange?.();
+  }
+
+  private placeWalkerKeep() {
+    const a = this.avatar!;
+    if (!a.root.parent) {
+      this.engine.scene.add(a.root);
+      a.root.position.copy(this.pos);
+      a.root.rotation.set(0, this.yaw, 0);
+    }
+  }
+
+  /** P: next paint colour. */
   private repaint() {
-    this.paint++;
-    const pos = this.pos.clone(), yaw = this.yaw, v = this.v;
-    this.removeObj();
-    this.makeRoadVehicle();
-    this.pos.copy(pos);
-    this.yaw = yaw;
-    this.v = v;
+    const i = CAR_PAINTS.indexOf(this.car.paint);
+    this.setCar({ paint: CAR_PAINTS[(i + 1) % CAR_PAINTS.length] });
+  }
+
+  /** Walk ↔ run. */
+  runMode = false;
+  toggleRun() {
+    this.runMode = !this.runMode;
+    this.hud.status = this.runMode ? "Run mode on — Shift to sprint, R to walk" : "Walking — R to run";
+    this.onChange?.();
   }
 
   /** Q on the basketball court: take a shot. */
@@ -747,7 +832,7 @@ export class Ride {
       this.emote = null;
       this.seat();
       this.sound.start();
-      this.hud.status = this.mode === "car" ? "In the coupé — W to drive · E to get out" : "On the bike — W to ride · E to get off";
+      this.hud.status = this.mode === "car" ? `In your ${this.carModel.label.toLowerCase()} — W to drive · E to get out` : "On the bike — W to ride · E to get off";
       this.onChange?.();
     } else if (this.mode === "car" || this.mode === "bike") {
       if (Math.abs(this.v) > 4) {
@@ -854,7 +939,8 @@ export class Ride {
       this.yaw = Math.PI / 2; // east along the runway
       const p = idx.probe(this.pos.x, this.pos.z, 6);
       this.pos.y = Number.isFinite(p.ground) ? p.ground : RUNWAY.y;
-      this.hud.status = "Runway 09 · hold W — she lifts off by herself";
+      this.throttle = 0.35;
+      this.hud.status = "Runway 09 · hold W for full power — she lifts off and climbs by herself";
     } else if (this.mode === "boat") {
       this.obj = new THREE.Group();
       const boat = new THREE.Mesh(boatGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.1 }));
@@ -906,7 +992,7 @@ export class Ride {
 
   private drive(dt: number) {
     const idx = this.index!;
-    const spec = ROAD[this.mode as "car" | "bike"];
+    const spec = this.mode === "car" ? { ...ROAD.car, ...this.carModel } : ROAD.bike;
     const thr = THREE.MathUtils.clamp(this.key("w", "arrowup") - this.key("s", "arrowdown") + this.touch.throttle, -1, 1);
     const st = THREE.MathUtils.clamp(this.key("d", "arrowright") - this.key("a", "arrowleft") + this.touch.steer, -1, 1);
     const boost = this.keys.has("shift");
@@ -988,13 +1074,15 @@ export class Ride {
     const a = this.ensureAvatar();
     const fIn = THREE.MathUtils.clamp(this.key("w", "arrowup") - this.key("s", "arrowdown") + this.touch.throttle, -1, 1);
     const sIn = THREE.MathUtils.clamp(this.key("d", "arrowright") - this.key("a", "arrowleft") + this.touch.steer, -1, 1);
-    const run = this.keys.has("shift") || this.touch.pitch > 0;
+    // R toggles run mode; Shift sprints (from walking or running).
+    const sprint = this.keys.has("shift") || this.touch.pitch > 0;
+    const pace = sprint ? (this.runMode ? 7.4 : 5.6) : this.runMode ? 4.4 : 1.75;
     // Move relative to the camera; the character turns to face where it's going.
     const base = this.camYaw + this.look.yaw;
     let mx = Math.sin(base) * fIn - Math.cos(base) * sIn;
     let mz = Math.cos(base) * fIn + Math.sin(base) * sIn;
     const mag = Math.hypot(mx, mz);
-    const target = mag > 0.01 ? (run ? 5.6 : 1.75) * Math.min(1, mag) : 0;
+    const target = mag > 0.01 ? pace * Math.min(1, mag) : 0;
     if (mag > 0.01) {
       mx /= mag;
       mz /= mag;
@@ -1066,10 +1154,10 @@ export class Ride {
     }
     this.traffic.player = { x: this.pos.x, z: this.pos.z, r: 0.6, v: this.v, yaw: this.yaw };
     this.hud.speed = this.v * 3.6;
-    this.hud.gear = state === "run" ? "RUN" : state === "walk" ? "WALK" : state.toUpperCase();
+    this.hud.gear = state === "run" ? (this.v > 6.5 ? "SPRINT" : "RUN") : state === "walk" ? "WALK" : state === "idle" && this.runMode ? "RUN MODE" : state.toUpperCase();
     this.nameClock -= dt;
     const gameLine = games.status(this.pos.x, this.pos.z);
-    if (this.nearby) this.hud.status = this.nearby === "car" ? "Press E to drive the coupé" : "Press E to ride the bike";
+    if (this.nearby) this.hud.status = this.nearby === "car" ? `Press E to drive your ${this.carModel.label.toLowerCase()}` : "Press E to ride the bike";
     else if (gameLine && this.actT <= 0) this.hud.status = gameLine;
     else if (this.nameClock <= 0 && this.actT <= 0) {
       this.nameClock = 0.5;
@@ -1149,36 +1237,52 @@ export class Ride {
       return;
     }
     const dThr = this.key("w") - this.key("s") + this.touch.throttle;
-    this.throttle = THREE.MathUtils.clamp(this.throttle + dThr * dt * 0.9, 0, 1);
-    const pitchIn = THREE.MathUtils.clamp(this.key("arrowup") - this.key("arrowdown") + this.touch.pitch, -1, 1);
+    this.throttle = THREE.MathUtils.clamp(this.throttle + dThr * dt * 1.4, 0, 1);
+    // Climb: ↑ or Space. Dive: ↓ or X.
+    const pitchIn = THREE.MathUtils.clamp(this.key("arrowup", " ") - this.key("arrowdown", "x") + this.touch.pitch, -1, 1);
     const bankIn = THREE.MathUtils.clamp(this.key("d", "arrowright") - this.key("a", "arrowleft") + this.touch.steer, -1, 1);
     const boost = this.keys.has("shift") ? 1.25 : 1;
     // Speed: thrust against drag, slowed by climbing.
     const target = (16 + this.throttle * 64) * boost;
-    this.v += (target - this.v) * (this.onGround ? 0.28 : 0.35) * dt - Math.sin(this.pitch) * 9.8 * 0.5 * dt;
+    this.v += (target - this.v) * (this.onGround ? 0.5 : 0.35) * dt - Math.sin(this.pitch) * 9.8 * 0.5 * dt;
+    this.liftT += dt;
     if (this.onGround) {
       this.v = Math.max(0, this.v - (this.throttle < 0.05 ? 6 : 0) * dt);
       this.roll += (0 - this.roll) * Math.min(1, dt * 5);
       this.yaw -= bankIn * 0.5 * Math.min(1, this.v / 8) * dt;
-      // She rotates on her own at about 110 km/h (hold ↓ to stay on the ground).
-      const want = this.v > 29 && pitchIn >= 0 ? 0.16 + pitchIn * 0.08 : 0;
-      this.pitch += (want - this.pitch) * Math.min(1, dt * 1.5);
-      if (this.v > 31 && this.pitch > 0.1) {
+      // She rotates on her own at about 95 km/h (hold ↓ to stay on the ground).
+      const want = this.v > 24 && pitchIn >= 0 ? 0.2 + pitchIn * 0.08 : 0;
+      this.pitch += (want - this.pitch) * Math.min(1, dt * 3);
+      const liftOff = () => {
         this.onGround = false;
-        this.vy = 2;
-        this.hud.status = "Airborne — ↑/↓ climb or dive, A/D turn";
-      }
+        this.vy = 3;
+        this.liftT = 0;
+        this.pitch = Math.max(this.pitch, 0.18);
+        this.hud.status = "Airborne — climbing out. ↑/Space climb, ↓/X dive, A/D turn";
+      };
+      if (this.v > 26 && this.pitch > 0.12) liftOff();
       const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
       const next = this.pos.clone().addScaledVector(fwd, this.v * dt);
       const p = idx.probe(next.x, next.z, this.pos.y + 1);
-      if (p.solid > this.pos.y + 1.5 || !Number.isFinite(p.ground)) this.v = 0;
-      else this.pos.set(next.x, p.ground, next.z);
-      if (this.v > 5 && this.v < 29) this.hud.status = `Rolling · ${Math.round(this.v * 3.6)} km/h — lift-off at 110`;
+      if (!this.onGround) {
+        // already lifted off this frame
+      } else if (!Number.isFinite(p.ground) || p.solid > this.pos.y + 1.5) {
+        // End of the runway (or an obstacle): fast enough → pull up; otherwise stop.
+        if (this.v > 20 && pitchIn >= 0) liftOff();
+        else {
+          this.v = 0;
+          this.hud.status = "End of the runway — S to stop, then turn round with A/D";
+        }
+      } else this.pos.set(next.x, p.ground, next.z);
+      if (this.onGround && this.v > 5 && this.v < 26) this.hud.status = `Rolling · ${Math.round(this.v * 3.6)} km/h — lift-off at 95`;
     } else {
       // Bank to turn (with a touch of rudder), pitch to climb or dive; it levels itself when you let go.
       this.roll += (bankIn * 0.75 - this.roll) * Math.min(1, dt * 2.2);
-      if (pitchIn) this.pitch = THREE.MathUtils.clamp(this.pitch + pitchIn * 0.6 * dt, -0.6, 0.55);
-      else this.pitch += (0.02 - this.pitch) * Math.min(1, dt * 0.9);
+      // Hands off: she climbs out to a safe height by herself, then levels off.
+      const agl = this.pos.y - Math.max(0, idx.probe(this.pos.x, this.pos.z).ground);
+      const trim = agl < 70 ? 0.17 : agl < 90 ? 0.08 : 0.02;
+      if (pitchIn) this.pitch = THREE.MathUtils.clamp(this.pitch + pitchIn * 0.9 * dt, -0.6, 0.6);
+      else this.pitch += (trim - this.pitch) * Math.min(1, dt * 1.2);
       this.yaw -= ((9.8 * Math.tan(this.roll)) / Math.max(this.v, 18) + bankIn * 0.12) * dt;
       const stall = this.v < 22 ? (22 - this.v) / 22 : 0;
       if (stall > 0) this.pitch -= stall * 0.6 * dt;
@@ -1198,7 +1302,11 @@ export class Ride {
       const p = idx.probe(this.pos.x, this.pos.z);
       const g = Number.isFinite(p.ground) ? p.ground : -Infinity;
       if (Number.isFinite(p.solid) && this.pos.y < p.solid && this.pos.y > g) this.crash();
-      else if (Number.isFinite(g) && this.pos.y <= g + 0.6) {
+      else if (Number.isFinite(g) && this.pos.y <= g + 0.6 && this.liftT < 2.5) {
+        // Just lifted off and sank back a little: keep her in the air.
+        this.pos.y = g + 0.6;
+        this.pitch = Math.max(this.pitch, 0.15);
+      } else if (Number.isFinite(g) && this.pos.y <= g + 0.6) {
         if (this.pitch > -0.25 && Math.abs(this.roll) < 0.4 && this.vy > -8) {
           this.onGround = true;
           this.pos.y = g;
@@ -1373,6 +1481,12 @@ export class Ride {
     cam.rotateY(this.look.yaw);
     cam.rotateX(this.look.pitch);
     if (s.visible && this.view === "cockpit") cam.rotateZ(Math.sin(this.t * 3.1) * 0.006 * Math.min(1, s.v / 6));
+    // Window seat: the carriage rocks gently and jolts over rail joints.
+    if (s.visible && this.view === "window") {
+      const m = Math.min(1, s.v / 8);
+      cam.rotateZ((Math.sin(this.t * 1.7) * 0.004 + Math.sin(this.t * 0.6) * 0.003) * m);
+      cam.position.y += (Math.abs(Math.sin(this.t * 6.5 * Math.max(0.3, m))) > 0.985 ? 0.012 : 0) * m;
+    }
   }
 }
 

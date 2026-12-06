@@ -742,7 +742,7 @@ export class SensorLayer {
     });
   }
 
-  setMode(mode: "overview" | "traffic" | "emergency" | "surveillance" | "environment" | "citizen") {
+  setMode(mode: "overview" | "live" | "traffic" | "emergency" | "surveillance" | "environment" | "citizen") {
     this.cctv.visible = mode === "surveillance" || mode === "traffic" || mode === "overview";
     this.aq.visible = mode === "environment";
     this.pins.visible = mode !== "environment";

@@ -5,6 +5,7 @@ import type { CityEngine, Quality } from "@/lib/city3d/engine";
 import type { Traffic3D } from "@/lib/city3d/traffic3d";
 import type { ScenarioDirector, SensorLayer } from "@/lib/city3d/layers3d";
 import type { CityLife } from "@/lib/city3d/world3d";
+import type { LiveOps } from "@/lib/city3d/live3d";
 import type { PaletteId } from "@/lib/city3d/config";
 
 export interface CityHandles {
@@ -13,6 +14,7 @@ export interface CityHandles {
   scenarios: ScenarioDirector;
   sensors: SensorLayer;
   life: CityLife;
+  live: LiveOps;
 }
 
 const Ctx = createContext<CityHandles | null>(null);
@@ -61,11 +63,12 @@ export function CityView({
     let cleanup: (() => void) | null = null;
     let life: CityLife | null = null;
     (async () => {
-      const [{ CityEngine }, { Traffic3D }, { ScenarioDirector, SensorLayer }, { CityLife }] = await Promise.all([
+      const [{ CityEngine }, { Traffic3D }, { ScenarioDirector, SensorLayer }, { CityLife }, { LiveOps }] = await Promise.all([
         import("@/lib/city3d/engine"),
         import("@/lib/city3d/traffic3d"),
         import("@/lib/city3d/layers3d"),
         import("@/lib/city3d/world3d"),
+        import("@/lib/city3d/live3d"),
       ]);
       if (disposed || !canvasRef.current) return;
       const engine = new CityEngine(canvasRef.current, {
@@ -82,7 +85,8 @@ export function CityView({
           // Open on a slow sweep in from high above.
           // Portrait phones need to stand further back to see the whole island.
           engine.rig.flyTo(-60, -90, window.innerWidth < 768 ? 560 : 330, 0.93, 0.77, 3.2);
-          setHandles({ engine, traffic, scenarios, sensors, life: life! });
+          const live = new LiveOps(engine, traffic, life);
+          setHandles({ engine, traffic, scenarios, sensors, life: life!, live });
         },
       });
       // Click (not drag) on the ground.

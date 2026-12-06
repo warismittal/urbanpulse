@@ -868,7 +868,12 @@ export class Heritage {
    * gates with gold spear-tips, and iron railings on stone piers along the precinct.
    */
   private museumGate(r: Rect, bodyX0: number, gz: number) {
-    const gx = r.x0 + 1.5, D = 2.4, y0 = 0.25;
+    const gx = r.x0 + 1.1, D = 2.4, y0 = 0.25;
+    // The gate is modelled at base size, then scaled up about its foot.
+    const K = 1.25;
+    const arrs = [this.S, this.G, this.P, this.I, this.L, this.M, this.W];
+    const before = arrs.map((a) => a.length);
+    const kids0 = this.group.children.length;
     // Arch wall, turned to face west (−x).
     const wall = this.archWall(13, 11.2, 6.2, 9.2, D);
     wall.rotateY(Math.PI / 2);
@@ -919,7 +924,7 @@ export class Heritage {
     // Wrought-iron gates standing open towards the museum.
     for (const side of [-1, 1]) {
       const parts: [THREE.BufferGeometry, string][] = [];
-      const L = 2.6;
+      const L = 1.9;
       for (let k = 0; k <= 12; k++) {
         const u = (k / 12) * L;
         parts.push([new THREE.BoxGeometry(0.05, 6.6, 0.05).translate(u, 3.3, 0), "#1b1c1e"]);
@@ -932,9 +937,17 @@ export class Heritage {
       const closed = side < 0 ? -Math.PI / 2 : Math.PI / 2;
       this.put(this.P, g, "#ffffff", gx + D / 2, y0, gz + side * 3.1, closed - side * (Math.PI / 2));
     }
+    arrs.forEach((a, n) => {
+      for (let i = before[n]; i < a.length; i++) a[i].translate(-gx, -y0, -gz).scale(K, K, K).translate(gx, y0, gz);
+    });
+    for (let i = kids0; i < this.group.children.length; i++) {
+      const o = this.group.children[i];
+      o.position.set(gx + (o.position.x - gx) * K, y0 + (o.position.y - y0) * K, gz + (o.position.z - gz) * K);
+      o.scale.multiplyScalar(K);
+    }
     // Railings on a stone plinth along the precinct, with piers and gilded finials.
-    const rx = r.x0 + 0.4;
-    for (const [a, b] of [[r.z0 + 1, gz - 6.8], [gz + 6.8, r.z1 - 1]]) {
+    const rx = r.x0 + 0.4, half = 6.8 * K + 0.3;
+    for (const [a, b] of [[r.z0 + 1, gz - half], [gz + half, r.z1 - 1]]) {
       const len = b - a, mid = (a + b) / 2;
       this.box(this.S, 0.6, 0.6, len, rx, y0 + 0.3, mid, STONE2);
       this.box(this.I, 0.06, 0.06, len, rx, y0 + 2.0, mid, "#1b1c1e");
@@ -947,7 +960,7 @@ export class Heritage {
       }
     }
     // Lamps flanking the gate on the pavement, and a door with a pedimented frame on the museum.
-    for (const s of [-1, 1]) lanternLamp(r.x0 - 1.6, gz + s * 7.6, 0.6, 0, this.I, this.L, 5.2);
+    for (const s of [-1, 1]) lanternLamp(r.x0 - 1.8, gz + s * (half + 1.2), 0.6, 0, this.I, this.L, 5.6);
     this.box(this.P, 0.2, 4.6, 2.6, bodyX0 - 0.08, y0 + 2.5, gz, "#3b2a1c");
     for (const s of [-1, 1]) this.column(bodyX0 - 0.6, y0 + 0.4, gz + s * 2.2, 6.2, 0.32);
     this.box(this.S, 1.4, 0.5, 5.6, bodyX0 - 0.6, y0 + 6.85, gz, STONE2);

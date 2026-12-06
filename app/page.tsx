@@ -45,10 +45,11 @@ import { cn, formatAgo } from "@/lib/utils";
 import { useAuth } from "@/lib/auth/auth-context";
 import { canOpen, roleInfo } from "@/lib/auth/roles";
 
-type Mode = "overview" | "traffic" | "emergency" | "surveillance" | "environment" | "citizen";
+type Mode = "overview" | "live" | "traffic" | "emergency" | "surveillance" | "environment" | "citizen";
 
 const MODES: { id: Mode; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: "overview", label: "City", icon: LayoutDashboard },
+  { id: "live", label: "Live", icon: Activity },
   { id: "traffic", label: "Traffic", icon: Car },
   { id: "emergency", label: "Emergency", icon: Flame },
   { id: "surveillance", label: "CCTV", icon: Cctv },
@@ -169,6 +170,8 @@ function ModeSync({ mode }: { mode: Mode }) {
   useEffect(() => {
     if (!h) return;
     h.sensors.setMode(mode);
+    h.live.setVisible(mode === "live");
+    if (mode !== "live") h.live.track(null);
     h.traffic.setHeatVisible(mode === "traffic" || mode === "overview");
     h.traffic.setAIVisible(mode === "traffic");
   }, [h, mode]);
@@ -453,6 +456,7 @@ function SidePanel({
       <div key={mode} className={cn("min-h-0 flex-1 animate-[fadein_.3s_ease-out] overflow-y-auto px-4 py-3", !open && "hidden")}>
         {!h ? <p className="text-[13px] text-muted">The city is loading…</p> : null}
         {h && mode === "overview" ? <OverviewMode /> : null}
+        {h && mode === "live" ? <LiveMode /> : null}
         {h && mode === "traffic" ? <TrafficMode /> : null}
         {h && mode === "emergency" ? <EmergencyMode /> : null}
         {h && mode === "surveillance" ? <CctvMode /> : null}
@@ -520,6 +524,163 @@ function OverviewMode() {
       <FlyList items={PLACES.filter((p) => ["command", "hospital", "police", "fire", "civic", "airport", "station"].includes(p.kind)).map((p) => ({ id: p.id, label: p.name, x: p.x, z: p.z }))} />
       <p className="mt-4 text-[12px] text-muted">{alerts.length} alerts on record. The full KPI dashboard and analytics are one click away.</p>
       <MoreLink href="/overview" label="Open the dashboard" />
+    </div>
+  );
+}
+
+/** Live ops: track vehicles, and watch (and stress-test) the grid, water, bins and car parks. */
+function LiveMode() {
+  const h = useCity3D()!;
+  const L = h.live;
+  const items = L.tracked();
+  const health = L.health();
+  const demand = L.districts.reduce((a, d) => a + d.load, 0);
+  const off = L.districts.filter((d) => !d.up);
+  const tone = (t: "good" | "warn" | "bad") => (t === "bad" ? "text-danger" : t === "warn" ? "text-warning" : "text-success");
+  const bar = (v: number, t: "good" | "warn" | "bad") => (
+    <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+      <div className={cn("h-full rounded-full", t === "bad" ? "bg-danger" : t === "warn" ? "bg-warning" : "bg-success")} style={{ width: `${Math.max(2, Math.min(100, v * 100))}%` }} />
+    </div>
+  );
+  const small = "rounded-control px-2 py-1 text-[11.5px] font-medium hover:bg-black/5 disabled:opacity-40 dark:hover:bg-white/5";
+  return (
+    <div>
+      <div className="grid grid-cols-2 gap-2">
+        <Kpi label="City health" value={`${health}/100`} tone={health > 80 ? "good" : health > 60 ? "warn" : "bad"} />
+        <Kpi label="Grid demand" value={`${Math.round(demand)} MW`} tone={off.length ? "bad" : "good"} />
+        <Kpi label="Rooftop solar" value={`${Math.round(L.solar)} MW`} tone={L.solar > 5 ? "good" : undefined} />
+        <Kpi label="Reservoir" value={`${Math.round(L.reservoir)}%`} tone={L.reservoir < 50 ? "warn" : "good"} />
+      </div>
+
+      <p className="eyebrow mb-1 mt-4">Live tracking</p>
+      {L.following ? (
+        <div className="mb-2 flex items-center justify-between rounded-control bg-primary/10 px-3 py-2 text-[12.5px]">
+          <span className="min-w-0 truncate">
+            Following <b>{items.find((i) => i.id === L.following)?.label ?? "…"}</b>
+          </span>
+          <button className={small} onClick={() => L.track(null)}>
+            Stop
+          </button>
+        </div>
+      ) : (
+        <p className="mb-1 text-[12px] text-muted">Tap a vehicle to follow it with the camera.</p>
+      )}
+      {(["Transit", "Emergency", "Fleet"] as const).map((g) => {
+        const rows = items.filter((i) => i.group === g);
+        if (!rows.length) return g === "Emergency" ? <p key={g} className="px-2 py-1 text-[11.5px] text-muted">No emergency units on a call — start a scenario in Emergency to see them here.</p> : null;
+        return (
+          <ul key={g} className="space-y-0.5">
+            {rows.map((it) => (
+              <li key={it.id}>
+                <button
+                  onClick={() => L.track(L.following === it.id ? null : it.id)}
+                  aria-pressed={L.following === it.id}
+                  className={cn("flex w-full items-center gap-2 rounded-[6px] px-2 py-1.5 text-left text-[13px] hover:bg-black/5 dark:hover:bg-white/5", L.following === it.id && "bg-primary/10")}
+                >
+                  <span aria-hidden className="text-[16px]">{it.icon}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-ink">{it.label}</span>
+                    <span className="block truncate text-[11px] text-muted">{it.info}</span>
+                  </span>
+                  <span className="shrink-0 text-[12px] tabular-nums text-muted">{Math.round(it.speedKmh)} km/h</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        );
+      })}
+
+      <p className="eyebrow mb-1 mt-4">Power grid</p>
+      <ul className="space-y-2">
+        {L.districts.map((d) => {
+          const k = d.load / d.cap;
+          const t = !d.up ? "bad" : k > 0.9 ? "warn" : "good";
+          return (
+            <li key={d.id} className="text-[12.5px]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-ink">{d.name}</span>
+                <span className={cn("tabular-nums", tone(t))}>{d.up ? `${Math.round(d.load)} / ${d.cap} MW` : d.crew ? "Off · crew en route" : d.restoreAt ? "Off · restoring" : "Off"}</span>
+                <button className={small} disabled={!d.up} onClick={() => L.tripSubstation(d.id)}>
+                  Trip
+                </button>
+              </div>
+              {bar(k, t)}
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="mt-4 flex items-center justify-between">
+        <p className="eyebrow">Water network</p>
+        <button className={small} onClick={() => L.injectLeak()}>
+          Burst a main
+        </button>
+      </div>
+      <ul className="space-y-1">
+        {L.zones.map((z) => {
+          const t = z.pressure < 2.2 ? "bad" : z.pressure < 2.8 ? "warn" : "good";
+          return (
+            <li key={z.id} className="flex items-center justify-between gap-2 text-[12.5px]">
+              <button className="truncate text-left text-ink hover:underline" onClick={() => h.engine.rig.flyTo(z.x, z.z, 140, 0.95)}>
+                {z.name}
+              </button>
+              <span className="text-[11px] text-muted">{z.leak ? (z.fixAt ? "repairing" : z.detected ? "leak found · crew out" : "pressure falling") : "normal"}</span>
+              <span className={cn("w-16 text-right tabular-nums", tone(t))}>{z.pressure.toFixed(2)} bar</span>
+            </li>
+          );
+        })}
+      </ul>
+
+      <p className="eyebrow mb-1 mt-4">Smart bins</p>
+      <ul className="space-y-1.5">
+        {L.bins.map((b) => {
+          const t = b.fill > 85 ? "bad" : b.fill > 60 ? "warn" : "good";
+          return (
+            <li key={b.id} className="text-[12.5px]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate text-ink">{b.name}</span>
+                <span className={cn("tabular-nums", tone(t))}>{b.truck ? "truck en route" : `${Math.round(b.fill)}%`}</span>
+                <button className={small} disabled={b.truck} onClick={() => L.collect(b.id)}>
+                  Collect
+                </button>
+              </div>
+              {bar(b.fill / 100, t)}
+            </li>
+          );
+        })}
+      </ul>
+      <Toggle checked={L.autoDispatch} onChange={(v) => (L.autoDispatch = v)} label="Auto-dispatch refuse trucks" hint="Bins over 85% call the nearest truck on their own." />
+
+      <p className="eyebrow mb-1 mt-3">Car parks</p>
+      <ul className="space-y-1.5">
+        {L.lots.map((l) => {
+          const k = l.occ / l.cap;
+          const t = k > 0.92 ? "bad" : k > 0.75 ? "warn" : "good";
+          return (
+            <li key={l.id} className="text-[12.5px]">
+              <div className="flex justify-between">
+                <span className="text-ink">{l.name}</span>
+                <span className={cn("tabular-nums", tone(t))}>{Math.max(0, Math.round(l.cap - l.occ))} free</span>
+              </div>
+              {bar(k, t)}
+            </li>
+          );
+        })}
+      </ul>
+
+      <p className="eyebrow mb-1 mt-4">Control-room log</p>
+      {L.log.length ? (
+        <ul className="space-y-1">
+          {L.log.slice(0, 10).map((e, i) => (
+            <li key={i} className="flex gap-2 text-[12px]">
+              <span className="shrink-0 tabular-nums text-muted">{e.at}</span>
+              <span className={cn(e.tone === "bad" ? "text-danger" : e.tone === "warn" ? "text-warning" : "text-ink")}>{e.text}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-[12px] text-muted">All systems normal. Try tripping a substation or bursting a main.</p>
+      )}
     </div>
   );
 }

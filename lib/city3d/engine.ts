@@ -207,6 +207,14 @@ export class OrbitRig {
     this.tween = { t: 0, dur: seconds ?? THREE.MathUtils.clamp(0.9 + dist / 260, 1, 2.6), from };
   }
 
+  /** Keep the view centred on a moving point (live tracking); k is the catch-up fraction this frame. */
+  follow(x: number, z: number, k: number) {
+    if (this.tween) return;
+    this.goal.target.x += (x - this.goal.target.x) * k;
+    this.goal.target.z += (z - this.goal.target.z) * k;
+    this.clampGoal();
+  }
+
   /** Eased zoom in or out by a factor (buttons, keyboard). */
   zoomBy(f: number) {
     const target = this.goal.target.clone();
