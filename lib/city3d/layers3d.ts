@@ -103,6 +103,12 @@ class Puffs {
 /* ------------------------------------------------------------ scenarios */
 
 export type ScenarioKind3 = "fire" | "flood" | "accident" | "gas" | "earthquake" | "evacuation";
+/** Where a scenario plays out: the old city or New Town across the causeway. */
+export type ScenarioArea = "city" | "newtown";
+
+/** Ideociety Tower A, the tallest homes in New Town. */
+const IDEO_TOWER: Place = { id: "ideo-a", name: "Ideociety · Tower A", kind: "residential", x: 301, z: -152.5, height: 44 };
+const NT_X0 = 78;
 
 export interface ScenarioStatus {
   kind: ScenarioKind3;
@@ -119,6 +125,7 @@ const TIME_SCALE = 6; // scenario seconds per real second
 
 export class ScenarioDirector {
   active: ScenarioKind3 | null = null;
+  area: ScenarioArea = "city";
   status: ScenarioStatus | null = null;
   windFrom = 135; // degrees, wind blowing from the south-east across downtown
   windSpeed = 2.5;
@@ -160,13 +167,17 @@ export class ScenarioDirector {
     this.log.unshift({ t: this.t, text });
   }
 
+  private run = 0;
   private send(kind: Unit3["kind"], label: string, from: Place, to: { x: number; z: number }, onArrive?: () => void) {
-    const u = this.traffic.dispatch(kind, label, from.x, from.z, to.x, to.z, onArrive);
+    // A unit still driving after its scenario was stopped must not report into the next one.
+    const run = this.run;
+    const u = this.traffic.dispatch(kind, label, from.x, from.z, to.x, to.z, onArrive && (() => this.run === run && onArrive()));
     if (u) this.units.push(u);
     return u;
   }
 
   stop() {
+    this.run++;
     for (const c of this.cleanups) c();
     this.cleanups = [];
     for (const p of this.puffs) p.dispose();
@@ -180,20 +191,41 @@ export class ScenarioDirector {
     this.engine.setFlood(0);
   }
 
-  start(kind: ScenarioKind3, opts: { level?: number; x?: number; z?: number } = {}) {
+  start(kind: ScenarioKind3, opts: { level?: number; x?: number; z?: number; area?: ScenarioArea } = {}) {
     this.stop();
     this.active = kind;
+    this.area = opts.area ?? "city";
     this.t = 0;
     const level = opts.level ?? 2;
     const builders: Record<ScenarioKind3, () => void> = {
       fire: () => this.fire(level),
-      flood: () => this.flood(level),
+      flood: () => (this.area === "newtown" ? this.floodNT(level) : this.flood(level)),
       accident: () => this.accident(level),
       gas: () => this.gas(level),
       earthquake: () => this.earthquake(level),
       evacuation: () => this.evacuation(level),
     };
     builders[kind]();
+  }
+
+  private get nt() {
+    return this.area === "newtown";
+  }
+
+  /** The longest-enough road segment whose middle is nearest (x, z). */
+  private edgeNear(x: number, z: number, minLen = 15) {
+    const tr = this.traffic;
+    let best = tr.edges[0], bd = Infinity;
+    for (const e of tr.edges) {
+      if (e.length < minLen) continue;
+      const a = tr.nodes[e.from];
+      const d = Math.hypot(a.x + e.dir.x * e.length * 0.5 - x, a.y + e.dir.y * e.length * 0.5 - z);
+      if (d < bd) {
+        bd = d;
+        best = e;
+      }
+    }
+    return best;
   }
 
   private unitRows() {
@@ -211,7 +243,7 @@ export class ScenarioDirector {
   /* -------------------------------------------------------------- fire */
 
   private fire(level: number) {
-    const b = placeById("apex");
+    const b = this.nt ? IDEO_TOWER : placeById("apex");
     const top = new THREE.Vector3(b.x, b.height * (level === 1 ? 0.45 : level === 2 ? 0.7 : 0.95), b.z);
     const light = new THREE.PointLight("#ff7a1a", 0, 90, 1.6);
     light.position.copy(top).add(new THREE.Vector3(0, 3, 0));
@@ -250,7 +282,7 @@ export class ScenarioDirector {
           { label: "Evacuated", value: `${evacuated} / ${occupants}`, tone: evacuated / occupants > 0.95 ? "good" : "warn" },
           { label: "First response", value: Number.isFinite(attackAt) ? `${(attackAt / 60).toFixed(1)} min` : "—" },
         ],
-        advice: "Residents downwind: shut windows. Keep Airport Road clear for fire tenders.",
+        advice: this.nt ? "Ideociety residents: use the stairs, not lifts, and gather at the clubhouse lawn. Keep the causeway and Ideociety Road clear for fire tenders." : "Residents downwind: shut windows. Keep Airport Road clear for fire tenders.",
       });
     };
   }
@@ -324,11 +356,77 @@ export class ScenarioDirector {
     };
   }
 
+  /* ------------------------------------------ New Town waterlogging */
+
+  /**
+   * Cloudburst over New Town: drains overwhelmed, water ponds on the island's
+   * streets (deepest at the low south-west corner), roads under 30 cm close in
+   * the traffic model and pumps come over the causeway.
+   */
+  private floodNT(level: number) {
+    const peak = level === 1 ? 0.35 : level === 2 ? 0.65 : 1.0;
+    const X0 = 79, X1 = 329, Z0 = -211, Z1 = -9, W = X1 - X0, D = Z1 - Z0;
+    const mat = new THREE.MeshStandardMaterial({ color: "#6f6a52", roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.72, depthWrite: false });
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(W, D, 1, 1), mat);
+    sheet.rotation.x = -Math.PI / 2;
+    sheet.position.set((X0 + X1) / 2, -0.2, (Z0 + Z1) / 2);
+    sheet.renderOrder = 3;
+    this.group.add(sheet);
+    const rain = new Puffs(this.group, 70, this.smokeTex, { color: "#8d9aa6", size: [24, 60], rise: -1.5, drift: new THREE.Vector2(0.6, 0.2), life: 7, spread: 230, opacity: 0.3 });
+    this.puffs.push(rain);
+    const closed = new Set<number>();
+    this.cleanups.push(() => this.traffic.setBlocked([...closed], false));
+    this.say("Cloudburst over New Town: 90 mm in an hour, storm drains surcharging");
+    this.engine.rig.flyTo(200, -105, 340, 0.9);
+    let pumps = false;
+    this.tick = (dt) => {
+      const rise = Math.min(1, this.t / 700);
+      const easing = pumps ? Math.max(0.3, 1 - (this.t - 900) / 1800) : 1;
+      const lvl = 0.08 + peak * rise * easing;
+      sheet.position.y = lvl;
+      sheet.visible = lvl > 0.12;
+      rain.update(dt, new THREE.Vector3(200, 40, -110), this.t < 900 ? 1 : 0);
+      for (const e of this.traffic.edges) {
+        const a = this.traffic.nodes[e.from], b = this.traffic.nodes[e.to];
+        if (a.x < NT_X0 && b.x < NT_X0) continue;
+        // Low-lying streets near the west and south promenades pond first.
+        const mx = a.x + e.dir.x * e.length * 0.5, mz = a.y + e.dir.y * e.length * 0.5;
+        const low = 0.25 * (1 - (mx - X0) / W) + 0.2 * (1 - (mz - Z0) / D);
+        const under = (lvl - 0.08) * (0.35 + 1.4 * low) > 0.3 && mx > X0;
+        if (under && !closed.has(e.id)) {
+          closed.add(e.id);
+          this.traffic.setBlocked([e.id], true);
+          this.say(`${e.name} closed — waterlogged`);
+        } else if (!under && closed.has(e.id) && pumps) {
+          closed.delete(e.id);
+          this.traffic.setBlocked([e.id], false);
+          this.say(`${e.name} reopened`);
+        }
+      }
+      if (this.t > 500 && !pumps) {
+        pumps = true;
+        this.send("fire", "Dewatering pumps", placeById("fire"), { x: 145, z: -169 });
+        this.send("police", "Traffic diversion", placeById("police"), { x: 98, z: -27.5 });
+        this.say("Pumps and diversion units sent over the causeway");
+      }
+      this.setStatus({
+        title: "Waterlogging · New Town",
+        phase: rise < 1 ? "Water rising" : pumps ? "Pumping, level easing" : "Peak",
+        metrics: [
+          { label: "Deepest water", value: `${Math.max(0, (lvl - 0.08) * 0.98).toFixed(2)} m`, tone: lvl > 0.4 ? "bad" : lvl > 0.2 ? "warn" : "good" },
+          { label: "Roads closed", value: String(Math.round(closed.size / 2)), tone: closed.size ? "warn" : "good" },
+          { label: "Shelters open", value: "Litera Grounds, Sports Park" },
+        ],
+        advice: "Stay off waterlogged streets; open manholes are hidden under water. Ground-floor shops: move stock up.",
+      });
+    };
+  }
+
   /* ---------------------------------------------------------- accident */
 
   private accident(level: number) {
     const tr = this.traffic;
-    const e = tr.edges.find((x) => x.name === "Market Street" && x.length > 15) ?? tr.edges[0];
+    const e = this.nt ? this.edgeNear(150, -122) : tr.edges.find((x) => x.name === "Market Street" && x.length > 15) ?? tr.edges[0];
     const twin = tr.edges.find((x) => x.from === e.to && x.to === e.from);
     const block = level >= 2 && twin ? [e.id, twin.id] : [e.id];
     tr.setBlocked(block, true);
@@ -374,7 +472,7 @@ export class ScenarioDirector {
           { label: "Network speed", value: `${s.speedKmh.toFixed(0)} km/h`, tone: s.speedKmh < 15 ? "warn" : "good" },
           { label: "Queued vehicles", value: `${Math.round(s.stoppedPct * 100)}%` },
         ],
-        advice: `Avoid ${e.name}; traffic is being diverted via Civic Lane.`,
+        advice: this.nt ? `Avoid ${e.name}; New Town traffic is being diverted via Litera Road and Alpenrose Street.` : `Avoid ${e.name}; traffic is being diverted via Civic Lane.`,
       });
     };
   }
@@ -382,7 +480,8 @@ export class ScenarioDirector {
   /* --------------------------------------------------------------- gas */
 
   private gas(level: number) {
-    const src = placeById("fuel");
+    const src = this.nt ? placeById("grabito") : placeById("fuel");
+    const what = this.nt ? "LPG" : "chlorine";
     const rate = level === 1 ? 0.5 : level === 2 ? 2 : 6;
     const uniforms = {
       uSource: { value: new THREE.Vector2(src.x, src.z) },
@@ -401,7 +500,7 @@ export class ScenarioDirector {
     this.group.add(plane);
     const haze = new Puffs(this.group, 40, this.smokeTex, { color: "#d8e07a", size: [6, 26], rise: 0.6, drift: this.windVec().multiplyScalar(this.windSpeed * 3), life: 14, spread: 10, opacity: 0.35 });
     this.puffs.push(haze);
-    this.say("Chlorine release at the airport fuel farm; site siren sounded");
+    this.say(this.nt ? "LPG leak at the Grabito cloud kitchen; building evacuated, gas supply isolated at the street valve" : "Chlorine release at the airport fuel farm; site siren sounded");
     this.send("fire", "HAZMAT team", placeById("fire"), { x: src.x - 20, z: src.z + 25 });
     this.send("police", "Cordon unit", placeById("police"), { x: src.x - 30, z: src.z + 40 });
     this.engine.rig.flyTo(src.x - 60, src.z + 70, 300, 0.85);
@@ -417,10 +516,10 @@ export class ScenarioDirector {
       if (this.t > stopAt) this.say("Leak isolated; cloud diluting");
       const reach = Math.min(this.windSpeed * this.t, 2500);
       this.setStatus({
-        title: "Gas leak · Airport fuel farm",
+        title: this.nt ? "Gas leak · Grabito cloud kitchen" : "Gas leak · Airport fuel farm",
         phase: this.t > stopAt ? "Leak isolated" : "Active release",
         metrics: [
-          { label: "Release", value: `${rate} kg/s chlorine`, tone: "bad" },
+          { label: "Release", value: `${rate} kg/s ${what}`, tone: "bad" },
           { label: "Cloud reach", value: `${(reach / 1000).toFixed(2)} km`, tone: reach > 400 ? "bad" : "warn" },
           { label: "Wind", value: `from ${Math.round(this.windFrom)}° at ${this.windSpeed.toFixed(1)} m/s` },
         ],
@@ -434,7 +533,9 @@ export class ScenarioDirector {
   private earthquake(level: number) {
     const mag = level === 1 ? 5.2 : level === 2 ? 6.2 : 7.1;
     this.engine.rig.shakeFor(2 + level * 1.5);
-    const damaged = PLACES.filter((p) => p.kind === "residential" || p.kind === "civic" || p.kind === "station").slice(0, 2 + level * 2);
+    const damaged = this.nt
+      ? [IDEO_TOWER, ...PLACES.filter((p) => p.x > NT_X0 && ["school", "shopping", "hotel", "landmark", "residential"].includes(p.kind) && p.id !== "ideociety")].slice(0, 2 + level * 2)
+      : PLACES.filter((p) => p.kind === "residential" || p.kind === "civic" || p.kind === "station").slice(0, 2 + level * 2);
     const dust = damaged.map((p) => {
       const d = new Puffs(this.group, 24, this.smokeTex, { color: "#b9a88c", size: [6, 22], rise: 2.5, drift: new THREE.Vector2(0.6, 0.4), life: 8, spread: 14, opacity: 0.45 });
       this.puffs.push(d);
@@ -449,7 +550,8 @@ export class ScenarioDirector {
       this.group.add(s);
     }
     this.say(`M ${mag.toFixed(1)} earthquake — strong shaking across the city`);
-    this.engine.rig.flyTo(-40, -90, 360, 0.85);
+    if (this.nt) this.engine.rig.flyTo(205, -110, 380, 0.85);
+    else this.engine.rig.flyTo(-40, -90, 360, 0.85);
     damaged.slice(0, 2).forEach((p, i) => {
       setTimeout(() => this.active === "earthquake" && this.send("fire", `USAR team ${i + 1}`, placeById("fire"), p), 600 + i * 700);
       setTimeout(() => this.active === "earthquake" && this.send("ambulance", `Ambulance ${i + 1}`, placeById("hospital"), p), 900 + i * 700);
@@ -476,7 +578,7 @@ export class ScenarioDirector {
 
   private evacuation(level: number) {
     const tr = this.traffic;
-    const centre = placeById("apex");
+    const centre = this.nt ? IDEO_TOWER : placeById("apex");
     const radius = level === 1 ? 70 : level === 2 ? 110 : 160;
     const ring = new THREE.Mesh(
       new THREE.CylinderGeometry(radius, radius, 30, 64, 1, true),
@@ -604,7 +706,7 @@ export class SensorLayer {
     }
 
     // Air-quality pillars over the monitoring sites.
-    const sites = PLACES.filter((p) => p.kind !== "park").slice(0, 12);
+    const sites = [...PLACES.filter((p) => p.kind !== "park" && p.x < 78).slice(0, 12), ...PLACES.filter((p) => p.x > 78 && p.kind !== "park").slice(0, 6)];
     for (const p of sites) {
       const m = new THREE.Mesh(
         new THREE.CylinderGeometry(3.2, 3.2, 1, 20, 1, true),

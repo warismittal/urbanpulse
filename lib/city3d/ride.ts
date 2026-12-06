@@ -1119,7 +1119,7 @@ export class Ride {
   /** Name of the road under the vehicle (nearest link within a few metres). */
   private roadName() {
     const { x, z } = this.pos;
-    if (x > NEWTOWN.x0 - 36 && z < NEWTOWN.z1 && z > NEWTOWN.z0) return x < NEWTOWN.x0 ? "New Town Causeway" : "New Town";
+    const inNT = x > NEWTOWN.x0 - 36 && z < NEWTOWN.z1 && z > NEWTOWN.z0;
     let best = 9;
     let name = "";
     for (const [a, b] of ROAD_LINKS) {
@@ -1132,6 +1132,7 @@ export class Ride {
         name = ROAD_NAMES[`${a}-${b}`] ?? ROAD_NAMES[`${b}-${a}`] ?? "";
       }
     }
+    if (inNT) return name ? `${name} · New Town` : "New Town";
     return name || "Off the main roads";
   }
 

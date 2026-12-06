@@ -37,7 +37,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { ADVENTURE, BARRAGE, CAMP, CCTV_NODES, CLOCK_TOWER, FAIR, FARM, HOTEL, PALETTES, PLACES, RAIL, ROAD_NODES, RUNWAY } from "@/lib/city3d/config";
 import { formatHour } from "@/lib/city3d/daynight";
-import type { ScenarioKind3 } from "@/lib/city3d/layers3d";
+import type { ScenarioArea, ScenarioKind3 } from "@/lib/city3d/layers3d";
 import { STATIONS, aqiBand, stationReading } from "@/lib/sim/environment";
 import { SCENES, eventLog, startSurveillance } from "@/lib/sim/surveillance";
 import { useCity, useNow } from "@/lib/store/city-store";
@@ -625,8 +625,8 @@ function TrafficMode() {
       <p className="eyebrow mb-1 mt-3">Demand</p>
       <Segmented
         ariaLabel="Traffic level"
-        value={tr.target <= 45 ? "night" : tr.target >= 150 ? "rush" : "day"}
-        onChange={(v) => tr.setTarget(v === "night" ? 40 : v === "rush" ? 180 : 84)}
+        value={tr.target <= 80 ? "night" : tr.target >= 210 ? "rush" : "day"}
+        onChange={(v) => tr.setTarget(v === "night" ? 70 : v === "rush" ? 260 : 150)}
         options={[
           { id: "night", label: "Quiet" },
           { id: "day", label: "Normal" },
@@ -636,7 +636,7 @@ function TrafficMode() {
       <label className="mt-2 block text-[12px] text-muted" htmlFor="fleet3d">
         Vehicles on the island: {tr.target}
       </label>
-      <input id="fleet3d" type="range" min={0} max={220} step={4} value={tr.target} onChange={(e) => tr.setTarget(Number(e.target.value))} className="w-full" />
+      <input id="fleet3d" type="range" min={0} max={320} step={4} value={tr.target} onChange={(e) => tr.setTarget(Number(e.target.value))} className="w-full" />
       <label className="mt-1 block text-[12px] text-muted" htmlFor="speed3d">
         Speed limit: {Math.round(40 * tr.speedLimit)} km/h
       </label>
@@ -697,7 +697,7 @@ function TrafficMode() {
 
 const SCENARIOS: { id: ScenarioKind3; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: "fire", label: "Building fire", icon: Flame },
-  { id: "flood", label: "River flood", icon: Droplets },
+  { id: "flood", label: "Flood", icon: Droplets },
   { id: "accident", label: "Road accident", icon: Car },
   { id: "gas", label: "Gas leak", icon: Factory },
   { id: "earthquake", label: "Earthquake", icon: Activity },
@@ -708,16 +708,28 @@ function EmergencyMode() {
   const h = useCity3D()!;
   const sc = h.scenarios;
   const [level, setLevel] = useState(2);
+  const [area, setArea] = useState<ScenarioArea>("city");
   const { pushAlert } = useCity();
   const { toast } = useToast();
   const st = sc.status;
   return (
     <div>
+      <div className="mb-2">
+        <Segmented
+          ariaLabel="Where"
+          value={area}
+          onChange={(v) => setArea(v as ScenarioArea)}
+          options={[
+            { id: "city", label: "Old city" },
+            { id: "newtown", label: "New Town" },
+          ]}
+        />
+      </div>
       <div className="grid grid-cols-3 gap-1.5">
         {SCENARIOS.map((s) => (
           <button
             key={s.id}
-            onClick={() => sc.start(s.id, { level })}
+            onClick={() => sc.start(s.id, { level, area })}
             className={cn("flex flex-col items-center gap-1 rounded-control border px-1 py-2 text-[11px] transition-colors", sc.active === s.id ? "border-danger bg-danger-soft text-danger" : "border-black/10 text-ink hover:bg-black/5 dark:border-white/10 dark:hover:bg-white/5")}
           >
             <s.icon className="h-4 w-4" />
@@ -790,7 +802,7 @@ function EmergencyMode() {
           </Button>
         </div>
       ) : (
-        <p className="mt-3 text-[12px] text-muted">Pick a scenario. Responders drive the real roads, signals turn green ahead of them, and flooded or blocked roads close in the traffic model.</p>
+        <p className="mt-3 text-[12px] text-muted">Pick where and a scenario. Responders drive the real roads (over the causeway for New Town), signals turn green ahead of them, and flooded or blocked roads close in the traffic model.</p>
       )}
       <MoreLink href="/emergency" label="Detailed scenario models and timelines" />
     </div>

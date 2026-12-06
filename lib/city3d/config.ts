@@ -211,6 +211,45 @@ export const ROAD_NAMES: Record<string, string> = {
   "7-11": "Riverside Lane", "7-10": "Riverside Lane", "15-17": "Station Road", "19-17": "Station Road", "17-20": "Station Road",
 };
 
+/* ------------------------------------------------- New Town street grid */
+
+/**
+ * New Town's streets join the road graph: a 5 × 4 grid of avenues reached
+ * over the causeway from the east end of Market Street (node 16). Avenues 2
+ * and 3 stop at the museum between Gallery Road and Café Row. The east ends of
+ * the avenues and two southern lanes lead into car parks, so they work as
+ * gates where trips begin and end, like the edges of the old city.
+ */
+export const NT_NODE0 = ROAD_NODES.length;
+const NT_X = [98, 145, 192, 239, 286];
+const NT_Z = [-27.5, -75, -122, -169];
+const NT_AVENUES = ["Causeway Avenue", "Litera Road", "Museum Avenue", "Alpenrose Street"];
+const NT_STREETS = ["Park Street", "School Lane", "Gallery Road", "Café Row", "Ideociety Road"];
+/** New Town junction index for street column i (0–4, west→east) and avenue row j (0–3, causeway→south). */
+export const ntNode = (i: number, j: number) => NT_NODE0 + j * 5 + i;
+/** Car-park gates at the avenue ends (east) and two southern lanes. */
+export const NT_GATES: number[] = [];
+(() => {
+  for (const z of NT_Z) for (const x of NT_X) ROAD_NODES.push([x, z]);
+  const name = (a: number, b: number, n: string) => {
+    ROAD_LINKS.push([a, b]);
+    ROAD_NAMES[`${a}-${b}`] = n;
+  };
+  name(16, ntNode(0, 0), "New Town Causeway");
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) if (!((j === 1 || j === 2) && i === 2)) name(ntNode(i, j), ntNode(i + 1, j), NT_AVENUES[j]);
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) name(ntNode(i, j), ntNode(i, j + 1), NT_STREETS[i]);
+  for (let j = 0; j < 4; j++) {
+    ROAD_NODES.push([324, NT_Z[j]]);
+    NT_GATES.push(ROAD_NODES.length - 1);
+    name(ntNode(4, j), ROAD_NODES.length - 1, NT_AVENUES[j]);
+  }
+  for (const i of [1, 3]) {
+    ROAD_NODES.push([NT_X[i], -206]);
+    NT_GATES.push(ROAD_NODES.length - 1);
+    name(ntNode(i, 3), ROAD_NODES.length - 1, NT_STREETS[i]);
+  }
+})();
+
 /* --------------------------------------------------------------- places */
 
 export interface Place {
@@ -240,6 +279,8 @@ export const PLACES: Place[] = [
   { id: "shelter-forest", name: "Forest Lodge Relief Shelter", kind: "shelter", x: -209, z: 6, height: 7 },
   { id: "shelter-hall", name: "Community Hall Shelter", kind: "shelter", x: -183.5, z: 6, height: 11 },
   { id: "shelter-school", name: "Riverside School Shelter", kind: "shelter", x: -20.5, z: 0, height: 10 },
+  { id: "shelter-litera", name: "Litera Grounds Relief Shelter", kind: "shelter", x: 128, z: -141, height: 8 },
+  { id: "shelter-sports", name: "Sports Park Relief Camp", kind: "shelter", x: 160, z: -86, height: 6 },
   { id: "park", name: "Forest Park", kind: "park", x: -205, z: -100, height: 10 },
   { id: "fair", name: "Riverside Fair", kind: "park", x: -49, z: 7, height: 16 },
   { id: "adventure", name: "Adventure Zone", kind: "park", x: -160, z: -105, height: 42 },
@@ -264,7 +305,7 @@ export const PLACES: Place[] = [
   { id: "veloce", name: "Veloce Motors", kind: "shopping", x: 262.5, z: -190.5, height: 7 },
   { id: "varwix", name: "VARWIX", kind: "landmark", x: 313, z: -51, height: 34 },
   { id: "grabito", name: "Grabito HQ", kind: "landmark", x: 311, z: -98.5, height: 26 },
-  { id: "ideociety", name: "Ideociety", kind: "residential", x: 308, z: -160, height: 46 },
+  { id: "ideociety", name: "Ideociety", kind: "residential", x: 308, z: -146, height: 46 },
 ];
 
 export const placeById = (id: string) => PLACES.find((p) => p.id === id)!;
@@ -314,5 +355,10 @@ export const CCTV_NODES: { node: number; name: string }[] = [
   { node: 12, name: "Harbour Dr × Market St" },
   { node: 14, name: "Forest Rd × Bridge" },
   { node: 17, name: "Station Rd junction" },
+  { node: ntNode(0, 0), name: "Causeway Ave × Park St" },
+  { node: ntNode(2, 0), name: "Causeway Ave × Gallery Rd" },
+  { node: ntNode(1, 2), name: "Museum Ave × School Ln" },
+  { node: ntNode(3, 2), name: "Museum Ave × Café Row" },
+  { node: ntNode(4, 3), name: "Alpenrose St × Ideociety Rd" },
   { node: 10, name: "Bridge east end" },
 ];

@@ -23,7 +23,7 @@
  * Left-hand traffic, as in India.
  */
 import * as THREE from "three";
-import { ROAD_LINKS, ROAD_NAMES, ROAD_NODES } from "./config";
+import { NT_GATES, NT_NODE0, ROAD_LINKS, ROAD_NAMES, ROAD_NODES } from "./config";
 import type { CityEngine } from "./engine";
 import { buildVehicle, pickVehicle, VEHICLES, type VehicleSpec, type VehicleType } from "./vehicles";
 
@@ -160,7 +160,7 @@ export class Traffic3D {
   preempt: number[] = [];
   adaptive = true;
   priorityEnabled = true;
-  target = 84;
+  target = 150;
   /** Speed-limit factor applied to every civilian vehicle (0.5–1.3). */
   speedLimit = 1;
   /** Fixed-time cycle (s per phase) when adaptive signals are off; also the adaptive maximum green. */
@@ -245,6 +245,8 @@ export class Traffic3D {
         pts.push([a.x + e.dir.x * s, a.y + e.dir.y * s]);
       }
       e.heights = engine.roadHeights(pts);
+      // New Town's streets are built after the traffic model, at the island's deck height.
+      if (e.from >= NT_NODE0 && e.to >= NT_NODE0) e.heights = e.heights.map(() => 0.08);
     }
     // Pull stop lines back until a waiting car is clear of every other path through the junction.
     for (let iter = 0; iter < 8; iter++) {
@@ -616,7 +618,9 @@ export class Traffic3D {
     const keep = replan && c.route ? c.route[c.route.length - 1] : -1;
     let goalNode = keep >= 0 && this.deadEnd[this.edges[keep].to] ? this.edges[keep].to : -1;
     if (goalNode < 0) {
-      const w = exits.map((x) => this.gateWeight(x));
+      // Most trips stay on their own side of the causeway (New Town is a district, not a through route).
+      const here = e.to >= NT_NODE0;
+      const w = exits.map((x) => this.gateWeight(x) * ((x >= NT_NODE0) === here ? 1 : 0.3));
       let r = Math.random() * w.reduce((a, b) => a + b, 0);
       goalNode = exits[exits.length - 1];
       for (let i = 0; i < exits.length; i++) if ((r -= w[i]) <= 0) {
@@ -637,6 +641,7 @@ export class Traffic3D {
   /** Share of trips that start or end at a map gate: the forest road over the single-lane river bridge carries less. */
   private gateWeight(node: number) {
     const x = this.nodes[node].x;
+    if (NT_GATES.includes(node)) return 0.3;
     return x < -150 ? 0.35 : 1;
   }
 
