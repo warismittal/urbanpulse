@@ -194,7 +194,7 @@ export class NewTown {
     this.meshes.push(...this.amenities.meshes);
     // Heritage quarter (third column of blocks and the eastern street) and the park statue.
     const museum = { x0: blocks[9][0], x1: blocks[9][1], z0: blocks[9][2], z1: blocks[11][3] };
-    this.heritage = new Heritage(B, { museum, townhall: R(8), cafes: R(15), square: R(14), shops: R(13), showroom: R(12), park: R(2), ideoClub: R(16), ideoTowers: R(17), grabito: R(18), varwix: R(19) });
+    this.heritage = new Heritage(B, { museum, swiss: R(8), cafes: R(15), square: R(14), shops: R(13), showroom: R(12), park: R(2), ideoClub: R(16), ideoTowers: R(17), grabito: R(18), varwix: R(19) });
     this.group.add(this.heritage.group);
     this.meshes.push(...this.heritage.meshes);
 

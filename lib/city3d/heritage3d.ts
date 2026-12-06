@@ -1,19 +1,19 @@
 /**
- * New Town's heritage quarter, east of the original grid: a domed basilica, a
- * colonnaded Hall of Heroes with a portico and pediment, a marble rotunda
- * under a green copper dome ringed with statues, and a Gothic town hall with a
- * clock tower whose hands keep the city's time. Along the eastern street:
- * café terraces with striped awnings and red arched doors, a lantern square
- * with red telephone booths, and a sports-car showroom. Also the bronze
- * statue at the heart of Central Park ("Admin Annoyance Terminal") and the
- * district's cast-iron lantern street lamps.
+ * New Town's heritage quarter, east of the original grid: the New Town Museum
+ * (one giant domed monument with a west triumphal gate facing the school
+ * side), a Swiss old-town corner (chalet restaurant, Bern-style arcaded
+ * townhouses, column fountain), café terraces with striped awnings, a lantern
+ * square with red telephone booths and a sports-car showroom. East of that,
+ * the VARWIX office campus with its car park, Grabito HQ and the Ideociety
+ * residential society. Also the bronze statue at the heart of Central Park
+ * ("Admin Annoyance Terminal") and the district's cast-iron lantern lamps.
  */
 import * as THREE from "three";
 import { Avatar } from "./avatar3d";
 import type { MatBatch, Rect } from "./amenities3d";
 import { at, canvasTexture, person, tint, type Part, vmat } from "./parts";
 import { supercar } from "./supercar";
-import { mergeParts } from "./vehicles";
+import { buildVehicle, mergeParts } from "./vehicles";
 
 type Draw = (c: CanvasRenderingContext2D, w: number, h: number) => void;
 
@@ -123,49 +123,6 @@ const plaque: Draw = (c, w, h) => {
   c.fillText("ADMIN ANNOYANCE TERMINAL", cx, py + ph * 0.54);
 };
 
-const clockFace: Draw = (c, w) => {
-  const r = w / 2;
-  c.fillStyle = "#1f2a24";
-  c.fillRect(0, 0, w, w);
-  c.fillStyle = "#c9a54e";
-  c.beginPath();
-  c.arc(r, r, r * 0.98, 0, Math.PI * 2);
-  c.fill();
-  c.fillStyle = "#f4efe0";
-  c.beginPath();
-  c.arc(r, r, r * 0.86, 0, Math.PI * 2);
-  c.fill();
-  c.strokeStyle = "#2a2a2a";
-  for (let k = 0; k < 60; k++) {
-    const a = (k / 60) * Math.PI * 2;
-    c.lineWidth = k % 5 ? 2 : 5;
-    const r0 = k % 5 ? r * 0.8 : r * 0.74;
-    c.beginPath();
-    c.moveTo(r + Math.sin(a) * r0, r - Math.cos(a) * r0);
-    c.lineTo(r + Math.sin(a) * r * 0.84, r - Math.cos(a) * r * 0.84);
-    c.stroke();
-  }
-  const roman = ["XII", "I", "II", "III", "IIII", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
-  c.fillStyle = "#1d1d1d";
-  c.textAlign = "center";
-  c.textBaseline = "middle";
-  c.font = `600 ${r * 0.16}px ${F_SERIF}`;
-  roman.forEach((t, k) => {
-    const a = (k / 12) * Math.PI * 2;
-    c.fillText(t, r + Math.sin(a) * r * 0.6, r - Math.cos(a) * r * 0.6);
-  });
-  // Gothic tracery in the centre.
-  c.strokeStyle = "#b9a36b";
-  c.lineWidth = 3;
-  for (let k = 0; k < 12; k++) {
-    const a = (k / 12) * Math.PI * 2;
-    c.beginPath();
-    c.moveTo(r + Math.sin(a) * r * 0.1, r - Math.cos(a) * r * 0.1);
-    c.lineTo(r + Math.sin(a) * r * 0.45, r - Math.cos(a) * r * 0.45);
-    c.stroke();
-  }
-};
-
 function chalkboard(title: string, lines: string[]): Draw {
   return (c, w, h) => {
     c.fillStyle = "#6b4a2e";
@@ -243,7 +200,7 @@ export function lanternLamp(x: number, z: number, ox: number, oz: number, iron: 
 
 export interface HeritageBlocks {
   museum: Rect;
-  townhall: Rect;
+  swiss: Rect;
   varwix: Rect;
   grabito: Rect;
   ideoTowers: Rect;
@@ -271,12 +228,14 @@ export class Heritage {
   private clocks: { hour: THREE.Object3D; minute: THREE.Object3D }[] = [];
   private jets: THREE.Mesh[] = [];
   private turntables: THREE.Object3D[] = [];
+  private movers: { obj: THREE.Object3D; path: [number, number][]; s: number; speed: number; lens?: number[]; total?: number; d?: number }[] = [];
+  private lastT = -1;
   private spot: THREE.SpotLight;
   private glassMat = new THREE.MeshPhysicalMaterial({ color: "#cfe6ee", roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
 
   constructor(private B: MatBatch, r: HeritageBlocks) {
     this.museum(r.museum);
-    this.townhall(r.townhall);
+    this.swiss(r.swiss);
     this.varwix(r.varwix);
     this.grabito(r.grabito);
     this.ideoTowers(r.ideoTowers);
@@ -455,9 +414,10 @@ export class Heritage {
    * copper domes over the galleries and a rounded apse at the back.
    */
   private museum(r: Rect) {
-    const cx = (r.x0 + r.x1) / 2;
-    this.B.box("m_pavement", r.x1 - r.x0, 0.3, r.z1 - r.z0, cx, 0.1, (r.z0 + r.z1) / 2);
-    const H = 16, W = 25;
+    // The body sits 2 m east of the block's centre to leave room for the west gate.
+    const cx = (r.x0 + r.x1) / 2 + 2, GZ = -122;
+    this.B.box("m_pavement", r.x1 - r.x0, 0.3, r.z1 - r.z0, (r.x0 + r.x1) / 2, 0.1, (r.z0 + r.z1) / 2);
+    const H = 16, W = 24;
     const fz = r.z1 - 9, bz = r.z0 + 9, L = fz - bz, mz = (fz + bz) / 2;
     // Long body with two storeys of arched windows, pilasters and a rooftop balustrade with statues.
     this.box(this.S, W, H, L, cx, H / 2 + 0.25, mz, STONE);
@@ -466,8 +426,9 @@ export class Heritage {
     this.box(this.S, W + 0.4, 0.3, L + 0.4, cx, 7.8, mz, STONE2);
     for (const s of [-1, 1]) {
       for (let z = bz + 3; z <= fz - 3; z += 4.5) {
-        this.box(this.S, 0.35, H, 0.7, cx + s * (W / 2 + 0.1), H / 2 + 0.25, z - 2.25, STONE2);
-        this.archWindow(cx + s * (W / 2 + 0.02), 1.6, z, s * Math.PI / 2, 1.5, 4.2);
+        const door = s < 0 && Math.abs(z - GZ) < 3.6;
+        if (!(s < 0 && Math.abs(z - 2.25 - GZ) < 3)) this.box(this.S, 0.35, H, 0.7, cx + s * (W / 2 + 0.1), H / 2 + 0.25, z - 2.25, STONE2);
+        if (!door) this.archWindow(cx + s * (W / 2 + 0.02), 1.6, z, s * Math.PI / 2, 1.5, 4.2);
         this.archWindow(cx + s * (W / 2 + 0.02), 9.0, z, s * Math.PI / 2, 1.6, 4.8);
       }
       this.straightBalustrade(cx + s * (W / 2 + 0.2), bz, cx + s * (W / 2 + 0.2), fz, H + 1.1);
@@ -553,6 +514,7 @@ export class Heritage {
       this.column(cx + Math.cos(a) * 9.35, 0.6, bz + Math.sin(a) * 9.35, 15.2, 0.34);
       if (k % 2 === 0) this.statuette(cx + Math.cos(a) * 9.2, H + 1.35, bz + Math.sin(a) * 9.2, 1.7);
     }
+    this.museumGate(r, cx - W / 2, GZ);
     // Lamps and benches along the forecourt.
     for (const s of [-1, 1]) for (const lz of [r.z1 - 2.5, fz - 30, fz - 60]) lanternLamp(cx + s * (W / 2 + 1.8), lz, s * -0.6, 0, this.I, this.L, 4.4);
   }
@@ -568,57 +530,6 @@ export class Heritage {
       this.box(this.S, w + 0.18, 0.16, d + 0.18, x, y0 + (f + 1) * fh - 0.05, z, band);
     }
     return y0 + H;
-  }
-
-  /** VARWIX: a black-glass tower with red fins, a stepped crown and a glowing red ring. */
-  private varwix(r: Rect) {
-    const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
-    this.B.box("m_pavement", r.x1 - r.x0, 0.3, r.z1 - r.z0, cx, 0.1, cz);
-    const RED2 = "#d0021b", BLACK = "#121417";
-    this.box(this.W, 22, 7.5, 18, cx, 4.0, cz - 1, "#fff");
-    this.box(this.I, 22.4, 0.5, 18.4, cx, 7.9, cz - 1, BLACK);
-    this.box(this.I, 22.4, 0.4, 18.4, cx, 0.45, cz - 1, BLACK);
-    const tw = 15, floors = 26, fh = 3.4, base = 8.1, top = base + floors * fh;
-    this.box(this.W, tw, floors * fh, tw, cx, base + (floors * fh) / 2, cz - 1, "#fff");
-    for (let f = 0; f <= floors; f += 2) this.box(this.I, tw + 0.3, 0.22, tw + 0.3, cx, base + f * fh, cz - 1, "#2a2d31");
-    for (const s of [-1, 1]) for (const q of [-1, 1]) this.box(this.P, 0.6, floors * fh + 4, 0.6, cx + s * (tw / 2), base + (floors * fh) / 2 + 2, cz - 1 + q * (tw / 2), RED2);
-    for (const s of [-1, 1]) this.box(this.P, 0.4, floors * fh, 0.3, cx + s * 2.5, base + (floors * fh) / 2, cz - 1 + tw / 2 + 0.1, RED2);
-    for (let k = 0; k < 3; k++) this.box(this.I, tw - k * 3, 3, tw - k * 3, cx, top + 1.5 + k * 3, cz - 1, BLACK);
-    this.cyl(this.L, tw / 2 + 0.2, tw / 2 + 0.2, 0.35, cx, top + 0.3, cz - 1, "#fff", 32, true);
-    this.box(this.I, 0.3, 8, 0.3, cx, top + 13, cz - 1, "#c9ccd0");
-    const logo: Draw = (c, w, h) => {
-      c.fillStyle = BLACK;
-      c.fillRect(0, 0, w, h);
-      c.fillStyle = RED2;
-      c.beginPath();
-      c.moveTo(w * 0.05, h * 0.18);
-      c.lineTo(w * 0.12, h * 0.18);
-      c.lineTo(w * 0.16, h * 0.62);
-      c.lineTo(w * 0.2, h * 0.18);
-      c.lineTo(w * 0.27, h * 0.18);
-      c.lineTo(w * 0.19, h * 0.82);
-      c.lineTo(w * 0.13, h * 0.82);
-      c.closePath();
-      c.fill();
-      c.fillStyle = "#ffffff";
-      c.textAlign = "left";
-      c.textBaseline = "middle";
-      c.font = `${h * 0.62}px ${F_CHALK}`;
-      c.fillText("VARWIX", w * 0.32, h * 0.55);
-    };
-    for (const ry of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
-      const d = tw / 2 + 0.02;
-      this.plane(logo, 512, 160, 11, 3.4, cx + Math.sin(ry) * d, top + 4.5, cz - 1 + Math.cos(ry) * d, ry, BLACK, 2.0);
-    }
-    this.plane(logo, 512, 160, 8, 2.5, cx - 11.08, 6.0, cz - 1, -Math.PI / 2, BLACK, 1.6);
-    this.plane(shopName("financial data science · ML platform", BLACK, "#e9e9e9"), 1024, 96, 10, 0.95, cx - 11.08, 3.0, cz - 1, -Math.PI / 2, BLACK, 1.0);
-    // A big red "V" sculpture on the plaza.
-    for (const s of [-1, 1]) {
-      const g = new THREE.BoxGeometry(0.9, 6.5, 0.9);
-      g.rotateZ(s * 0.33);
-      this.P.push(tint(at(g, r.x0 + 6 + s * 1.05, 3.4, r.z1 - 3), RED2));
-    }
-    this.box(this.S, 3.6, 0.4, 2.0, r.x0 + 6, 0.45, r.z1 - 3, "#2a2d31");
   }
 
   /** Grabito HQ: forest-green and cream, orange stripe, a cloud kitchen and a row of delivery scooters. */
@@ -771,95 +682,392 @@ export class Heritage {
     }
   }
 
-  /* ------------------------------------------------- town hall + clock */
+  /* ------------------------------------------------ shared: arched walls */
 
-  private townhall(r: Rect) {
-    const B = this.B;
-    B.box("m_pavement", r.x1 - r.x0, 0.3, r.z1 - r.z0, (r.x0 + r.x1) / 2, 0.1, (r.z0 + r.z1) / 2);
-    const SAND = "#d9c49a", SAND2 = "#c4ad80", SLATE = "#4a4f55";
-    // Gothic hall along the block, buttressed bays and a steep slate roof with pinnacles.
-    const hx0 = r.x0 + 1, hx1 = r.x1 - 9, hz0 = r.z0 + 3, hz1 = r.z1 - 6;
-    const hcx = (hx0 + hx1) / 2, hcz = (hz0 + hz1) / 2, hw = hx1 - hx0, hd = hz1 - hz0, H = 13;
-    this.box(this.S, hw, H, hd, hcx, H / 2 + 0.25, hcz, SAND);
-    this.box(this.S, hw + 0.4, 0.5, hd + 0.4, hcx, H + 0.25, hcz, SAND2);
-    for (let x = hx0 + 1; x <= hx1 - 0.9; x += 2.1) {
-      for (const s of [-1, 1]) {
-        const z = s < 0 ? hz0 : hz1;
-        this.box(this.S, 0.5, H + 1.4, 0.6, x, (H + 1.4) / 2 + 0.25, z + s * 0.3, SAND2);
-        this.cyl(this.S, 0.0, 0.3, 1.6, x, H + 2.4, z + s * 0.3, SAND2, 4);
+  /** A wall slab with a round-arched opening (built standing in XY, extruded along z, centred). */
+  private archWall(w: number, h: number, ow: number, oh: number, d: number) {
+    const s = new THREE.Shape();
+    const r = ow / 2, sy = oh - r;
+    s.moveTo(-w / 2, 0);
+    s.lineTo(-r, 0);
+    s.lineTo(-r, sy);
+    s.absarc(0, sy, r, Math.PI, 0, true);
+    s.lineTo(r, 0);
+    s.lineTo(w / 2, 0);
+    s.lineTo(w / 2, h);
+    s.lineTo(-w / 2, h);
+    s.lineTo(-w / 2, 0);
+    const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 14 });
+    g.translate(0, 0, -d / 2);
+    return g;
+  }
+
+  /** Gable roof: a triangular prism. Ridge along x when alongX, else along z. */
+  private gable(a: Part[], cx: number, cz: number, w: number, d: number, y: number, h: number, alongX: boolean, c: string) {
+    const span = alongX ? d : w, len = alongX ? w : d;
+    const s = new THREE.Shape();
+    s.moveTo(-span / 2, 0);
+    s.lineTo(span / 2, 0);
+    s.lineTo(0, h);
+    s.lineTo(-span / 2, 0);
+    const g = new THREE.ExtrudeGeometry(s, { depth: len, bevelEnabled: false });
+    g.translate(0, 0, -len / 2);
+    if (alongX) g.rotateY(Math.PI / 2);
+    a.push(tint(at(g, cx, y, cz), c));
+  }
+
+  /** Hipped roof over a w × d rectangle. */
+  private hip(a: Part[], cx: number, cz: number, w: number, d: number, y: number, h: number, c: string) {
+    const g = new THREE.ConeGeometry(Math.SQRT1_2, h, 4);
+    g.rotateY(Math.PI / 4);
+    g.scale(w, 1, d);
+    a.push(tint(at(g, cx, y + h / 2, cz), c));
+  }
+
+  /** A window facing +z (rotated by ry) with painted shutters and an optional geranium box. */
+  private swissWindow(x: number, y: number, z: number, ry: number, shutter: string, flowers: boolean) {
+    const g = (w: number, h: number, d: number, ox: number, oy: number, oz: number) => new THREE.BoxGeometry(w, h, d).translate(ox, oy, oz);
+    this.put(this.W, g(0.9, 1.3, 0.08, 0, 0, 0.02), "#fff", x, y, z, ry);
+    this.put(this.P, g(1.1, 1.5, 0.06, 0, 0, 0.0), "#f7f3ea", x, y, z, ry);
+    for (const s of [-1, 1]) this.put(this.P, g(0.42, 1.35, 0.06, s * 0.72, 0, 0.06), shutter, x, y, z, ry);
+    if (flowers) {
+      this.put(this.P, g(1.1, 0.24, 0.3, 0, -0.82, 0.18), "#6b4a2f", x, y, z, ry);
+      this.put(this.P, g(1.05, 0.2, 0.26, 0, -0.62, 0.18), "#d4232f", x, y, z, ry);
+      this.put(this.P, g(1.1, 0.08, 0.3, 0, -0.55, 0.12), "#3c7d32", x, y, z, ry);
+    }
+  }
+
+  /* ------------------------------------------------------ Swiss quarter */
+
+  /**
+   * Where the clock tower stood: a little Swiss old town — an Alpine chalet
+   * restaurant with carved balconies and geraniums, a row of Bern-style
+   * arcaded townhouses in soft pastels with hipped roofs, and a square
+   * with a painted column fountain and Swiss flags.
+   */
+  private swiss(r: Rect) {
+    const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+    this.B.box("m_pavement", r.x1 - r.x0, 0.3, r.z1 - r.z0, cx, 0.1, cz);
+    const y0 = 0.25;
+    // Cobbled lane colour under the arcades and square.
+    this.box(this.S, r.x1 - r.x0 - 1, 0.04, r.z1 - r.z0 - 1, cx, y0 + 0.02, cz, "#cbbfae");
+
+    // --- Chalet "Alpenrose": white plaster base, two log storeys, deep gable roof facing the street.
+    const hx = r.x0 + 7.5, hz = r.z1 - 9.5, CW = 12, CD = 11;
+    const WOOD = "#7a5233", WOOD2 = "#5a3a22", PLASTER = "#f4efe4";
+    this.box(this.S, CW, 3.6, CD, hx, y0 + 1.8, hz, PLASTER);
+    this.box(this.S, CW + 0.2, 0.5, CD + 0.2, hx, y0 + 0.25, hz, "#9b948a");
+    this.box(this.P, CW, 5.8, CD, hx, y0 + 3.6 + 2.9, hz, WOOD);
+    for (let y = y0 + 3.9; y < y0 + 9.3; y += 0.55) this.box(this.P, CW + 0.08, 0.06, CD + 0.08, hx, y, hz, WOOD2);
+    this.gable(this.P, hx, hz, CW + 3.2, CD + 3.4, y0 + 9.4, 4.6, false, "#4d3a2c");
+    this.gable(this.P, hx, hz, CW + 0.2, CD + 0.2, y0 + 9.35, 4.1, false, WOOD);
+    for (const s of [-1, 1]) {
+      // White carved barge boards along the gable edges on the street front.
+      const g = new THREE.BoxGeometry(0.18, 0.35, Math.hypot((CW + 3.2) / 2, 4.6));
+      g.rotateX(Math.PI / 2);
+      g.rotateZ(s * (Math.PI / 2 - Math.atan2(4.6, (CW + 3.2) / 2)));
+      this.P.push(tint(at(g, hx + s * (CW + 3.2) / 4, y0 + 9.4 + 2.3, hz + (CD + 3.4) / 2 + 0.05), "#f2ead8"));
+    }
+    // Ground-floor windows and door, upper-floor shuttered windows.
+    for (const s of [-1, 1]) this.swissWindow(hx + s * 3.6, y0 + 1.9, hz + CD / 2 + 0.01, 0, "#2f6b3a", true);
+    this.box(this.P, 1.7, 2.7, 0.15, hx, y0 + 1.35, hz + CD / 2 + 0.05, "#5a3a22");
+    for (const fy of [y0 + 5.2, y0 + 8.0]) {
+      for (const ox of [-3.8, -1.3, 1.3, 3.8]) this.swissWindow(hx + ox, fy, hz + CD / 2 + 0.01, 0, "#2f6b3a", false);
+      for (const oz of [-3, 0, 3]) this.swissWindow(hx - CW / 2 - 0.01, fy, hz + oz, -Math.PI / 2, "#2f6b3a", false);
+      // Wrap-round balcony with slatted rail and a line of geraniums.
+      const by = fy - 1.45;
+      this.box(this.P, CW + 1.6, 0.18, 1.3, hx, by, hz + CD / 2 + 0.65, WOOD2);
+      this.box(this.P, 1.3, 0.18, CD, hx - CW / 2 - 0.65, by, hz, WOOD2);
+      for (let k = 0; k < 26; k++) this.box(this.P, 0.12, 0.9, 0.05, hx - CW / 2 - 0.75 + k * 0.53, by + 0.5, hz + CD / 2 + 1.27, "#e9dcc0");
+      for (let k = 0; k < 20; k++) this.box(this.P, 0.05, 0.9, 0.12, hx - CW / 2 - 1.27, by + 0.5, hz - CD / 2 + 0.3 + k * 0.53, "#e9dcc0");
+      this.box(this.P, CW + 1.6, 0.1, 0.1, hx, by + 0.98, hz + CD / 2 + 1.27, WOOD2);
+      this.box(this.P, 0.1, 0.1, CD, hx - CW / 2 - 1.27, by + 0.98, hz, WOOD2);
+      this.box(this.P, CW + 1.4, 0.22, 0.3, hx, by + 1.12, hz + CD / 2 + 1.2, "#d4232f");
+      this.box(this.P, 0.3, 0.22, CD - 0.4, hx - CW / 2 - 1.2, by + 1.12, hz, "#d4232f");
+    }
+    this.plane(shopName("ALPENROSE", WOOD2, "#f4e7c8", true), 768, 128, 5.2, 0.9, hx, y0 + 11.4, hz + (CD + 3.4) / 2 - 1.6, 0, WOOD2, 1.4);
+    this.plane(shopName("FONDUE · RACLETTE · RÖSTI", "#2f6b3a", "#ffffff"), 1024, 96, 6.2, 0.6, hx, y0 + 3.25, hz + CD / 2 + 0.05, 0, "#2f6b3a", 1.2);
+    // Café tables on the terrace in front.
+    for (const ox of [-4, 0, 4]) {
+      this.cyl(this.P, 0.5, 0.5, 0.06, hx + ox, y0 + 0.78, hz + CD / 2 + 2.2, "#f4efe4", 12);
+      this.cyl(this.P, 0.05, 0.05, 0.75, hx + ox, y0 + 0.38, hz + CD / 2 + 2.2, "#333", 6);
+      this.cyl(this.P, 0.08, 1.3, 0.5, hx + ox, y0 + 2.5, hz + CD / 2 + 2.2, "#c8231d", 8);
+      this.cyl(this.P, 0.04, 0.04, 2.3, hx + ox, y0 + 1.4, hz + CD / 2 + 2.2, "#ddd", 6);
+    }
+
+    // --- Bern-style arcaded townhouses along the street, in soft pastels.
+    const houses = [
+      { col: "#f3e3b3", sh: "#2f6b3a", roof: "#9c4a2e", floors: 4, sign: "CHOCOLATERIE" },
+      { col: "#d8e6dc", sh: "#8a2c2c", roof: "#8a4128", floors: 5, sign: "UHREN · WATCHES" },
+      { col: "#f2cdbd", sh: "#2b4f7a", roof: "#9c4a2e", floors: 4, sign: "KÄSEREI" },
+    ];
+    const tx0 = r.x0 + 15.6, TWD = (r.x1 - 0.6 - tx0) / 3, front = r.z1 - 1.0, back = r.z1 - 13, FH = 3.1;
+    houses.forEach((h, i) => {
+      const x = tx0 + TWD * (i + 0.5);
+      const top = y0 + 4 + (h.floors - 1) * FH;
+      // Ground floor set back behind the arcade; upper floors carried on arches over the pavement.
+      this.box(this.S, TWD - 0.1, 4, front - 2.6 - back, x, y0 + 2, (front - 2.6 + back) / 2, h.col);
+      this.box(this.S, TWD - 0.1, top - y0 - 4, front - back, x, (y0 + 4 + top) / 2, (front + back) / 2, h.col);
+      this.box(this.S, TWD + 0.1, 0.25, front - back + 0.2, x, top + 0.1, (front + back) / 2, "#e9e1cf");
+      const arch = this.archWall(TWD - 0.1, 4, TWD - 1.5, 3.4, 0.5);
+      this.S.push(tint(at(arch, x, y0, front - 0.25), "#e2d6bf"));
+      this.box(this.W, 2.4, 2.4, 0.06, x, y0 + 1.6, front - 2.58, "#fff");
+      this.plane(shopName(h.sign, "#3b2a1c", "#f4e7c8"), 768, 96, 3.2, 0.42, x, y0 + 3.2, front - 2.56, 0, "#3b2a1c", 1.2);
+      for (let f = 1; f < h.floors; f++) for (const ox of [-0.95, 0.95]) this.swissWindow(x + ox * (TWD / 4.6), y0 + 4 + (f - 1) * FH + 1.6, front + 0.01, 0, h.sh, f % 2 === 1);
+      this.hip(this.M, x, (front + back) / 2, TWD + 0.9, front - back + 1.2, top + 0.2, 5.2, h.roof);
+      // Dormer on the street side.
+      this.box(this.S, 1.3, 1.1, 1.4, x, top + 1.4, front - 1.2, h.col);
+      this.box(this.W, 0.8, 0.7, 0.05, x, top + 1.4, front - 0.48, "#fff");
+      this.gable(this.M, x, front - 1.2, 1.6, 1.8, top + 1.95, 0.7, false, h.roof);
+      // Iron sign bracket.
+      this.box(this.I, 0.06, 0.06, 1.0, x + TWD / 2 - 0.5, y0 + 4.8, front + 0.5, "#222");
+      this.box(this.G, 0.05, 0.55, 0.55, x + TWD / 2 - 0.5, y0 + 4.45, front + 0.8, GOLD);
+    });
+    // Oriel bay on the middle house.
+    const ox = tx0 + TWD * 1.5;
+    this.box(this.S, 2.2, 5.6, 0.9, ox, y0 + 4 + FH + 2.8, front + 0.45, houses[1].col);
+    for (const fy of [y0 + 4 + FH + 1.6, y0 + 4 + 2 * FH + 1.6]) this.box(this.W, 1.6, 1.3, 0.05, ox, fy, front + 0.91, "#fff");
+    this.hip(this.M, ox, front + 0.45, 2.4, 1.1, y0 + 4 + FH + 5.6, 0.9, houses[1].roof);
+
+    // --- Square behind: painted column fountain, flags and benches.
+    const fx = r.x0 + 21, fz = r.z0 + 6;
+    this.cyl(this.S, 1.9, 2.0, 0.8, fx, y0 + 0.4, fz, "#b9b2a6", 8);
+    const water = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.75, 0.05, 8), new THREE.MeshStandardMaterial({ color: "#5aa6c2", roughness: 0.05, metalness: 0.3 }));
+    water.position.set(fx, y0 + 0.72, fz);
+    this.group.add(water);
+    this.cyl(this.S, 0.28, 0.34, 3.4, fx, y0 + 2.1, fz, "#b9b2a6", 10);
+    this.cyl(this.P, 0.5, 0.4, 0.4, fx, y0 + 3.9, fz, "#c8a44a", 10);
+    this.statuette(fx, y0 + 4.2, fz, 1.5, "#2b4f7a");
+    for (const s of [-1, 1]) this.box(this.G, 0.05, 0.05, 0.6, fx + s * 0.35, y0 + 1.6, fz + 0.3, GOLD);
+    const flag: Draw = (c, w, h) => {
+      c.fillStyle = "#d52b1e";
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = "#ffffff";
+      c.fillRect(w * 0.41, h * 0.19, w * 0.18, h * 0.62);
+      c.fillRect(w * 0.19, h * 0.41, w * 0.62, h * 0.18);
+    };
+    for (const [px, pz] of [[r.x0 + 1.2, r.z1 - 1.2], [r.x0 + 14, r.z1 - 1.2], [fx + 4, fz - 2], [fx - 4, fz - 2]]) {
+      this.cyl(this.I, 0.06, 0.08, 7, px, y0 + 3.5, pz, "#d8d8d8", 6);
+      this.plane(flag, 128, 128, 1.4, 1.4, px + 0.75, y0 + 6.2, pz, 0, "#d52b1e", 0.5);
+      this.plane(flag, 128, 128, 1.4, 1.4, px + 0.75, y0 + 6.2, pz - 0.01, Math.PI, "#d52b1e", 0.5);
+    }
+    for (const s of [-1, 1]) {
+      this.box(this.P, 2.0, 0.1, 0.5, fx + s * 4, y0 + 0.5, fz + 2.6, "#7a5233");
+      this.box(this.P, 2.0, 0.5, 0.08, fx + s * 4, y0 + 0.75, fz + 2.85, "#7a5233");
+    }
+    // Lantern lamps along the street.
+    for (const x of [r.x0 + 2, r.x0 + 15, r.x1 - 2]) lanternLamp(x, r.z1 + 0.6, 0, 0.6, this.I, this.L, 4.2);
+  }
+
+  /* ----------------------------------------------- museum west gate */
+
+  /**
+   * A grand triumphal gate on the museum's west side, facing the school and
+   * sports park down the avenue: a coffered arch between paired columns, an
+   * attic with the museum's name, gilded statues and urns, open wrought-iron
+   * gates with gold spear-tips, and iron railings on stone piers along the precinct.
+   */
+  private museumGate(r: Rect, bodyX0: number, gz: number) {
+    const gx = r.x0 + 1.5, D = 2.4, y0 = 0.25;
+    // Arch wall, turned to face west (−x).
+    const wall = this.archWall(13, 11.2, 6.2, 9.2, D);
+    wall.rotateY(Math.PI / 2);
+    this.S.push(tint(at(wall, gx, y0, gz), STONE));
+    // Coffered soffit band and a gilded keystone.
+    for (let k = 0; k <= 8; k++) {
+      const a = Math.PI - (k / 8) * Math.PI;
+      this.box(this.S, D + 0.1, 0.5, 0.5, gx, y0 + 6.1 + Math.sin(a) * 3.1, gz + Math.cos(a) * 3.1, STONE2);
+    }
+    for (const s of [-1, 1]) this.box(this.G, 0.2, 1.1, 0.7, gx + s * (D / 2 + 0.05), y0 + 9.0, gz, GOLD);
+    // Paired columns on both faces.
+    for (const s of [-1, 1]) for (const oz of [-5.6, -3.9, 3.9, 5.6]) this.column(gx + s * (D / 2 + 0.45), y0, gz + oz, 10.6, 0.42);
+    // Entablature, frieze and attic with the museum's name.
+    this.box(this.S, D + 1.9, 1.1, 13.6, gx, y0 + 11.15, gz, STONE2);
+    this.box(this.G, D + 1.95, 0.16, 13.65, gx, y0 + 10.75, gz, GOLD);
+    this.box(this.S, D + 0.8, 3.0, 11.6, gx, y0 + 13.2, gz, STONE);
+    this.box(this.S, D + 1.2, 0.4, 12.0, gx, y0 + 14.9, gz, STONE2);
+    for (const s of [-1, 1]) this.plane(inscription("NEW TOWN MUSEUM"), 1536, 160, 10.4, 1.4, gx + s * ((D + 0.8) / 2 + 0.02), y0 + 13.3, gz, s * Math.PI / 2);
+    // Gilded medallions above the side bays.
+    for (const s of [-1, 1]) for (const oz of [-4.75, 4.75]) {
+      const ring = new THREE.TorusGeometry(0.55, 0.1, 6, 18);
+      ring.rotateY(Math.PI / 2);
+      this.G.push(tint(at(ring, gx + s * (D / 2 + 0.06), y0 + 8.6, gz + oz), GOLD));
+    }
+    // Sculpture on top: a gilded figure between kneeling attendants, urns at the corners.
+    this.box(this.S, 2.2, 1.0, 3.0, gx, y0 + 15.6, gz, STONE2);
+    const fig = person(GOLD);
+    fig.scale(2.6, 2.6, 2.6);
+    this.G.push(tint(at(fig, gx, y0 + 16.1, gz), GOLD));
+    for (const s of [-1, 1]) {
+      this.statuette(gx, y0 + 15.5, gz + s * 3.6, 1.9, GOLD);
+      this.lathe(this.G, [[0, 0], [0.35, 0.05], [0.42, 0.35], [0.3, 0.7], [0.18, 0.8], [0.3, 1.0], [0, 1.05]], gx, y0 + 15.1, gz + s * 5.4, GOLD, 14);
+    }
+    // Hanging banners between the column pairs on the street face.
+    const ban = (t: string, col: string): Draw => (c, w, h) => {
+      c.fillStyle = col;
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = "#e8c66a";
+      c.fillRect(w * 0.08, h * 0.03, w * 0.84, h * 0.012);
+      c.fillRect(w * 0.08, h * 0.955, w * 0.84, h * 0.012);
+      c.fillStyle = "#f6efdc";
+      c.textAlign = "center";
+      c.font = `700 ${w * 0.2}px ${F_SERIF}`;
+      t.split(" ").forEach((p, i) => c.fillText(p, w / 2, h * 0.25 + i * w * 0.26));
+    };
+    this.plane(ban("ART HISTORY SCIENCE", "#7a1c22"), 256, 768, 1.3, 3.9, gx - D / 2 - 0.08, y0 + 5.6, gz - 4.75, -Math.PI / 2, "#7a1c22", 0.6);
+    this.plane(ban("FREE ENTRY TODAY", "#1c3e6e"), 256, 768, 1.3, 3.9, gx - D / 2 - 0.08, y0 + 5.6, gz + 4.75, -Math.PI / 2, "#1c3e6e", 0.6);
+    // Wrought-iron gates standing open towards the museum.
+    for (const side of [-1, 1]) {
+      const parts: [THREE.BufferGeometry, string][] = [];
+      const L = 2.6;
+      for (let k = 0; k <= 12; k++) {
+        const u = (k / 12) * L;
+        parts.push([new THREE.BoxGeometry(0.05, 6.6, 0.05).translate(u, 3.3, 0), "#1b1c1e"]);
+        parts.push([new THREE.ConeGeometry(0.07, 0.3, 6).translate(u, 6.75, 0), GOLD]);
       }
-      if (x + 1.05 < hx1) for (const s of [-1, 1]) {
-        const z = s < 0 ? hz0 : hz1;
-        for (const y of [1.6, 6.2]) this.archWindow(x + 1.05, y, z + s * 0.01, s < 0 ? Math.PI : 0, 0.9, 3.6);
+      for (const y of [0.3, 2.2, 5.0, 6.5]) parts.push([new THREE.BoxGeometry(L, 0.08, 0.07).translate(L / 2, y, 0), y > 6 ? GOLD : "#1b1c1e"]);
+      for (let k = 0; k < 3; k++) parts.push([new THREE.TorusGeometry(0.4, 0.04, 6, 16).translate(0.5 + k, 3.6, 0), GOLD]);
+      const g = mergeParts(parts.map(([geo, c]) => tint(geo, c)));
+      // Closed, the leaf would run along z towards the centre; it stands open at 90°, pointing at the museum.
+      const closed = side < 0 ? -Math.PI / 2 : Math.PI / 2;
+      this.put(this.P, g, "#ffffff", gx + D / 2, y0, gz + side * 3.1, closed - side * (Math.PI / 2));
+    }
+    // Railings on a stone plinth along the precinct, with piers and gilded finials.
+    const rx = r.x0 + 0.4;
+    for (const [a, b] of [[r.z0 + 1, gz - 6.8], [gz + 6.8, r.z1 - 1]]) {
+      const len = b - a, mid = (a + b) / 2;
+      this.box(this.S, 0.6, 0.6, len, rx, y0 + 0.3, mid, STONE2);
+      this.box(this.I, 0.06, 0.06, len, rx, y0 + 2.0, mid, "#1b1c1e");
+      this.box(this.I, 0.06, 0.06, len, rx, y0 + 1.0, mid, "#1b1c1e");
+      for (let z = a + 0.25; z < b; z += 0.32) this.box(this.I, 0.04, 1.75, 0.04, rx, y0 + 1.45, z, "#1b1c1e");
+      for (let z = a; z <= b + 0.01; z += len / Math.max(1, Math.round(len / 6))) {
+        this.box(this.S, 0.9, 2.6, 0.9, rx, y0 + 1.3, z, STONE);
+        this.box(this.S, 1.05, 0.2, 1.05, rx, y0 + 2.7, z, STONE2);
+        this.G.push(tint(at(new THREE.SphereGeometry(0.22, 10, 8), rx, y0 + 3.05, z), GOLD));
       }
     }
-    const roof = new THREE.Shape();
-    roof.moveTo(-hd / 2 - 0.2, 0);
-    roof.lineTo(hd / 2 + 0.2, 0);
-    roof.lineTo(0, 5);
-    roof.lineTo(-hd / 2 - 0.2, 0);
-    const rg = new THREE.ExtrudeGeometry(roof, { depth: hw, bevelEnabled: false });
-    rg.rotateY(Math.PI / 2);
-    this.M.push(tint(at(rg, hx0, H + 0.5, hcz), SLATE));
-    for (let x = hx0 + 2; x < hx1; x += 3) this.cyl(this.G, 0, 0.1, 1.2, x, H + 6.0, hcz, GOLD, 4);
-    // The clock tower.
-    const tx = r.x1 - 5, tz = r.z1 - 6.5, TW = 6.4;
-    this.box(this.S, TW, 38, TW, tx, 19.25, tz, SAND);
-    for (const s of [-1, 1]) for (const q of [-1, 1]) this.box(this.S, 0.6, 38, 0.6, tx + s * (TW / 2), 19.25, tz + q * (TW / 2), SAND2);
-    for (const ry of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
-      const nx = Math.sin(ry), nz = Math.cos(ry);
-      for (let y = 3; y < 34; y += 4.2) for (const o of [-1.4, 0, 1.4]) {
-        const ox = Math.cos(ry) * o, oz = -Math.sin(ry) * o;
-        this.archWindow(tx + nx * (TW / 2 + 0.01) + ox, y, tz + nz * (TW / 2 + 0.01) + oz, ry, 0.7, 2.8);
+    // Lamps flanking the gate on the pavement, and a door with a pedimented frame on the museum.
+    for (const s of [-1, 1]) lanternLamp(r.x0 - 1.6, gz + s * 7.6, 0.6, 0, this.I, this.L, 5.2);
+    this.box(this.P, 0.2, 4.6, 2.6, bodyX0 - 0.08, y0 + 2.5, gz, "#3b2a1c");
+    for (const s of [-1, 1]) this.column(bodyX0 - 0.6, y0 + 0.4, gz + s * 2.2, 6.2, 0.32);
+    this.box(this.S, 1.4, 0.5, 5.6, bodyX0 - 0.6, y0 + 6.85, gz, STONE2);
+    this.pediment(bodyX0 - 0.6, y0 + 7.1, gz, 5.8, 1.6, 1.4, -Math.PI / 2);
+    this.box(this.S, 2.2, 0.4, 7, bodyX0 - 1.1, y0 + 0.2, gz, STONE2);
+  }
+
+  /* ------------------------------------------------------ VARWIX campus */
+
+  /** A parked or moving car from the shared vehicle kit. */
+  private car(type: "sedan" | "suv" | "hatch" | "ev", paint: string, x: number, z: number, ry: number) {
+    const geo = buildVehicle(type);
+    const m = new THREE.Mesh(geo.body, new THREE.MeshStandardMaterial({ vertexColors: true, color: paint, roughness: 0.35, metalness: 0.4 }));
+    m.position.set(x, 0.25, z);
+    m.rotation.y = ry;
+    m.castShadow = true;
+    this.group.add(m);
+    return m;
+  }
+
+  /** VARWIX: a wide mid-rise office in soft colours, a glass atrium, roof sign and a busy car park. */
+  private varwix(r: Rect) {
+    const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+    this.B.box("m_pavement", r.x1 - r.x0, 0.3, r.z1 - r.z0, cx, 0.1, cz);
+    const CREAM = "#efe7da", SAGE = "#c7d6cc", CORAL = "#d9847c", CHAR = "#3b4045", y0 = 0.25;
+    // Main block: wide along the street, seven floors; a lower wing and a setback top floor.
+    const bx0 = r.x0 + 12, bx1 = r.x1 - 1, bz0 = r.z0 + 1.5, bz1 = r.z1 - 1.5;
+    const bxc = (bx0 + bx1) / 2, bzc = (bz0 + bz1) / 2, BW = bx1 - bx0, BD = bz1 - bz0;
+    const top = this.block(bxc, bzc, BW, BD, 7, 3.5, CREAM, SAGE, y0);
+    this.box(this.S, BW - 3, 3.2, BD - 4, bxc + 1, top + 1.6, bzc, CREAM);
+    this.box(this.W, BW - 2.9, 1.8, BD - 3.9, bxc + 1, top + 1.7, bzc, "#fff");
+    this.box(this.S, BW - 2.6, 0.35, BD - 3.6, bxc + 1, top + 3.3, bzc, SAGE);
+    this.box(this.S, BW + 0.4, 0.5, BD + 0.4, bxc, top + 0.25, bzc, SAGE);
+    // Coral fins up the street face, and corner pilasters.
+    for (let z = bz0 + 1; z <= bz1 - 1 + 0.01; z += (BD - 2) / 8) if (Math.abs(z - bzc) > 4.5) this.box(this.P, 0.5, top - y0 - 0.2, 0.3, bx0 - 0.25, (top + y0) / 2, z, CORAL);
+    for (const z of [bz0, bz1]) this.box(this.S, 1.2, top - y0, 1.2, bx0, (top + y0) / 2, z, SAGE);
+    // Glass atrium entrance with a canopy.
+    this.box(this.W, 1.2, 7, 8, bx0 - 0.6, y0 + 3.5, bzc, "#fff");
+    this.box(this.S, 1.5, 0.4, 8.6, bx0 - 0.6, y0 + 7.2, bzc, SAGE);
+    this.box(this.P, 3.6, 0.25, 6, bx0 - 3.0, y0 + 3.6, bzc, CREAM);
+    this.box(this.L, 3.4, 0.05, 5.6, bx0 - 3.0, y0 + 3.46, bzc, "#fff");
+    // Roof garden and solar.
+    for (let k = 0; k < 4; k++) {
+      const g = new THREE.BoxGeometry(2.6, 0.08, 1.5);
+      g.rotateZ(0.3);
+      this.P.push(tint(at(g, bx1 - 2, top + 3.9, bz0 + 3 + k * 2.2), "#3a5a8c"));
+    }
+    for (let k = 0; k < 6; k++) this.P.push(tint(at(new THREE.SphereGeometry(0.6, 8, 6), bx0 + 1.3, top + 0.9, bz0 + 2 + k * 2.4), "#6f9a5b"));
+    // Logo: a coral V and the name.
+    const logo: Draw = (c, w, h) => {
+      c.fillStyle = CREAM;
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = CORAL;
+      c.beginPath();
+      c.moveTo(w * 0.05, h * 0.18);
+      c.lineTo(w * 0.12, h * 0.18);
+      c.lineTo(w * 0.16, h * 0.62);
+      c.lineTo(w * 0.2, h * 0.18);
+      c.lineTo(w * 0.27, h * 0.18);
+      c.lineTo(w * 0.19, h * 0.82);
+      c.lineTo(w * 0.13, h * 0.82);
+      c.closePath();
+      c.fill();
+      c.fillStyle = CHAR;
+      c.textAlign = "left";
+      c.textBaseline = "middle";
+      c.font = `${h * 0.62}px ${F_CHALK}`;
+      c.fillText("VARWIX", w * 0.32, h * 0.55);
+    };
+    this.board(logo, 512, 160, bx0 + 1.5, top + 6.2, bzc, 12, -Math.PI / 2, null, CREAM, 1.6);
+    this.plane(logo, 512, 160, 6, 1.88, bx0 - 0.45, y0 + 9.0, bzc, -Math.PI / 2, CREAM, 1.4);
+    this.plane(shopName("financial data science · ML platform", CHAR, "#f1ece2"), 1024, 96, 6.4, 0.6, bx0 - 1.24, y0 + 5.6, bzc, -Math.PI / 2, CHAR, 1.0);
+    for (const ry of [0, Math.PI]) this.plane(logo, 512, 160, 8, 2.5, bxc, top - 3, bzc + Math.cos(ry) * (BD / 2 + 0.04), ry, CREAM, 1.2);
+    // Car park in front: marked bays, parked cars and two cars circulating.
+    const lx = r.x0 + 2.6;
+    this.box(this.S, 9.6, 0.04, BD, r.x0 + 5.6, y0 + 0.02, bzc, "#55595e");
+    for (let z = bz0; z <= bz1 + 0.01; z += 2.75) this.box(this.P, 4.6, 0.02, 0.1, lx, y0 + 0.05, z, "#f2f2f2");
+    const paints = ["#e9e6df", "#9fb7c9", "#c9c2b0", "#d98b84", "#3a3f44", "#a9c2b0", "#f1d9a8", "#e9e6df", "#6f7c8a"];
+    const types = ["sedan", "suv", "hatch", "ev"] as const;
+    let k = 0;
+    for (let z = bz0 + 1.375; z < bz1; z += 2.75, k++) if (k !== 3 && k !== 6) this.car(types[k % 4], paints[k % paints.length], lx, z, -Math.PI / 2);
+    const ax0 = r.x0 + 6.6, ax1 = r.x0 + 9.4, az0 = bz0 + 1, az1 = bz1 - 1;
+    const loop: [number, number][] = [[ax1, az0], [ax1, az1]];
+    for (let i = 1; i < 8; i++) {
+      const a = (i / 8) * Math.PI;
+      loop.push([(ax0 + ax1) / 2 + Math.cos(a) * (ax1 - ax0) / 2, az1 + Math.sin(a) * 1.2]);
+    }
+    loop.push([ax0, az1], [ax0, az0]);
+    for (let i = 1; i < 8; i++) {
+      const a = Math.PI + (i / 8) * Math.PI;
+      loop.push([(ax0 + ax1) / 2 + Math.cos(a) * (ax1 - ax0) / 2, az0 + Math.sin(a) * 1.2]);
+    }
+    for (const [type, paint, off] of [["ev", "#f4f1ea", 0], ["sedan", "#9fb7c9", 0.5]] as const) {
+      const m = this.car(type, paint, ax1, az0, 0);
+      m.scale.setScalar(0.9);
+      this.movers.push({ obj: m, path: loop, s: off, speed: 3.2 });
+    }
+    // Bollards between the lot and the pavement.
+    for (let z = bz0; z <= bz1; z += 2) this.cyl(this.I, 0.12, 0.12, 0.9, r.x0 + 0.4, y0 + 0.45, z, "#c9ccd0", 8);
+  }
+
+  /** Move the circulating cars along their loops. */
+  private moveCars(dt: number) {
+    for (const m of this.movers) {
+      if (!m.lens) {
+        m.lens = m.path.map((p, i) => {
+          const q = m.path[(i + 1) % m.path.length];
+          return Math.hypot(q[0] - p[0], q[1] - p[1]);
+        });
+        m.total = m.lens.reduce((a, b) => a + b, 0);
+        m.d = m.s * m.total;
       }
+      m.d = (m.d! + m.speed * dt) % m.total!;
+      let d = m.d, i = 0;
+      while (d > m.lens[i]) d -= m.lens[i++];
+      const p = m.path[i], q = m.path[(i + 1) % m.path.length], u = d / (m.lens[i] || 1);
+      m.obj.position.x = p[0] + (q[0] - p[0]) * u;
+      m.obj.position.z = p[1] + (q[1] - p[1]) * u;
+      m.obj.rotation.y = Math.atan2(q[0] - p[0], q[1] - p[1]);
     }
-    // Clock stage: wider, four faces, hands that follow the city's clock.
-    const cy = 41.5;
-    this.box(this.S, TW + 1.2, 7, TW + 1.2, tx, cy, tz, SAND);
-    this.box(this.S, TW + 1.6, 0.6, TW + 1.6, tx, cy - 3.5, tz, SAND2);
-    this.box(this.S, TW + 1.6, 0.6, TW + 1.6, tx, cy + 3.5, tz, SAND2);
-    const faceTex = canvasTexture(512, 512, clockFace);
-    for (const ry of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
-      const nx = Math.sin(ry), nz = Math.cos(ry);
-      const d = (TW + 1.2) / 2 + 0.03;
-      const face = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 5.4), this.litMat(faceTex, "#f4efe0", 1.4));
-      face.position.set(tx + nx * d, cy, tz + nz * d);
-      face.rotation.y = ry;
-      this.group.add(face);
-      const hands = new THREE.Group();
-      hands.position.set(tx + nx * (d + 0.06), cy, tz + nz * (d + 0.06));
-      hands.rotation.y = ry;
-      const handMat = new THREE.MeshStandardMaterial({ color: "#151515", roughness: 0.4, metalness: 0.5 });
-      const hour = new THREE.Group(), minute = new THREE.Group();
-      const hm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.25, 0.05).translate(0, 0.55, 0), handMat);
-      const mm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.0, 0.05).translate(0, 0.9, 0.03), handMat);
-      hour.add(hm);
-      minute.add(mm);
-      hands.add(hour, minute);
-      this.group.add(hands);
-      this.clocks.push({ hour, minute });
-    }
-    // Belfry, slate spire with gilded pinnacles.
-    this.box(this.S, TW + 0.6, 4.5, TW + 0.6, tx, cy + 6.0, tz, SAND);
-    for (const ry of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
-      const nx = Math.sin(ry), nz = Math.cos(ry);
-      for (const o of [-1.5, 0, 1.5]) this.archWindow(tx + nx * ((TW + 0.6) / 2 + 0.01) + Math.cos(ry) * o, cy + 4.2, tz + nz * ((TW + 0.6) / 2 + 0.01) - Math.sin(ry) * o, ry, 0.8, 3.2);
-    }
-    const spire = new THREE.ConeGeometry(4.9, 12, 4);
-    spire.rotateY(Math.PI / 4);
-    this.M.push(tint(at(spire, tx, cy + 14.2, tz), SLATE));
-    for (const s of [-1, 1]) for (const q of [-1, 1]) {
-      this.cyl(this.S, 0.35, 0.45, 2.4, tx + s * 3.3, cy + 9.4, tz + q * 3.3, SAND2, 6);
-      this.cyl(this.G, 0, 0.32, 2.2, tx + s * 3.3, cy + 11.7, tz + q * 3.3, GOLD, 6);
-    }
-    this.cyl(this.G, 0.05, 0.2, 2.6, tx, cy + 21.4, tz, GOLD, 6);
-    this.G.push(tint(at(new THREE.SphereGeometry(0.3, 10, 8), tx, cy + 20.4, tz), GOLD));
-    // Name over the hall's door.
-    this.plane(inscription("NEW TOWN HALL", "#d9c49a"), 768, 96, 8, 1.0, hcx, 11.6, hz1 + 0.62, 0);
-    this.box(this.P, 2.4, 4.2, 0.2, hcx, 2.4, hz1 + 0.05, "#3b2a1c");
-    // Lantern lamps and a red phone box in front, like a London street corner.
-    for (const x of [hx0 + 3, hcx, hx1 - 2]) lanternLamp(x, r.z1 - 2, 0, -1, this.I, this.L, 4.2);
-    this.phoneBox(tx - 4.5, r.z1 - 2.2, 0);
   }
 
   /* ---------------------------------------------------- phone boxes */
@@ -1170,6 +1378,9 @@ export class Heritage {
       j.rotation.x = Math.PI;
     });
     for (const tt of this.turntables) tt.rotation.y = t * 0.25;
+    const dt = this.lastT < 0 ? 0 : Math.min(0.1, Math.max(0, t - this.lastT));
+    this.lastT = t;
+    this.moveCars(dt);
     this.spot.intensity = night * 60;
   }
 }
