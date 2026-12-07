@@ -14,6 +14,8 @@ import type { CityEngine } from "./engine";
 import { at, softTexture, tint } from "./parts";
 import type { Traffic3D } from "./traffic3d";
 import { buildVehicle, mergeParts } from "./vehicles";
+import { Pet, type PetKind } from "./pet3d";
+import { Carriage } from "./carriage3d";
 import type { CityLife } from "./world3d";
 import { NEWTOWN } from "./district3d";
 import { Avatar, type AvatarState } from "./avatar3d";
@@ -489,7 +491,14 @@ export class Ride {
   nearby: "car" | "bike" | null = null;
   onChange?: () => void;
 
-  constructor(private engine: CityEngine, private life: CityLife, private traffic: Traffic3D) {}
+  constructor(private engine: CityEngine, private life: CityLife, private traffic: Traffic3D) {
+    try {
+      const k = localStorage.getItem("urbanpulse:pet");
+      if (k === "dog" || k === "cat") this.pet = new Pet(k);
+    } catch {
+      /* storage unavailable */
+    }
+  }
 
   /** Build the collision index the first time someone gets in. */
   private ensureIndex() {
@@ -540,6 +549,8 @@ export class Ride {
     this.canShoot = false;
     this.removeObj();
     if (this.avatar) this.avatar.root.removeFromParent();
+    this.pet?.root.removeFromParent();
+    if (this.carriage) this.carriage.group.visible = false;
     for (const g of this.garage.values()) this.engine.scene.remove(g.obj);
     this.garage.clear();
     this.emote = null;
@@ -612,6 +623,7 @@ export class Ride {
       if (k === "q" && this.mode === "walk") return this.shoot();
       if (k === "p" && this.mode === "car") return this.repaint();
       if (k === "r" && this.mode === "walk") return this.toggleRun();
+      if (k === "g" && this.mode === "walk" && this.pet) return this.pet.trick();
       if (this.mode === "walk" && ["1", "2", "3", "4"].includes(k)) return this.act(({ "1": "wave", "2": "dance", "3": "sit", "4": "phone" } as const)[k as "1"]);
       if (k === "m") {
         this.sound.muted = !this.sound.muted;
@@ -724,7 +736,7 @@ export class Ride {
   }
 
   private ensureAvatar() {
-    if (!this.avatar) this.avatar = new Avatar();
+    if (!this.avatar) this.avatar = new Avatar({ detail: "hero" });
     return this.avatar;
   }
 
@@ -780,6 +792,25 @@ export class Ride {
     const i = CAR_PAINTS.indexOf(this.car.paint);
     this.setCar({ paint: CAR_PAINTS[(i + 1) % CAR_PAINTS.length] });
   }
+
+  /** Your pet (none, a dog or a cat), kept between visits. */
+  pet: Pet | null = null;
+  get petKind(): PetKind | "none" {
+    return this.pet?.kind ?? "none";
+  }
+  setPet(kind: PetKind | "none") {
+    this.pet?.root.removeFromParent();
+    this.pet = kind === "none" ? null : new Pet(kind);
+    try {
+      localStorage.setItem("urbanpulse:pet", kind);
+    } catch {
+      /* storage unavailable */
+    }
+    this.hud.status = this.pet ? `${this.pet.name} the ${kind} is with you — G for a trick` : "Walking on your own";
+    this.onChange?.();
+  }
+  private lastYaw = 0;
+  private carriage: Carriage | null = null;
 
   /** Walk ↔ run. */
   runMode = false;
@@ -978,6 +1009,14 @@ export class Ride {
     if (!this.mode) return;
     dt = Math.min(dt, 0.05);
     this.t += dt;
+    // Your pet walks with you on foot and waits out of sight while you drive or fly.
+    if (this.pet) {
+      if (this.mode === "walk" && this.avatar?.root.parent && !this.pet.root.parent) {
+        this.engine.scene.add(this.pet.root);
+        const rx = -Math.cos(this.yaw), rz = Math.sin(this.yaw);
+        this.pet.place(this.pos.x + rx * 0.95, this.pos.y, this.pos.z + rz * 0.95, this.yaw);
+      } else if (this.mode !== "walk" && this.pet.root.parent) this.pet.root.removeFromParent();
+    }
     if (this.mode === "walk") this.walk(dt);
     else if (this.mode === "car" || this.mode === "bike") this.drive(dt);
     else if (this.mode === "plane") this.fly(dt);
@@ -1140,8 +1179,13 @@ export class Ride {
     this.actT -= dt;
     const state: AvatarState = this.actT > 0 ? this.actState : this.air ? "jump" : this.v > 3.2 ? "run" : this.v > 0.2 ? "walk" : (this.emote ?? "idle");
     a.root.position.copy(this.pos);
-    a.root.rotation.set(0, this.yaw, 0);
-    a.update(dt, state, this.v);
+    a.root.rotation.x = 0;
+    a.root.rotation.y = this.yaw;
+    let dy = this.yaw - this.lastYaw;
+    dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    this.lastYaw = this.yaw;
+    a.update(dt, state, this.v, dt > 0 ? dy / dt : 0);
+    this.pet?.update(dt, { x: this.pos.x, y: this.pos.y, z: this.pos.z, yaw: this.yaw, v: this.v, state }, this.index ?? undefined);
     // Parked vehicles you could get into.
     this.nearby = null;
     let best = 3.4;
@@ -1463,7 +1507,7 @@ export class Ride {
       // A window seat in the second coach, looking out over the city.
       const x = s.x - d * s.coach;
       pos = new THREE.Vector3(x, RAIL.y + 2.62 + Math.sin(this.t * 7.3) * 0.006 * Math.min(1, s.v / 5), RAIL.z - 0.7);
-      look = new THREE.Vector3(x + d * 9, RAIL.y + 2.1, RAIL.z - 30);
+      look = new THREE.Vector3(x + d * 2, RAIL.y + 2.25, RAIL.z - 30);
     } else if (this.view === "cockpit") {
       // The driver leaning out of the cab: beside the boiler, looking down the line.
       const x = s.x - d * 6.2;
@@ -1478,14 +1522,34 @@ export class Ride {
     cam.position.copy(this.camPos);
     cam.up.copy(UP);
     cam.lookAt(look);
+    // The compartment is built around the seat and turns with the carriage, not with your gaze.
+    const inside = s.visible && this.view === "window";
+    if (inside && !this.carriage) {
+      this.carriage = new Carriage();
+      this.engine.scene.add(this.carriage.group);
+    }
+    if (this.carriage) {
+      this.carriage.group.visible = inside;
+      if (inside) {
+        this.carriage.group.position.copy(cam.position);
+        this.carriage.group.quaternion.copy(cam.quaternion);
+        this.carriage.setNight(this.engine.night);
+      }
+    }
     cam.rotateY(this.look.yaw);
     cam.rotateX(this.look.pitch);
     if (s.visible && this.view === "cockpit") cam.rotateZ(Math.sin(this.t * 3.1) * 0.006 * Math.min(1, s.v / 6));
     // Window seat: the carriage rocks gently and jolts over rail joints.
     if (s.visible && this.view === "window") {
       const m = Math.min(1, s.v / 8);
-      cam.rotateZ((Math.sin(this.t * 1.7) * 0.004 + Math.sin(this.t * 0.6) * 0.003) * m);
-      cam.position.y += (Math.abs(Math.sin(this.t * 6.5 * Math.max(0.3, m))) > 0.985 ? 0.012 : 0) * m;
+      const roll = (Math.sin(this.t * 1.7) * 0.004 + Math.sin(this.t * 0.6) * 0.003) * m;
+      const jolt = (Math.abs(Math.sin(this.t * 6.5 * Math.max(0.3, m))) > 0.985 ? 0.012 : 0) * m;
+      cam.rotateZ(roll);
+      cam.position.y += jolt;
+      if (this.carriage) {
+        this.carriage.group.rotateZ(roll);
+        this.carriage.group.position.y += jolt;
+      }
     }
   }
 }

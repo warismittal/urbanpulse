@@ -132,60 +132,12 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
     <div className="pointer-events-none fixed inset-0 z-30 select-none">
       {/* Train window seat: the carriage's frame, curtains and sill around the view. */}
       {trainWindow ? (
-        <div aria-hidden className="absolute inset-0 overflow-hidden">
-          {/* The window: a rounded pane cut into the carriage's teak panelling (the huge shadow is the wall). */}
-          <div
-            className="absolute left-1/2 top-[44%] h-[58vh] w-[min(70vw,1100px)] -translate-x-1/2 -translate-y-1/2 rounded-[34px]"
-            style={{
-              boxShadow: "0 0 0 200vmax #3d2414, inset 0 0 0 12px #b8904c, inset 0 0 0 15px #6e4f22, inset 0 0 40px 18px rgba(0,0,0,0.55)",
-            }}
-          >
-            {/* Top-light sash and glazing bars. */}
-            <div className="absolute inset-x-[12px] top-[24%] h-[10px] bg-gradient-to-b from-[#d6b46e] to-[#8a6a2c] shadow-[0_3px_6px_rgba(0,0,0,0.45)]" />
-            <div className="absolute left-1/2 top-[12px] h-[calc(24%-12px)] w-[6px] -translate-x-1/2 bg-[#a98543]" />
-            {/* Glass: faint reflection streaks, a cool tint and misted corners. */}
-            <div className="absolute inset-[12px] rounded-[24px]" style={{ background: "linear-gradient(115deg, rgba(255,255,255,0) 30%, rgba(255,255,255,0.07) 36%, rgba(255,255,255,0) 44%, rgba(255,255,255,0) 62%, rgba(255,255,255,0.05) 66%, rgba(255,255,255,0) 70%), radial-gradient(ellipse at 50% 50%, rgba(180,210,230,0) 60%, rgba(220,230,240,0.18) 100%)" }} />
-            {/* Brass window catch and a little route plaque. */}
-            <div className="absolute bottom-[14px] left-1/2 h-3 w-14 -translate-x-1/2 rounded-full bg-gradient-to-b from-[#f0d48e] to-[#8a6a2c] shadow" />
-          </div>
-          {/* Panelling grain on the wall. */}
-          <div className="absolute inset-0 opacity-[0.18]" style={{ background: "repeating-linear-gradient(90deg, rgba(0,0,0,0.5) 0 2px, transparent 2px 46px), repeating-linear-gradient(0deg, rgba(255,220,170,0.25) 0 1px, transparent 1px 9px)", WebkitMaskImage: "radial-gradient(ellipse 38% 33% at 50% 44%, transparent 99%, black 100%)", maskImage: "radial-gradient(ellipse 38% 33% at 50% 44%, transparent 99%, black 100%)" }} />
-          {/* Velvet curtains, gathered with gold tie-backs. */}
-          {(["left", "right"] as const).map((side) => (
-            <div key={side} className={cn("absolute top-[6%] h-[80%] w-[19%]", side === "left" ? "left-[6%]" : "right-[6%]")}>
-              <div
-                className="h-full w-full"
-                style={{
-                  background: "repeating-linear-gradient(90deg, #5e1517 0 14px, #8e2a27 14px 26px, #6d1d1d 26px 36px)",
-                  clipPath: side === "left" ? "polygon(0 0, 100% 0, 62% 52%, 78% 100%, 0 100%)" : "polygon(0 0, 100% 0, 100% 100%, 22% 100%, 38% 52%)",
-                  boxShadow: "inset 0 -30px 40px rgba(0,0,0,0.4)",
-                  filter: "drop-shadow(0 8px 14px rgba(0,0,0,0.5))",
-                }}
-              />
-              <div className={cn("absolute top-[50%] h-3 w-[46%] rounded-full bg-gradient-to-b from-[#f2d58e] to-[#9b7631] shadow", side === "left" ? "left-[22%]" : "right-[22%]")} />
-            </div>
-          ))}
-          <div className="absolute inset-x-[4%] top-[5%] h-[10px] rounded-full bg-gradient-to-b from-[#d6b46e] to-[#7a5a22] shadow-lg" />
-          {/* Lamp sconce glow. */}
-          <div className="absolute left-[3%] top-[30%] h-40 w-40 rounded-full bg-[#ffcf7a]/20 blur-2xl" />
-          <div className="absolute right-[3%] top-[30%] h-40 w-40 rounded-full bg-[#ffcf7a]/20 blur-2xl" />
-          {/* Table by the window: teak edge, teacup on a saucer, the morning paper. */}
-          <div className="absolute inset-x-[10%] bottom-[7%] h-[9%] rounded-t-[18px] bg-gradient-to-b from-[#8a5d36] to-[#4a2c16] shadow-[0_-8px_24px_rgba(0,0,0,0.55)]" />
-          <div className="absolute bottom-[13.5%] left-[60%] h-2 w-16 rounded-full bg-white/90 shadow" />
-          <div className="absolute bottom-[14.2%] left-[61.2%] h-7 w-10 rounded-b-2xl bg-gradient-to-b from-white to-[#d9d9d9] shadow" />
-          <div className="absolute bottom-[15.5%] left-[64.6%] h-4 w-3 rounded-r-full border-[3px] border-l-0 border-white/90" />
-          <div className="absolute bottom-[19%] left-[61.8%] h-8 w-6 animate-pulse rounded-full bg-white/15 blur-md" />
-          <div className="absolute bottom-[13.8%] left-[30%] h-8 w-28 -rotate-6 rounded-sm bg-[#efe9d8] p-1 shadow">
-            <div className="text-[7px] font-bold leading-none tracking-wider text-[#222]">URBANPULSE TIMES</div>
-            <div className="mt-1 h-[2px] w-full bg-[#999]" />
-            <div className="mt-[3px] h-[2px] w-3/4 bg-[#bbb]" />
-            <div className="mt-[3px] h-[2px] w-5/6 bg-[#bbb]" />
-          </div>
-          {/* Journey card on the wall. */}
-          <div className="absolute bottom-[19%] right-[7%] rounded-lg border border-[#c9a45c]/60 bg-[#1d120a]/85 px-3 py-2 text-[#f3e3bd] shadow-lg">
-            <div className="text-[10px] uppercase tracking-[0.18em] text-[#c9a45c]">Coach B · Seat 12</div>
-            <div className="max-w-[26vw] truncate text-[12px]">{hud.status || "Riverside line"}</div>
-            <div className="text-[11px] tabular-nums text-[#f3e3bd]/70">{Math.round(hud.speed)} km/h</div>
+        <div aria-hidden className="pointer-events-none absolute inset-0">
+          {/* Lens vignette only — the compartment itself is 3D. */}
+          <div className="absolute inset-0" style={{ background: "radial-gradient(ellipse 75% 70% at 50% 46%, transparent 60%, rgba(0,0,0,0.35) 100%)" }} />
+          <div className="absolute bottom-24 right-4 rounded-md bg-black/45 px-3 py-1.5 text-[11.5px] text-white/85 backdrop-blur-sm md:right-6">
+            <span className="text-white/55">Coach B · seat 12 · </span>
+            {Math.round(hud.speed)} km/h
           </div>
         </div>
       ) : null}
@@ -211,6 +163,25 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
             <button className={cn(dark, "px-3 py-2.5 text-[13px] font-semibold active:scale-95", garageOpen && "bg-white/25")} onClick={() => setGarageOpen((o) => !o)} aria-expanded={garageOpen}>
               🎨 My car
             </button>
+          ) : null}
+          {isWalk ? (
+            <div className={cn(dark, "flex items-center gap-1 px-1.5 py-1.5")} role="group" aria-label="Pet">
+              {(["none", "dog", "cat"] as const).map((k) => (
+                <button
+                  key={k}
+                  aria-pressed={ride.petKind === k}
+                  onClick={() => ride.setPet(k)}
+                  className={cn("rounded-full px-2.5 py-1 text-[13px] active:scale-95", ride.petKind === k ? "bg-white/25 font-semibold" : "text-white/75 hover:bg-white/10")}
+                >
+                  {k === "none" ? "No pet" : k === "dog" ? "🐕 Bruno" : "🐈 Mochi"}
+                </button>
+              ))}
+              {ride.pet ? (
+                <button className="rounded-full px-2.5 py-1 text-[13px] text-white/80 hover:bg-white/10 active:scale-95" onClick={() => ride.pet?.trick()}>
+                  Trick (G)
+                </button>
+              ) : null}
+            </div>
           ) : null}
           {isWalk ? (
             <button className={cn(dark, "px-3 py-2.5 text-[13px] font-semibold active:scale-95", ride.runMode && "bg-emerald-600/90")} onClick={() => ride.toggleRun()}>
@@ -294,7 +265,7 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
           {isTrain
             ? "Drag to look around · C to switch window seat / outside / driver's cab · Esc to get off"
             : isWalk
-              ? "W/A/S/D move · R run mode · Shift sprint · Space jump · drag to turn the camera · E get in a car or bike · Q shoot hoops on the court · run into the football to kick · 1 wave · 2 dance · 3 sit · 4 phone · C first person · Esc exit"
+              ? "W/A/S/D move · R run mode · Shift sprint · Space jump · G pet trick · drag to turn the camera · E get in a car or bike · Q shoot hoops on the court · run into the football to kick · 1 wave · 2 dance · 3 sit · 4 phone · C first person · Esc exit"
             : isPlane
               ? "Hold W for power — she lifts off at 95 km/h and climbs to 70 m by herself · ↑ or Space climb · ↓ or X dive · A/D or ←/→ bank · S slow down · C view · Esc exit"
               : road

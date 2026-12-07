@@ -1365,7 +1365,7 @@ export class Heritage {
     }
     // The figure: Waris's own rig cast in bronze, about 8 m tall, feet planted wide, hands in pockets.
     const bronze = new THREE.MeshStandardMaterial({ color: "#8f6a3c", roughness: 0.34, metalness: 0.9, emissive: "#2a1a08", emissiveIntensity: 0.25 });
-    const fig = new Avatar({ material: bronze });
+    const fig = new Avatar({ material: bronze, detail: "hero" });
     fig.hold("pockets");
     fig.root.scale.setScalar(4.5);
     fig.root.position.set(cx, py + 5.65, cz);
