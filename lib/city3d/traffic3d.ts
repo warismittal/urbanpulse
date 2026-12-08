@@ -192,6 +192,7 @@ export class Traffic3D {
   private group: THREE.Group;
   private bodies = new Map<VehicleType, THREE.InstancedMesh>();
   private lamps = new Map<VehicleType, THREE.InstancedMesh>();
+  private decals = new Map<VehicleType, THREE.InstancedMesh>();
   private lampMats: THREE.MeshBasicMaterial[] = [];
   private lights!: THREE.InstancedMesh;
   private scans!: THREE.InstancedMesh;
@@ -1479,6 +1480,22 @@ export class Traffic3D {
       this.bodies.set(spec.type, body);
       this.lamps.set(spec.type, lamp);
       this.group.add(body, lamp);
+      // Printed labels (school name, TAXI, POLICE, grabito).
+      if (g.decal && typeof document !== "undefined") {
+        const cv = document.createElement("canvas");
+        cv.width = g.decal.w;
+        cv.height = g.decal.h;
+        const ctx = cv.getContext("2d");
+        if (ctx) g.decal.draw(ctx, cv.width, cv.height);
+        const tex = new THREE.CanvasTexture(cv);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 4;
+        const dm = new THREE.InstancedMesh(g.decal.geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 }), N);
+        dm.frustumCulled = false;
+        dm.count = 0;
+        this.decals.set(spec.type, dm);
+        this.group.add(dm);
+      }
     }
 
     // Edge-AI view: scan corridors, hazard rings and yield markers.
@@ -1613,6 +1630,7 @@ export class Traffic3D {
       body.setColorAt(i, c.color);
       const lamp = this.lamps.get(t)!;
       lamp.setMatrixAt(i, tmp.matrix);
+      this.decals.get(t)?.setMatrixAt(i, tmp.matrix);
       lamp.setColorAt(i, c.acc < -1.2 || c.v < 0.3 ? brake : plain);
       if (this.showAI) {
         if (c.hazard >= 0) hazards.add(c.hazard);
@@ -1640,6 +1658,11 @@ export class Traffic3D {
       body.count = n;
       body.instanceMatrix.needsUpdate = true;
       if (body.instanceColor) body.instanceColor.needsUpdate = true;
+      const dm = this.decals.get(t);
+      if (dm) {
+        dm.count = n;
+        dm.instanceMatrix.needsUpdate = true;
+      }
       const lamp = this.lamps.get(t)!;
       lamp.count = n;
       lamp.instanceMatrix.needsUpdate = true;

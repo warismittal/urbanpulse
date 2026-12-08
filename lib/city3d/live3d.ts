@@ -25,7 +25,7 @@ export interface Tracked {
   id: string;
   label: string;
   icon: string;
-  group: "Transit" | "Emergency" | "Fleet";
+  group: "Transit" | "Emergency" | "Fleet" | "Home" | "Patrol";
   x: number;
   y: number;
   z: number;
@@ -163,6 +163,7 @@ export class LiveOps {
   /** Show the status markers (the Live tab). Tracking keeps working when hidden. */
   setVisible(on: boolean) {
     this.group.visible = on;
+    this.life.newtown.home.feedsWanted = on;
   }
 
   /* ------------------------------------------------------------ tracking */
@@ -201,6 +202,25 @@ export class LiveOps {
       const c = this.traffic.cars.find((q) => q.id === id);
       if (c) out.push({ id: `car-${c.id}`, label: `Taxi ${["Alpha", "Bravo", "Charlie"][i]} · ${String(c.id).padStart(4, "0")}`, icon: "🚕", group: "Fleet", x: c.x, y: c.y, z: c.z, speedKmh: c.v * 3.6, info: this.traffic.edges[c.edge]?.name ?? "" });
     });
+    // Police patrols and Grabito riders on the road.
+    let pol = 0, del = 0;
+    for (const c of this.traffic.cars) {
+      if (c.priority) continue;
+      if (c.spec.type === "patrol" && pol < 3) {
+        pol++;
+        out.push({ id: `car-${c.id}`, label: `Police patrol · PCR ${10 + (c.id % 80)}`, icon: "🚓", group: "Patrol", x: c.x, y: c.y, z: c.z, speedKmh: c.v * 3.6, info: this.traffic.edges[c.edge]?.name ?? "" });
+      } else if (c.spec.type === "scooter" && del < 3) {
+        del++;
+        out.push({ id: `car-${c.id}`, label: `Grabito rider #${100 + (c.id % 900)}`, icon: "🛵", group: "Patrol", x: c.x, y: c.y, z: c.z, speedKmh: c.v * 3.6, info: this.traffic.edges[c.edge]?.name ?? "" });
+      } else if (c.spec.type === "schoolvan" && del < 5) {
+        del++;
+        out.push({ id: `car-${c.id}`, label: `Mount Litera school van ${c.id % 20}`, icon: "🚐", group: "Patrol", x: c.x, y: c.y, z: c.z, speedKmh: c.v * 3.6, info: this.traffic.edges[c.edge]?.name ?? "" });
+      }
+    }
+    // Waris Palace: who's home and what they're doing, the helicopter, the cars.
+    out.push(...this.life.newtown.home.tracked());
+    // Officers on foot at the Police Station.
+    out.push(...this.life.police.tracked());
     return out;
   }
 

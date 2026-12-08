@@ -26,7 +26,7 @@ import {
 } from "postprocessing";
 import { ASSET_BASE, CENTER, ENV_MAP, FIELD, MODELS, PALETTES, type Palette, type PaletteId } from "./config";
 import { paletteAt } from "./daynight";
-import { FILM_FRAG, SKY_FRAG, SKY_VERT, SPLIT_TONE_FRAG, waterPatch } from "./shaders";
+import { FILM_FRAG, SKY_FRAG, SKY_VERT, SPLIT_TONE_FRAG, patchFoliage, waterPatch } from "./shaders";
 
 export type Quality = "high" | "medium" | "low";
 
@@ -374,7 +374,7 @@ export class CityEngine {
     this.palette = PALETTES[opts.palette ?? 2];
     this.envId = this.palette.id;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", stencil: false, depth: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.quality === "low" ? 1 : 1.75));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.quality === "low" ? 1.25 : this.quality === "high" ? 2 : 1.5));
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.shadowMap.enabled = this.quality !== "low";
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -458,7 +458,8 @@ export class CityEngine {
 
     // Post-processing.
     this.composer = new EffectComposer(this.renderer, {
-      multisampling: this.quality === "high" ? 4 : 0,
+      // MSAA smooths the edges of round shapes (wheels, domes, figures).
+      multisampling: this.quality === "low" ? 2 : 4,
       frameBufferType: THREE.HalfFloatType,
     });
     this.composer.addPass(new RenderPass(this.scene, this.camera));
@@ -567,6 +568,7 @@ export class CityEngine {
         m.userData.base ??= { color: m.color.clone(), roughness: m.roughness, metalness: m.metalness };
         map.set(m.name, m);
         if (m.name === "m_water") this.patchWater(m, false);
+        if (/^m_(tree|tree_dark|forest)$/.test(m.name)) patchFoliage(m);
       }
       if (mats.some((m) => m.name === "m_water")) mesh.castShadow = false;
       this.cityMeshes.push(mesh);

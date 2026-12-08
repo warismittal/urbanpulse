@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -528,6 +528,72 @@ function OverviewMode() {
   );
 }
 
+/** Waris Palace: live CCTV, who's home, gates, helicopter; fly there or look inside. */
+function HomePanel() {
+  const h = useCity3D()!;
+  const home = h.life.newtown.home;
+  const st = home.status();
+  const boxes = useRef<(HTMLDivElement | null)[]>([]);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    // Mount the live CCTV canvases (the house paints them four times a second).
+    home.feeds.forEach((f, i) => {
+      const box = boxes.current[i];
+      if (box && f.canvas && f.canvas.parentElement !== box) {
+        f.canvas.className = "block h-auto w-full rounded-[6px] bg-black";
+        box.appendChild(f.canvas);
+      }
+    });
+    const id = window.setInterval(() => tick((x) => x + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [home]);
+  const small = "rounded-control px-2 py-1 text-[11.5px] font-medium hover:bg-black/5 dark:hover:bg-white/5";
+  return (
+    <div className="mb-3 rounded-card border border-hair p-2.5">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <p className="text-[13px] font-semibold text-ink">🏛️ Waris Palace · live</p>
+        <div className="flex gap-1">
+          <button className={small} onClick={() => h.engine.rig.flyTo(home.centre.x, home.centre.z, 70, 0.85)}>
+            Fly there
+          </button>
+          <button className={small} onClick={() => ((home.xray = (home.xray + 1) % 3), tick((x) => x + 1))}>
+            {home.xray === 0 ? "X-ray" : home.xray === 1 ? "Ground floor" : "Whole house"}
+          </button>
+          <button className={small} onClick={() => (home.openGate(10), tick((x) => x + 1))}>
+            Open gate
+          </button>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-1.5">
+        {home.feeds.map((f, i) => (
+          <div key={f.name} ref={(el) => void (boxes.current[i] = el)} className="relative overflow-hidden rounded-[6px] bg-black" aria-label={f.name} />
+        ))}
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11.5px]">
+        <span className="text-muted">Gate</span>
+        <span className="text-right text-ink">{st.gate}</span>
+        <span className="text-muted">People inside</span>
+        <span className="text-right text-ink">{st.people}</span>
+        <span className="text-muted">Cameras</span>
+        <span className="text-right text-success">{st.cameras} online · recording</span>
+        <span className="text-muted">AC</span>
+        <span className="text-right text-ink">{st.ac} °C · {st.power} kW</span>
+        <span className="text-muted">Helicopter</span>
+        <span className="text-right text-ink">{st.heli}</span>
+        <span className="text-muted">Family SUV</span>
+        <span className="text-right text-ink">{st.car}</span>
+      </div>
+      <ul className="mt-2 max-h-24 space-y-0.5 overflow-auto text-[11px] text-muted">
+        {home.log.slice(0, 6).map((e, i) => (
+          <li key={i}>
+            <span className="tabular-nums">{e.at}</span> · {e.text}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** Live ops: track vehicles, and watch (and stress-test) the grid, water, bins and car parks. */
 function LiveMode() {
   const h = useCity3D()!;
@@ -565,11 +631,14 @@ function LiveMode() {
       ) : (
         <p className="mb-1 text-[12px] text-muted">Tap a vehicle to follow it with the camera.</p>
       )}
-      {(["Transit", "Emergency", "Fleet"] as const).map((g) => {
+      <HomePanel />
+
+      {(["Transit", "Emergency", "Fleet", "Patrol", "Home"] as const).map((g) => {
         const rows = items.filter((i) => i.group === g);
         if (!rows.length) return g === "Emergency" ? <p key={g} className="px-2 py-1 text-[11.5px] text-muted">No emergency units on a call — start a scenario in Emergency to see them here.</p> : null;
         return (
           <ul key={g} className="space-y-0.5">
+            {g === "Patrol" || g === "Home" ? <li className="eyebrow mt-2 px-2 text-[10.5px]">{g === "Home" ? "Waris Palace · people & vehicles" : "Police patrols, riders & school vans"}</li> : null}
             {rows.map((it) => (
               <li key={it.id}>
                 <button

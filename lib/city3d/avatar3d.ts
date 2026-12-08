@@ -21,7 +21,7 @@ import { furShells, mergeAttrs, setFur, type FurOpts } from "./fur3d";
 import { BIND_POSE, BODY_BONES, sculptHero, type JointDef, type Paint, type Part } from "./sculpt3d";
 import { mergeParts } from "./vehicles";
 
-export type AvatarState = "idle" | "walk" | "run" | "jump" | "wave" | "dance" | "sit" | "drive" | "bike" | "pockets" | "phone" | "shoot" | "swing" | "kick";
+export type AvatarState = "idle" | "walk" | "run" | "jump" | "wave" | "dance" | "sit" | "drive" | "bike" | "pockets" | "phone" | "shoot" | "swing" | "kick" | "cook" | "eat" | "sleep" | "shower" | "read" | "sitphone" | "type";
 
 export interface AvatarLook {
   skin: string;
@@ -244,6 +244,17 @@ export class Avatar {
   private lean = 0;
   private seed = Math.random() * 100;
   private blinkT = 1 + Math.random() * 3;
+  /** A hand joint, to hold things (a phone, a cup). */
+  hand(side: "L" | "R") {
+    return this.j["hand" + side] as THREE.Object3D | undefined;
+  }
+  /** Any joint by name (e.g. "head"), to attach props like caps. */
+  joint(name: string) {
+    return this.j[name] as THREE.Object3D | undefined;
+  }
+  /** Where the character wants to look, relative to its body (rad, + = left); the head leads turns. */
+  lookYaw = 0;
+  private look = 0;
   private blinkV = 0;
 
   constructor(opts: { look?: Partial<AvatarLook>; material?: THREE.Material; scale?: number; detail?: "hero" | "crowd" } = {}) {
@@ -672,6 +683,7 @@ export class Avatar {
       this.blinkT = Math.random() < 0.2 ? 0.25 : 2 + Math.random() * 4;
     }
     this.blinkV = Math.max(0, this.blinkV - dt * 6.5);
+    this.look += (THREE.MathUtils.clamp(this.lookYaw, -1, 1) - this.look) * Math.min(1, dt * 8);
     this.apply(this.target(state), 1 - Math.exp(-dt * (state === "walk" || state === "run" ? 14 : 9)));
   }
 
@@ -685,7 +697,13 @@ export class Avatar {
         o.rotation.x = lid;
         continue;
       }
-      const r = p[name] ?? [0, 0, 0];
+      let r = p[name] ?? [0, 0, 0];
+      // A real neck: the turn is shared by chest, neck and head, and never beyond ~70° in all.
+      if (name === "chest" || name === "neck" || name === "head") {
+        const share = name === "chest" ? 0.2 : name === "neck" ? 0.35 : 0.45;
+        const lim = name === "chest" ? 0.25 : name === "neck" ? 0.45 : 0.55;
+        r = [THREE.MathUtils.clamp(r[0], -0.6, 0.5), THREE.MathUtils.clamp(r[1] + this.look * share, -lim, lim), THREE.MathUtils.clamp(r[2], -0.3, 0.3)];
+      }
       o.rotation.x += (r[0] - o.rotation.x) * k;
       o.rotation.y += (r[1] - o.rotation.y) * k;
       o.rotation.z += (r[2] - o.rotation.z) * k;
@@ -883,6 +901,114 @@ export class Avatar {
         p.head = [-0.08, 0, 0];
         p.hips = [0, 0, 0];
         break;
+      case "cook": {
+        // At the stove: left hand on the pan handle, right hand stirring in small circles.
+        const st = t * 3.2;
+        p.spine = [0.12, 0, 0];
+        p.chest = [0.1, 0, 0];
+        p.head = [0.35, 0, 0];
+        p.armL = [-0.75, 0, -0.15];
+        p.foreL = [-0.9, 0.3, 0];
+        p.armR = [-0.65 + Math.sin(st) * 0.12, 0, 0.12 + Math.cos(st) * 0.1];
+        p.foreR = [-1.05 + Math.cos(st) * 0.15, -0.3, 0];
+        p.handR = [0.3, 0, 0];
+        break;
+      }
+      case "eat": {
+        // Seated at the table: fork from plate to mouth every few seconds.
+        const c = Math.max(0, Math.sin(t * 1.4)) ** 2;
+        p.thighL = [-1.5, 0, -0.06];
+        p.thighR = [-1.5, 0, 0.06];
+        p.shinL = [1.55, 0, 0];
+        p.shinR = [1.55, 0, 0];
+        p.spine = [0.12, 0, 0];
+        p.chest = [0.06, 0, 0];
+        p.armL = [-0.55, 0, -0.1];
+        p.foreL = [-0.85, 0.25, 0];
+        p.armR = [-0.45 - c * 0.35, 0, 0.12];
+        p.foreR = [-0.9 - c * 1.1, -0.35, 0];
+        p.head = [0.25 - c * 0.2, 0, 0];
+        p.__hip = [0, 0.17, -0.05];
+        break;
+      }
+      case "sleep": {
+        // Lying on the back (the caller lays the root flat), breathing slowly.
+        const b = Math.sin(t * 1.1) * 0.03;
+        p.thighL = [0, 0, -0.06];
+        p.thighR = [0, 0, 0.06];
+        p.shinL = [0.12, 0, 0];
+        p.shinR = [0.05, 0, 0];
+        p.footL = [0.5, 0, -0.2];
+        p.footR = [0.5, 0, 0.2];
+        p.armL = [0.05, 0, -0.18];
+        p.armR = [-0.5, 0, 0.35];
+        p.foreL = [-0.2, 0, 0];
+        p.foreR = [-1.6, 0, 0];
+        p.chest = [b, 0, 0];
+        p.head = [-0.1, 0.35, 0];
+        p.__hip = [0, this.hipY, 0];
+        break;
+      }
+      case "shower": {
+        // Hands in the hair, head tipped back into the water.
+        const w = Math.sin(t * 4) * 0.15;
+        p.armL = [-1.5, 0, -0.75];
+        p.armR = [-1.5, 0, 0.75];
+        p.foreL = [-1.6 + w, 0.4, 0];
+        p.foreR = [-1.6 - w, -0.4, 0];
+        p.head = [-0.3, Math.sin(t * 0.7) * 0.2, 0];
+        p.chest = [-0.06, 0, 0];
+        break;
+      }
+      case "read": {
+        // In an armchair with the newspaper open in both hands; a page turn now and then.
+        const turn = Math.max(0, Math.sin(t * 0.35) - 0.92) * 8;
+        p.thighL = [-1.45, 0, 0.0];
+        p.thighR = [-1.3, 0, 0.12];
+        p.shinL = [1.45, 0, 0];
+        p.shinR = [1.2, 0, 0];
+        p.spine = [-0.12, 0, 0];
+        p.armL = [-0.75, 0, -0.25];
+        p.armR = [-0.75 - turn * 0.2, 0, 0.25 + turn * 0.3];
+        p.foreL = [-1.05, 0.5, 0];
+        p.foreR = [-1.05, -0.5 - turn * 0.4, 0];
+        p.head = [0.32, Math.sin(t * 0.5) * 0.12, 0];
+        p.__hip = [0, 0.17, -0.05];
+        break;
+      }
+      case "sitphone": {
+        // On the sofa scrolling: thumb flicks, head down.
+        const f = Math.max(0, Math.sin(t * 2.3)) * 0.12;
+        p.thighL = [-1.4, 0, -0.08];
+        p.thighR = [-1.25, 0, 0.18];
+        p.shinL = [1.3, 0, 0];
+        p.shinR = [1.1, 0, 0];
+        p.spine = [-0.2, 0, 0];
+        p.chest = [0.05, 0, 0];
+        p.armR = [-0.5, 0, 0.1];
+        p.foreR = [-1.75, -0.2, 0];
+        p.handR = [0.2 + f, 0, 0];
+        p.armL = [-0.15, 0, -0.2];
+        p.foreL = [-0.6, 0.3, 0];
+        p.head = [0.45, 0, 0];
+        p.__hip = [0, 0.17, -0.05];
+        break;
+      }
+      case "type": {
+        // At a desk: hands on the keyboard, eyes on the screens.
+        const k = Math.sin(t * 9) * 0.05;
+        p.thighL = [-1.5, 0, -0.06];
+        p.thighR = [-1.5, 0, 0.06];
+        p.shinL = [1.5, 0, 0];
+        p.shinR = [1.5, 0, 0];
+        p.armL = [-0.5, 0, -0.1];
+        p.armR = [-0.5, 0, 0.1];
+        p.foreL = [-1.0 + k, 0.2, 0];
+        p.foreR = [-1.0 - k, -0.2, 0];
+        p.head = [-0.05, Math.sin(t * 0.4) * 0.25, 0];
+        p.__hip = [0, 0.17, -0.05];
+        break;
+      }
       case "phone":
         p.armR = [-0.35, 0, -0.12];
         p.foreR = [-2.1, 0.3, 0];

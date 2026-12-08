@@ -18,7 +18,7 @@ import { Pet, type PetKind } from "./pet3d";
 import { Carriage } from "./carriage3d";
 import type { CityLife } from "./world3d";
 import { NEWTOWN } from "./district3d";
-import { Avatar, WARIS, WARIS_GYM, WARIS_HOODIE, prewarmHero, type AvatarState } from "./avatar3d";
+import { Avatar, WARIS_GYM, WARIS_HOODIE, prewarmHero, type AvatarState } from "./avatar3d";
 import { supercar } from "./supercar";
 
 export type RideMode = "walk" | "car" | "bike" | "plane" | "boat" | "train";
@@ -437,8 +437,8 @@ const ROAD = {
   bike: { wheelbase: 1.45, vmax: 38, boost: 53, accel: 8.5, lock: 0.5, half: 0.28, nose: 1.0, r: 1.2, sound: 85 },
 };
 
-export type Outfit = "bomber" | "hoodie" | "gym";
-const LOOKS = { bomber: WARIS, hoodie: WARIS_HOODIE, gym: WARIS_GYM };
+export type Outfit = "hoodie" | "gym";
+const LOOKS = { hoodie: WARIS_HOODIE, gym: WARIS_GYM };
 
 export class Ride {
   mode: RideMode | null = null;
@@ -559,6 +559,7 @@ export class Ride {
     if (this.mode === "train") this.life.train.riding = false;
     this.traffic.player = null;
     this.life.newtown.amenities.games.player = null;
+    this.life.newtown.home.player = null;
     this.canShoot = false;
     this.removeObj();
     if (this.avatar) this.avatar.root.removeFromParent();
@@ -757,9 +758,9 @@ export class Ride {
   outfit: Outfit = (() => {
     try {
       const v = localStorage.getItem("urbanpulse:look");
-      return v === "hoodie" || v === "gym" ? v : "bomber";
+      return v === "gym" ? "gym" : "hoodie";
     } catch {
-      return "bomber";
+      return "hoodie";
     }
   })();
   setLook(look: Outfit) {
@@ -784,7 +785,7 @@ export class Ride {
       a.headVisible = this.view !== "cockpit";
       old.root.removeFromParent();
     }
-    this.hud.status = look === "hoodie" ? "Red hoodie & round glasses" : look === "gym" ? "Gym mode" : "Bomber jacket & aviators";
+    this.hud.status = look === "hoodie" ? "Red hoodie & round glasses" : "Gym mode";
     this.onChange?.();
   }
 
@@ -869,6 +870,7 @@ export class Ride {
     this.onChange?.();
   }
   private lastYaw = 0;
+  private lookAhead = 0;
   private carriage: Carriage | null = null;
 
   /** Walk ↔ run. */
@@ -1068,6 +1070,7 @@ export class Ride {
     if (!this.mode) return;
     dt = Math.min(dt, 0.05);
     this.t += dt;
+    if (this.mode !== "walk") this.life.newtown.home.player = null;
     // Your pet walks with you on foot and waits out of sight while you drive or fly.
     if (this.pet) {
       if (this.mode === "walk" && this.avatar?.root.parent && !this.pet.root.parent) {
@@ -1184,7 +1187,11 @@ export class Ride {
     if (mag > 0.01) {
       mx /= mag;
       mz /= mag;
-      this.yaw += wrap(Math.atan2(mx, mz) - this.yaw) * Math.min(1, dt * 10);
+      // Turn like a person: the head looks first, the body follows at a human turning rate.
+      const want = wrap(Math.atan2(mx, mz) - this.yaw);
+      this.lookAhead = THREE.MathUtils.clamp(want, -1, 1);
+      const rate = this.v > 3 ? 5.5 : 7;
+      this.yaw += THREE.MathUtils.clamp(want * Math.min(1, dt * 6), -rate * dt, rate * dt);
       this.emote = null;
       if (fIn > 0 && !this.look.dragging) this.camYaw += wrap(this.yaw - base) * Math.min(1, dt * 1.4);
     }
@@ -1227,6 +1234,8 @@ export class Ride {
     }
     this.air = this.vy !== 0;
     // Live games nearby: kick the football by running into it, shoot hoops with Q.
+    // Waris Palace: open the gates as you walk up, lift the roof when you go inside.
+    this.life.newtown.home.player = { x: this.pos.x, y: this.pos.y, z: this.pos.z };
     const games = this.life.newtown.amenities.games;
     games.player = { x: this.pos.x, z: this.pos.z, y: this.pos.y, vx: Math.sin(this.yaw) * this.v, vz: Math.cos(this.yaw) * this.v };
     if (games.kicked && this.actT <= 0) {
@@ -1243,6 +1252,8 @@ export class Ride {
     let dy = this.yaw - this.lastYaw;
     dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     this.lastYaw = this.yaw;
+    if (fIn === 0 && sIn === 0) this.lookAhead *= Math.max(0, 1 - dt * 4);
+    a.lookYaw = this.lookAhead;
     a.update(dt, state, this.v, dt > 0 ? dy / dt : 0);
     this.pet?.update(dt, { x: this.pos.x, y: this.pos.y, z: this.pos.z, yaw: this.yaw, v: this.v, state }, this.index ?? undefined);
     // Parked vehicles you could get into.

@@ -9,6 +9,8 @@
  * Everything is driven by `engine.night` (0 day .. 1 night) so lights come on
  * at dusk and go off at dawn.
  */
+import { airCon } from "./aircon3d";
+import { PoliceStation } from "./police3d";
 import * as THREE from "three";
 import { ADVENTURE, CENTER, CLOCK_TOWER, FAIR, FAIR_SQUARE, NT_NODE0, PLACES, RAIL, RUNWAY } from "./config";
 import type { CityEngine } from "./engine";
@@ -2030,6 +2032,7 @@ export class CityLife {
   horizon: Horizon;
   scenery: Scenery;
   newtown: NewTown;
+  police: PoliceStation;
   crossings: LevelCrossing[] = [];
   root = new THREE.Group();
 
@@ -2055,6 +2058,25 @@ export class CityLife {
     this.scenery = new Scenery(engine);
     this.newtown = new NewTown(engine);
     this.root.add(this.newtown.group);
+    this.police = new PoliceStation();
+    this.root.add(this.police.group);
+    this.newtown.meshes.push(...this.police.meshes);
+    // AC units on the city's roofs and walls (scanned once the frame is idle).
+    const home = new Set<THREE.Object3D>(this.newtown.home.meshes);
+    const scan = () => {
+      try {
+        const moving = (m: THREE.Object3D) => {
+          for (let o: THREE.Object3D | null = m; o; o = o.parent) if (o === engine.boat) return true;
+          return false;
+        };
+        const ac = airCon([...engine.cityMeshes.filter((m) => !moving(m)), ...this.newtown.meshes.filter((m) => !home.has(m))]);
+        this.root.add(ac);
+      } catch (e) {
+        console.warn("aircon", e);
+      }
+    };
+    if (typeof requestIdleCallback === "function") requestIdleCallback(scan, { timeout: 3000 });
+    else setTimeout(scan, 500);
     this.root.add(this.lamps.group, this.train.group, this.fair.group, this.clock.group, this.adventure.group, this.boats.group, this.birds.group, this.horizon.group, this.scenery.group);
     if (engine.plane) {
       this.airliner = new Airliner(engine.plane);
@@ -2098,6 +2120,7 @@ export class CityLife {
     this.horizon.update(dt, n, t, (this.engine.scene.fog as THREE.Fog | null)?.color);
     this.scenery.update(dt, t, n);
     this.newtown.update(t, n, this.engine.hour);
+    this.police.update(dt, n);
     for (const c of this.crossings) c.update(dt, t);
   };
 

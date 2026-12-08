@@ -1,3 +1,4 @@
+import type * as THREE from "three";
 /* Shader code recovered from the CapstoneConnect 3D scene. */
 
 export const SKY_VERT = /* glsl */ `
@@ -266,3 +267,61 @@ export const FILM_FRAG = /* glsl */ `
     outputColor = vec4(mix(c, film, filmAmount), inputColor.a);
   }
 `;
+
+/**
+ * Foliage: every tree its own shade of green, from deep forest green to a
+ * fresh light green, with a touch of sunlit yellow on the upward-facing
+ * leaves. Applied to the city's tree materials (and New Town's trees). With
+ * vertex colours, only green-ish vertices are recoloured (trunks stay brown).
+ */
+export function patchFoliage(m: THREE.Material) {
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vFolW;\nvarying float vFolUp;")
+      .replace(
+        "#include <project_vertex>",
+        `#include <project_vertex>
+  {
+    vec4 fw = vec4(transformed, 1.0);
+    #ifdef USE_INSTANCING
+      fw = instanceMatrix * fw;
+    #endif
+    vFolW = (modelMatrix * fw).xyz;
+    vFolUp = normalize(mat3(modelMatrix) * objectNormal).y;
+  }`,
+      );
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+varying vec3 vFolW;
+varying float vFolUp;
+float folH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+  {
+    bool leaf = true;
+    #if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
+      leaf = vColor.g > vColor.r * 1.12;
+    #endif
+    if (leaf) {
+      float cell = folH(floor(vFolW.xz / 3.5));
+      float fine = folH(floor(vFolW.xz * 1.6) + floor(vFolW.y * 1.6) * 7.0);
+      vec3 dark = vec3(0.035, 0.13, 0.035);
+      vec3 mid = vec3(0.09, 0.27, 0.06);
+      vec3 light = vec3(0.22, 0.43, 0.09);
+      vec3 g = mix(dark, mid, smoothstep(0.0, 0.55, cell));
+      g = mix(g, light, smoothstep(0.5, 1.0, cell) * 0.85);
+      g *= 0.82 + 0.32 * fine;
+      float top = smoothstep(0.3, 0.9, vFolUp);
+      g = mix(g, vec3(0.45, 0.52, 0.1), top * step(0.6, fine) * 0.5);
+      diffuseColor.rgb = g;
+    }
+  }`,
+      );
+  };
+  m.customProgramCacheKey = () => "urbanpulse-foliage";
+  m.needsUpdate = true;
+}

@@ -166,14 +166,14 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
           ) : null}
           {isWalk ? (
             <div className={cn(dark, "flex items-center gap-1 px-1.5 py-1.5")} role="group" aria-label="Your look">
-              {(["bomber", "hoodie", "gym"] as const).map((k) => (
+              {(["hoodie", "gym"] as const).map((k) => (
                 <button
                   key={k}
                   aria-pressed={ride.outfit === k}
                   onClick={() => ride.setLook(k)}
                   className={cn("rounded-full px-2.5 py-1 text-[13px] active:scale-95", ride.outfit === k ? "bg-white/25 font-semibold" : "text-white/75 hover:bg-white/10")}
                 >
-                  {k === "bomber" ? "🧥 Bomber" : k === "hoodie" ? "🔴 Hoodie" : "💪 Gym"}
+                  {k === "hoodie" ? "🔴 Hoodie" : "💪 Gym"}
                 </button>
               ))}
             </div>

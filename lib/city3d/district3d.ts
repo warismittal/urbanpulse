@@ -6,6 +6,8 @@
  * Azure Bay and Seabreeze hotels, a school, a playway, a plant nursery and a
  * sports park — with billboards and bus shelters.
  */
+import { patchFoliage } from "./shaders";
+import { Home } from "./home3d";
 import * as THREE from "three";
 import type { CityEngine } from "./engine";
 import { Amenities, type LampSpot, MatBatch } from "./amenities3d";
@@ -31,6 +33,7 @@ export class NewTown {
   meshes: THREE.Mesh[] = [];
   private lampMat = new THREE.MeshBasicMaterial({ color: "#ffe2a8", toneMapped: false });
   /** Basilica, Hall of Heroes, rotunda, town hall and clock tower, café streets, the park statue. */
+  home!: Home;
   heritage!: Heritage;
   /** Mall, hotels, school, playway, nursery, sports park, billboards. */
   amenities: Amenities;
@@ -133,8 +136,10 @@ export class NewTown {
     for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) blocks.push([xs[i * 2], xs[i * 2 + 1], zs[j * 2 + 1], zs[j * 2]]);
     const trees: Part[] = [];
     const tree = (x: number, z: number, s = 1) => {
-      trees.push(tint(at(new THREE.ConeGeometry(1.6 * s, 4.2 * s, 7), x, 2.6 * s + 0.2, z), rnd() > 0.5 ? "#3f7d3a" : "#4f8f43"));
-      trees.push(tint(at(new THREE.CylinderGeometry(0.15, 0.2, 1.0 * s, 6), x, 0.6 * s, z), "#6b4a31"));
+      // Two tiers of foliage (the shader gives each tree its own green), a brown trunk.
+      trees.push(tint(at(new THREE.ConeGeometry(1.6 * s, 3.2 * s, 12), x, 2.2 * s + 0.2, z), "#3f7d3a"));
+      trees.push(tint(at(new THREE.ConeGeometry(1.15 * s, 2.6 * s, 12), x, 3.6 * s + 0.2, z), "#4f8f43"));
+      trees.push(tint(at(new THREE.CylinderGeometry(0.15, 0.2, 1.0 * s, 8), x, 0.6 * s, z), "#6b4a31"));
     };
     blocks.forEach(([bx0, bx1, bz0, bz1], bi) => {
       const w = bx1 - bx0, d = bz1 - bz0;
@@ -197,6 +202,10 @@ export class NewTown {
     this.heritage = new Heritage(B, { museum, swiss: R(8), cafes: R(15), square: R(14), shops: R(13), showroom: R(12), park: R(2), ideoClub: R(16), ideoTowers: R(17), grabito: R(18), varwix: R(19) });
     this.group.add(this.heritage.group);
     this.meshes.push(...this.heritage.meshes);
+    // Waris Palace on the old lantern-square block, facing the museum's west gate.
+    this.home = new Home(engine, R(14));
+    this.group.add(this.home.group);
+    this.meshes.push(...this.home.meshes);
 
     // Build one mesh per material, using the city's own (palette-driven) materials.
     for (const [name, parts] of B.parts) {
@@ -207,7 +216,9 @@ export class NewTown {
       this.group.add(mesh);
       this.meshes.push(mesh);
     }
-    const treeMesh = new THREE.Mesh(mergeParts(trees), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }));
+    const treeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true });
+    patchFoliage(treeMat);
+    const treeMesh = new THREE.Mesh(mergeParts(trees), treeMat);
     treeMesh.castShadow = true;
     this.group.add(treeMesh);
     this.group.add(new THREE.Mesh(mergeParts(lamps), this.lampMat));
@@ -269,5 +280,6 @@ export class NewTown {
     this.lampMat.color.setScalar(0.25 + night * 2.4);
     this.amenities.update(t, night);
     this.heritage.update(t, night, hour);
+    this.home.update(t, night);
   }
 }
