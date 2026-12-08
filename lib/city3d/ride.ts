@@ -18,7 +18,7 @@ import { Pet, type PetKind } from "./pet3d";
 import { Carriage } from "./carriage3d";
 import type { CityLife } from "./world3d";
 import { NEWTOWN } from "./district3d";
-import { Avatar, WARIS, WARIS_HOODIE, type AvatarState } from "./avatar3d";
+import { Avatar, WARIS, WARIS_HOODIE, prewarmHero, type AvatarState } from "./avatar3d";
 import { supercar } from "./supercar";
 
 export type RideMode = "walk" | "car" | "bike" | "plane" | "boat" | "train";
@@ -492,6 +492,15 @@ export class Ride {
   onChange?: () => void;
 
   constructor(private engine: CityEngine, private life: CityLife, private traffic: Traffic3D) {
+    // Sculpting your character takes about a second: do it early, while the city settles.
+    if (typeof window !== "undefined") {
+      const warm = () => {
+        if (!this.avatar) prewarmHero(this.outfit === "hoodie" ? WARIS_HOODIE : WARIS);
+      };
+      const ric = (window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
+      if (ric) ric(warm, { timeout: 6000 });
+      else setTimeout(warm, 3000);
+    }
     try {
       const k = localStorage.getItem("urbanpulse:pet");
       this.petOutfit = localStorage.getItem("urbanpulse:petOutfit") !== "off";
