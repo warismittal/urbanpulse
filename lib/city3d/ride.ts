@@ -18,7 +18,7 @@ import { Pet, type PetKind } from "./pet3d";
 import { Carriage } from "./carriage3d";
 import type { CityLife } from "./world3d";
 import { NEWTOWN } from "./district3d";
-import { Avatar, type AvatarState } from "./avatar3d";
+import { Avatar, WARIS, WARIS_HOODIE, type AvatarState } from "./avatar3d";
 import { supercar } from "./supercar";
 
 export type RideMode = "walk" | "car" | "bike" | "plane" | "boat" | "train";
@@ -494,7 +494,8 @@ export class Ride {
   constructor(private engine: CityEngine, private life: CityLife, private traffic: Traffic3D) {
     try {
       const k = localStorage.getItem("urbanpulse:pet");
-      if (k === "dog" || k === "cat") this.pet = new Pet(k);
+      this.petOutfit = localStorage.getItem("urbanpulse:petOutfit") !== "off";
+      if (k === "dog" || k === "cat" || k === "panda") this.pet = new Pet(k, { outfit: this.petOutfit });
     } catch {
       /* storage unavailable */
     }
@@ -736,8 +737,42 @@ export class Ride {
   }
 
   private ensureAvatar() {
-    if (!this.avatar) this.avatar = new Avatar({ detail: "hero" });
+    if (!this.avatar) this.avatar = new Avatar({ detail: "hero", look: this.outfit === "hoodie" ? WARIS_HOODIE : WARIS });
     return this.avatar;
+  }
+
+  /** Your look: the rust bomber with aviators, or the red hoodie with round glasses. */
+  outfit: "bomber" | "hoodie" = (() => {
+    try {
+      return localStorage.getItem("urbanpulse:look") === "hoodie" ? "hoodie" : "bomber";
+    } catch {
+      return "bomber";
+    }
+  })();
+  setLook(look: "bomber" | "hoodie") {
+    this.outfit = look;
+    try {
+      localStorage.setItem("urbanpulse:look", look);
+    } catch {
+      /* storage unavailable */
+    }
+    const old = this.avatar;
+    this.avatar = null;
+    const a = this.ensureAvatar();
+    if (old) {
+      const parent = old.root.parent;
+      if (parent) {
+        parent.add(a.root);
+        a.root.position.copy(old.root.position);
+        a.root.rotation.copy(old.root.rotation);
+        a.root.scale.copy(old.root.scale);
+      }
+      a.hold(old.state);
+      a.headVisible = this.view !== "cockpit";
+      old.root.removeFromParent();
+    }
+    this.hud.status = look === "hoodie" ? "Red hoodie & round glasses" : "Bomber jacket & aviators";
+    this.onChange?.();
   }
 
   /** Your car: model, paint, wheels, trim and wing (kept between visits). */
@@ -798,15 +833,26 @@ export class Ride {
   get petKind(): PetKind | "none" {
     return this.pet?.kind ?? "none";
   }
-  setPet(kind: PetKind | "none") {
-    this.pet?.root.removeFromParent();
-    this.pet = kind === "none" ? null : new Pet(kind);
+  /** Puppy's hoodie & cap, panda's glasses. */
+  petOutfit = true;
+  setPet(kind: PetKind | "none", outfit = this.petOutfit) {
+    const old = this.pet;
+    this.petOutfit = outfit;
+    this.pet = kind === "none" ? null : new Pet(kind, { outfit });
+    if (old && this.pet && old.root.parent) {
+      // Swap in place so the new pet appears where the old one stood.
+      this.engine.scene.add(this.pet.root);
+      this.pet.place(old.pos.x, old.pos.y, old.pos.z, old.yaw);
+    }
+    old?.root.removeFromParent();
     try {
       localStorage.setItem("urbanpulse:pet", kind);
+      localStorage.setItem("urbanpulse:petOutfit", outfit ? "on" : "off");
     } catch {
       /* storage unavailable */
     }
-    this.hud.status = this.pet ? `${this.pet.name} the ${kind} is with you — G for a trick` : "Walking on your own";
+    const what = kind === "dog" ? "puppy" : kind === "cat" ? "kitten" : "panda cub";
+    this.hud.status = this.pet ? `${this.pet.name} the ${what} is with you — G for a trick` : "Walking on your own";
     this.onChange?.();
   }
   private lastYaw = 0;

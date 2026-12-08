@@ -17,6 +17,7 @@
  */
 import * as THREE from "three";
 import { at, tint } from "./parts";
+import { furShells, mergeAttrs, setFur, type FurOpts } from "./fur3d";
 import { mergeParts } from "./vehicles";
 
 export type AvatarState = "idle" | "walk" | "run" | "jump" | "wave" | "dance" | "sit" | "drive" | "bike" | "pockets" | "phone" | "shoot" | "swing" | "kick";
@@ -34,6 +35,10 @@ export interface AvatarLook {
   sole: string;
   glasses: boolean;
   beardOn: boolean;
+  /** "bomber" (open jacket over a tee) or "hoodie". */
+  outfit?: "bomber" | "hoodie";
+  hairStyle?: "quiff" | "curly";
+  eyewear?: "aviator" | "round";
 }
 
 /** Waris, from his photos. */
@@ -50,6 +55,21 @@ export const WARIS: AvatarLook = {
   sole: "#3b3c40",
   glasses: true,
   beardOn: true,
+  outfit: "bomber",
+  hairStyle: "quiff",
+  eyewear: "aviator",
+};
+
+/** The second look: red fleece hoodie, round glasses, curly hair, full beard. */
+export const WARIS_HOODIE: AvatarLook = {
+  ...WARIS,
+  jacket: "#c3262d",
+  trim: "#efe7dc",
+  tee: "#f4f1ea",
+  hair: "#1b120d",
+  outfit: "hoodie",
+  hairStyle: "curly",
+  eyewear: "round",
 };
 
 type Pose = Record<string, [number, number, number]>;
@@ -72,6 +92,9 @@ const LEATHER: Surf = [0.42, 0, 0.15];
 const RUBBER: Surf = [0.82, 0, 0.25];
 const STEEL: Surf = [0.22, 1, 0];
 const LENS: Surf = [0.06, 0.7, 0];
+const FLEECE: Surf = [0.96, 0, 0.8];
+const EYEBALL: Surf = [0.08, 0, 0];
+const FRAME: Surf = [0.3, 0.5, 0];
 
 export function paint(g: THREE.BufferGeometry, c: string, s: Surf) {
   const geo = tint(g, c);
@@ -170,6 +193,8 @@ export class Avatar {
   private turn = 0;
   private lean = 0;
   private seed = Math.random() * 100;
+  private blinkT = 1 + Math.random() * 3;
+  private blinkV = 0;
 
   constructor(opts: { look?: Partial<AvatarLook>; material?: THREE.Material; scale?: number; detail?: "hero" | "crowd" } = {}) {
     const L = { ...WARIS, ...opts.look };
@@ -187,12 +212,21 @@ export class Avatar {
       return o;
     };
     /** Add a geometry to a joint: scaled, rotated (x, then z), then moved. */
+    // Hair and beard also grow real strands (shell fur) on the hero figure.
+    const shells = hero && !opts.material;
+    const furParts: Record<string, Record<string, THREE.BufferGeometry[]>> = {};
+    let furNow: { len: number; key: string } | null = null;
     const add = (joint: string, g: THREE.BufferGeometry, c: string, s: Surf, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, rx = 0, rz = 0, ry = 0) => {
       g.scale(sx, sy, sz);
       if (rx) g.rotateX(rx);
       if (rz) g.rotateZ(rz);
       if (ry) g.rotateY(ry);
-      parts[joint].push(paint(at(g, x, y, z), c, s));
+      const p = paint(at(g, x, y, z), c, s);
+      parts[joint].push(p);
+      if (furNow && shells) {
+        setFur(p, furNow.len);
+        ((furParts[joint] ??= {})[furNow.key] ??= []).push(p);
+      }
     };
     const sph = (r: number, w = 18, h = 12) => new THREE.SphereGeometry(r, q(w), q(h));
     /** A turned shape around y from [radius, y] points (top to bottom works too). */
@@ -256,29 +290,55 @@ export class Avatar {
       add(f, new THREE.BoxGeometry(0.004, 0.03, 0.09), "#c9c9c9", LEATHER, s * 0.058, -0.02, 0.05, 1, 1, 1, 0.3); // side stripe
     }
 
-    /* Torso: bomber jacket open over a black tee; a solid, stocky build. */
-    J("spine", hips, 0, 0.08, 0);
-    add("spine", lathe([[0.2, -0.05], [0.205, 0.0], [0.212, 0.08], [0.22, 0.16], [0.226, 0.24]], 26), L.jacket, NYLON, 0, 0, 0.005, 1.1, 1, 0.88);
-    add("spine", sph(0.19, 22, 14), L.tee, COTTON, 0, 0.1, 0.04, 1.02, 0.78, 0.8); // belly under the tee
-    for (let k = 0; k < 4; k++) add("spine", lathe([[0.206, -0.06 + k * 0.016], [0.211, -0.052 + k * 0.016], [0.206, -0.045 + k * 0.016]], 26), L.trim, RIB, 0, 0, 0.005, 1.1, 1, 0.89); // ribbed hem
-    J("chest", this.j.spine, 0, 0.24, 0);
-    add("chest", lathe([[0.226, -0.02], [0.236, 0.06], [0.24, 0.13], [0.225, 0.2], [0.17, 0.27], [0.1, 0.3]], 28), L.jacket, NYLON, 0, 0, 0, 1.12, 1, 0.82);
-    add("chest", sph(0.13, 16, 10), L.jacket, NYLON, 0, 0.12, 0.1, 1.45, 0.75, 0.55); // pecs fill out the front
-    add("chest", new THREE.BoxGeometry(0.12, 0.33, 0.03), L.tee, COTTON, 0, 0.1, 0.17);
-    add("chest", new THREE.TorusGeometry(0.056, 0.008, 6, q(18), Math.PI), L.tee, RIB, 0, 0.27, 0.11, 1, 0.7, 1, -1.2); // tee neckline
-    for (const s of [-1, 1]) {
-      add("chest", new THREE.BoxGeometry(0.016, 0.46, 0.012), "#2a1810", NYLON, s * 0.068, 0.04, 0.178); // zip tapes
-      add("chest", new THREE.BoxGeometry(0.006, 0.46, 0.006), "#8a8d92", STEEL, s * 0.06, 0.04, 0.184); // teeth
-      add("chest", new THREE.BoxGeometry(0.11, 0.012, 0.024), "#2a1810", NYLON, s * 0.135, -0.04, 0.162, 1, 1, 1, 0, s * 0.9); // welt pockets
-      add("chest", new THREE.BoxGeometry(0.004, 0.2, 0.004), "#3c1f10", COTTON, s * 0.12, 0.1, 0.168); // panel seams
+    const bomber = L.outfit !== "hoodie";
+    if (bomber) {
+      /* Torso: bomber jacket open over a black tee; a solid, stocky build. */
+      J("spine", hips, 0, 0.08, 0);
+      add("spine", lathe([[0.2, -0.05], [0.205, 0.0], [0.212, 0.08], [0.22, 0.16], [0.226, 0.24]], 26), L.jacket, NYLON, 0, 0, 0.005, 1.1, 1, 0.88);
+      add("spine", sph(0.19, 22, 14), L.tee, COTTON, 0, 0.1, 0.04, 1.02, 0.78, 0.8); // belly under the tee
+      for (let k = 0; k < 4; k++) add("spine", lathe([[0.206, -0.06 + k * 0.016], [0.211, -0.052 + k * 0.016], [0.206, -0.045 + k * 0.016]], 26), L.trim, RIB, 0, 0, 0.005, 1.1, 1, 0.89); // ribbed hem
+      J("chest", this.j.spine, 0, 0.24, 0);
+      add("chest", lathe([[0.226, -0.02], [0.236, 0.06], [0.24, 0.13], [0.225, 0.2], [0.17, 0.27], [0.1, 0.3]], 28), L.jacket, NYLON, 0, 0, 0, 1.12, 1, 0.82);
+      add("chest", sph(0.13, 16, 10), L.jacket, NYLON, 0, 0.12, 0.1, 1.45, 0.75, 0.55); // pecs fill out the front
+      add("chest", new THREE.BoxGeometry(0.12, 0.33, 0.03), L.tee, COTTON, 0, 0.1, 0.17);
+      add("chest", new THREE.TorusGeometry(0.056, 0.008, 6, q(18), Math.PI), L.tee, RIB, 0, 0.27, 0.11, 1, 0.7, 1, -1.2); // tee neckline
+      for (const s of [-1, 1]) {
+        add("chest", new THREE.BoxGeometry(0.016, 0.46, 0.012), "#2a1810", NYLON, s * 0.068, 0.04, 0.178); // zip tapes
+        add("chest", new THREE.BoxGeometry(0.006, 0.46, 0.006), "#8a8d92", STEEL, s * 0.06, 0.04, 0.184); // teeth
+        add("chest", new THREE.BoxGeometry(0.11, 0.012, 0.024), "#2a1810", NYLON, s * 0.135, -0.04, 0.162, 1, 1, 1, 0, s * 0.9); // welt pockets
+        add("chest", new THREE.BoxGeometry(0.004, 0.2, 0.004), "#3c1f10", COTTON, s * 0.12, 0.1, 0.168); // panel seams
+      }
+      add("chest", new THREE.BoxGeometry(0.42, 0.004, 0.004), "#3c1f10", COTTON, 0, 0.19, -0.17); // back yoke seam
+      for (let k = 0; k < 3; k++) add("chest", new THREE.CylinderGeometry(0.098 - k * 0.003, 0.108 - k * 0.003, 0.04, q(22), 1, true), k === 1 ? L.trim : L.jacket, RIB, 0, 0.3 + k * 0.035, -0.008); // rib collar
+    } else {
+      /* Torso: a heavyweight fleece hoodie with a kangaroo pocket, the hood down, drawstrings. */
+      const hood = L.jacket, shade = new THREE.Color(hood).multiplyScalar(0.82).getStyle();
+      J("spine", hips, 0, 0.08, 0);
+      add("spine", lathe([[0.204, -0.05], [0.21, 0.0], [0.216, 0.08], [0.222, 0.16], [0.228, 0.24]], 26), hood, FLEECE, 0, 0, 0.005, 1.1, 1, 0.9);
+      for (let k = 0; k < 4; k++) add("spine", lathe([[0.208, -0.07 + k * 0.016], [0.213, -0.062 + k * 0.016], [0.208, -0.055 + k * 0.016]], 26), shade, RIB, 0, 0, 0.005, 1.1, 1, 0.9);
+      add("spine", sph(0.12, 20, 12), hood, FLEECE, 0, 0.07, 0.15, 1.35, 0.6, 0.32); // kangaroo pocket
+      for (const s of [-1, 1]) add("spine", new THREE.BoxGeometry(0.005, 0.1, 0.01), shade, FLEECE, s * 0.15, 0.07, 0.183, 1, 1, 1, 0, s * 0.35); // pocket openings
+      add("spine", new THREE.BoxGeometry(0.3, 0.004, 0.006), shade, COTTON, 0, 0.13, 0.188); // pocket top stitch
+      J("chest", this.j.spine, 0, 0.24, 0);
+      add("chest", lathe([[0.228, -0.02], [0.238, 0.06], [0.242, 0.13], [0.228, 0.2], [0.175, 0.27], [0.105, 0.3]], 28), hood, FLEECE, 0, 0, 0, 1.12, 1, 0.84);
+      add("chest", sph(0.13, 16, 10), hood, FLEECE, 0, 0.12, 0.1, 1.45, 0.75, 0.55);
+      add("chest", new THREE.TorusGeometry(0.068, 0.006, 6, q(22)), L.tee, RIB, 0, 0.3, 0.012, 1, 1, 1, Math.PI / 2 - 0.15); // white tee collar peeking out
+      // The hood lies folded round the back of the neck; a soft collar of fleece at the front.
+      add("chest", new THREE.TorusGeometry(0.11, 0.04, q(12), q(28)), hood, FLEECE, 0, 0.3, -0.02, 1.05, 1, 0.95, Math.PI / 2 - 0.25);
+      add("chest", new THREE.SphereGeometry(0.13, q(22), q(14), 0, Math.PI * 2, 0, Math.PI * 0.55), hood, FLEECE, 0, 0.27, -0.13, 1.05, 0.75, 0.6, -1.25);
+      add("chest", new THREE.TorusGeometry(0.11, 0.006, 6, q(28)), shade, COTTON, 0, 0.295, -0.02, 1.05, 1, 0.95, Math.PI / 2 - 0.25); // hood seam
+      for (const s of [-1, 1]) {
+        add("chest", new THREE.CylinderGeometry(0.0038, 0.0038, 0.17, 6), L.trim, COTTON, s * 0.04, 0.2, 0.172, 1, 1, 1, 0.08, s * 0.05); // drawstrings
+        add("chest", new THREE.CylinderGeometry(0.0055, 0.0055, 0.025, 8), "#8a8d92", STEEL, s * 0.046, 0.105, 0.18); // aglets
+        add("chest", new THREE.TorusGeometry(0.007, 0.0022, 6, 12), "#8a8d92", STEEL, s * 0.04, 0.29, 0.16); // eyelets
+        add("chest", new THREE.BoxGeometry(0.004, 0.22, 0.004), shade, COTTON, s * 0.16, 0.08, 0.16, 1, 1, 1, 0, s * 0.08); // raglan seams
+      }
     }
-    add("chest", new THREE.BoxGeometry(0.42, 0.004, 0.004), "#3c1f10", COTTON, 0, 0.19, -0.17); // back yoke seam
-    for (let k = 0; k < 3; k++) add("chest", new THREE.CylinderGeometry(0.098 - k * 0.003, 0.108 - k * 0.003, 0.04, q(22), 1, true), k === 1 ? L.trim : L.jacket, RIB, 0, 0.3 + k * 0.035, -0.008); // rib collar
     J("neck", this.j.chest, 0, 0.3, 0);
     add("neck", lathe([[0.07, -0.02], [0.064, 0.05], [0.06, 0.1]], 16), L.skin, SKIN);
     add("neck", sph(0.045, 10, 8), L.skin, SKIN, 0, 0.03, 0.04, 0.8, 0.6, 0.5); // throat
 
-    /* Head: sculpted skull, full cheeks, short beard, swept-up hair, aviators. */
+    /* Head: sculpted skull, full cheeks, beard and hair with real strands (hero), glasses. */
     const head = J("head", this.j.neck, 0, 0.1, 0.008);
     this.headMesh = head;
     const skull = sph(0.105, 36, 28);
@@ -291,32 +351,56 @@ export class Avatar {
         if (ny < -0.55 && z > 0) z += 0.012 * (-ny - 0.55) * 2.2; // chin forward
         if (z < 0) z *= 0.9; // flatter back
         if (ny > -0.1 && ny < 0.35 && z > 0.04) x *= 1.04; // cheekbones
+        if (ny > 0.1 && ny < 0.45 && z > 0.07 && Math.abs(x) > 0.015 && Math.abs(x) < 0.06) z -= 0.006; // eye sockets
         pos.setXYZ(i, x * 0.97, y * 1.1, z);
       }
       skull.computeVertexNormals();
     }
     add("head", skull, L.skin, SKIN, 0, 0.075, 0);
     add("head", sph(0.085, 24, 16), L.skin, SKIN, 0, 0.03, 0.022, 1.08, 0.8, 1.0); // cheeks and jaw mass
+    const curly = L.hairStyle === "curly";
     if (L.beardOn) {
+      furNow = { len: 0.009, key: "beard" };
       add("head", new THREE.SphereGeometry(0.09, q(28), q(18), 0, Math.PI * 2, Math.PI * 0.46, Math.PI * 0.54), L.beard, HAIR, 0, 0.028, 0.028, 1.07, 0.88, 1.05);
       add("head", sph(0.02, 10, 8), L.beard, HAIR, 0, -0.03, 0.104, 1.6, 0.9, 0.9); // chin tuft
       add("head", new THREE.TorusGeometry(0.026, 0.006, 6, q(14), Math.PI), L.beard, HAIR, 0, 0.044, 0.104, 1.1, 0.7, 1, 0, Math.PI); // moustache
       for (const s of [-1, 1]) add("head", new THREE.BoxGeometry(0.013, 0.055, 0.05), L.beard, HAIR, s * 0.094, 0.065, 0.018); // sideburns
+      furNow = null;
     }
-    // Hair: a cap plus clumps swept up and back.
-    add("head", new THREE.SphereGeometry(0.112, q(30), q(14), 0, Math.PI * 2, 0, Math.PI * 0.48), L.hair, HAIR, 0, 0.1, -0.01, 0.97, 0.82, 1.05);
-    const clumps: [number, number, number, number, number][] = [
-      [0, 0.18, 0.055, 1.3, 0.3], [-0.035, 0.178, 0.045, 1.0, 0.45], [0.035, 0.178, 0.045, 1.0, 0.2],
-      [-0.06, 0.168, 0.02, 0.9, 0.6], [0.06, 0.168, 0.02, 0.9, 0.1], [0, 0.188, 0.015, 1.2, 0.4],
-      [-0.025, 0.185, -0.02, 1.0, 0.5], [0.025, 0.183, -0.025, 1.0, 0.3], [0, 0.17, -0.06, 1.1, 0.35],
-    ];
-    for (const [x, y, z, s, sh] of clumps) {
-      const g = sph(0.036 * s, 12, 8);
-      g.scale(1.1, 0.55, 1.5);
-      g.rotateX(-0.5 - sh * 0.3);
-      const c = new THREE.Color(L.hair).multiplyScalar(0.85 + sh * 0.4).getStyle();
-      add("head", g, c, HAIR, x, y, z);
+    furNow = { len: curly ? 0.016 : 0.013, key: "hair" };
+    if (!curly) {
+      // Hair: a cap plus clumps swept up and back.
+      add("head", new THREE.SphereGeometry(0.112, q(30), q(14), 0, Math.PI * 2, 0, Math.PI * 0.48), L.hair, HAIR, 0, 0.1, -0.01, 0.97, 0.82, 1.05);
+      const clumps: [number, number, number, number, number][] = [
+        [0, 0.18, 0.055, 1.3, 0.3], [-0.035, 0.178, 0.045, 1.0, 0.45], [0.035, 0.178, 0.045, 1.0, 0.2],
+        [-0.06, 0.168, 0.02, 0.9, 0.6], [0.06, 0.168, 0.02, 0.9, 0.1], [0, 0.188, 0.015, 1.2, 0.4],
+        [-0.025, 0.185, -0.02, 1.0, 0.5], [0.025, 0.183, -0.025, 1.0, 0.3], [0, 0.17, -0.06, 1.1, 0.35],
+      ];
+      for (const [x, y, z, s, sh] of clumps) {
+        const g = sph(0.036 * s, 12, 8);
+        g.scale(1.1, 0.55, 1.5);
+        g.rotateX(-0.5 - sh * 0.3);
+        const c = new THREE.Color(L.hair).multiplyScalar(0.85 + sh * 0.4).getStyle();
+        add("head", g, c, HAIR, x, y, z);
+      }
+    } else {
+      // Curly top, shorter sides: a close cap and a crown of curls.
+      add("head", new THREE.SphereGeometry(0.111, q(30), q(14), 0, Math.PI * 2, 0, Math.PI * 0.5), L.hair, HAIR, 0, 0.098, -0.01, 0.98, 0.84, 1.05);
+      let seed = 5;
+      const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      const n = hero ? 54 : 20;
+      for (let i = 0; i < n; i++) {
+        const th = Math.sqrt(rnd()) * Math.PI * 0.4, ph = rnd() * Math.PI * 2;
+        const r = 0.112;
+        const x = Math.sin(th) * Math.cos(ph) * r * 0.98, y = 0.105 + Math.cos(th) * r * 0.85, z = -0.005 + Math.sin(th) * Math.sin(ph) * r * 1.05;
+        const g = new THREE.TorusGeometry(0.012 + rnd() * 0.006, 0.0065 + rnd() * 0.002, q(8), q(14));
+        g.rotateX(rnd() * Math.PI);
+        g.rotateY(rnd() * Math.PI);
+        const c = new THREE.Color(L.hair).multiplyScalar(0.8 + rnd() * 0.5).getStyle();
+        add("head", g, c, HAIR, x, y + 0.008, z + (z > 0.06 ? 0.006 : 0));
+      }
     }
+    furNow = null;
     // Nose: bridge, tip and nostrils; lips; brow ridge.
     add("head", new THREE.BoxGeometry(0.018, 0.04, 0.022), L.skin, SKIN, 0, 0.082, 0.1, 1, 1, 1, -0.25);
     add("head", sph(0.017, 12, 10), L.skin, SKIN, 0, 0.06, 0.113, 1.25, 0.85, 0.9);
@@ -324,25 +408,43 @@ export class Avatar {
     add("head", sph(0.016, 12, 8), "#7a4434", SKIN, 0, 0.034, 0.104, 1.9, 0.45, 0.6); // lower lip
     add("head", sph(0.015, 12, 8), "#6b3b2c", SKIN, 0, 0.041, 0.105, 1.8, 0.35, 0.55); // upper lip
     add("head", new THREE.BoxGeometry(0.1, 0.014, 0.02), L.skin, SKIN, 0, 0.118, 0.094); // brow ridge
+    const eyewear = !L.glasses ? "none" : (L.eyewear ?? "aviator");
     for (const s of [-1, 1]) {
+      const side = s < 0 ? "L" : "R";
       add("head", sph(0.026, 12, 10), L.skin, SKIN, s * 0.101, 0.07, -0.006, 0.4, 1.05, 0.78); // ears
       add("head", new THREE.TorusGeometry(0.018, 0.004, 4, q(12), Math.PI * 1.4), L.skin, SKIN, s * 0.108, 0.072, -0.004, 1, 1.2, 1, 0, 0, s * Math.PI / 2);
+      furNow = { len: 0.004, key: "beard" };
       add("head", new THREE.BoxGeometry(0.042, 0.009, 0.012), L.hair, HAIR, s * 0.036, 0.128, 0.1, 1, 1, 1, 0, s * -0.14); // brows
-      if (L.glasses) {
+      furNow = null;
+      if (eyewear === "aviator") {
         // Teardrop aviator lenses with gradient tint, thin steel rims and arms.
         add("head", sph(0.028, 16, 12), "#2b2a2c", LENS, s * 0.037, 0.096, 0.108, 1.15, 0.95, 0.22, 0, s * 0.18);
         add("head", new THREE.TorusGeometry(0.03, 0.0022, 6, q(24)), "#cfd2d6", STEEL, s * 0.037, 0.096, 0.11, 1.12, 0.94, 1, 0, s * 0.18);
         add("head", new THREE.BoxGeometry(0.003, 0.003, 0.115), "#cfd2d6", STEEL, s * 0.09, 0.101, 0.05);
         add("head", sph(0.005, 6, 4), "#cfd2d6", STEEL, s * 0.016, 0.086, 0.118); // nose pads
       } else {
-        add("head", sph(0.012, 10, 8), "#f2efe8", SKIN, s * 0.036, 0.098, 0.098, 1.3, 0.8, 0.5); // eyes
-        add("head", sph(0.0065, 8, 6), "#2a1a10", LENS, s * 0.036, 0.098, 0.104);
+        // Real eyes: glossy whites, a brown iris, pupil and catchlight, and lids that blink.
+        const ex = s * 0.036, ey = 0.098, ez = 0.094;
+        add("head", sph(0.0128, 16, 12), "#efe9e1", EYEBALL, ex, ey, ez);
+        add("head", sph(0.0072, 14, 10), "#4b2a15", EYEBALL, ex, ey, ez + 0.0085, 1, 1, 0.45);
+        add("head", sph(0.0034, 10, 8), "#0b0705", EYEBALL, ex, ey, ez + 0.0115, 1, 1, 0.4);
+        add("head", sph(0.0013, 6, 4), "#ffffff", EYEBALL, ex - s * 0.002, ey + 0.0026, ez + 0.0128);
+        J("lid" + side, head, ex, ey, ez);
+        const lid = new THREE.SphereGeometry(0.0138, q(16), q(8), 0, Math.PI * 2, 0, Math.PI / 2);
+        lid.rotateX(-1.45);
+        add("lid" + side, lid, L.skin, SKIN);
+        add("lid" + side, new THREE.TorusGeometry(0.0128, 0.0012, 4, q(16), Math.PI), "#1a120d", HAIR, 0, 0.001, 0.003, 1, 0.5, 1, -0.4); // lashes
+        if (eyewear === "round") {
+          // Thin round black frames.
+          add("head", new THREE.TorusGeometry(0.026, 0.0021, 8, q(32)), "#141414", FRAME, ex, ey, 0.118, 1, 1, 1, 0, 0, s * 0.1);
+          add("head", new THREE.BoxGeometry(0.003, 0.003, 0.118), "#141414", FRAME, s * 0.088, 0.1, 0.06);
+        }
       }
     }
-    if (L.glasses) {
+    if (eyewear === "aviator") {
       add("head", new THREE.BoxGeometry(0.026, 0.0028, 0.004), "#cfd2d6", STEEL, 0, 0.106, 0.116);
       add("head", new THREE.BoxGeometry(0.02, 0.0028, 0.004), "#cfd2d6", STEEL, 0, 0.118, 0.114);
-    }
+    } else if (eyewear === "round") add("head", new THREE.TorusGeometry(0.01, 0.0019, 6, q(12), Math.PI), "#141414", FRAME, 0, 0.1, 0.12);
 
     /* Arms: puffed bomber sleeves with ribbed cuffs, a zip pocket on the left sleeve, steel watch. */
     for (const s of [-1, 1]) {
@@ -352,13 +454,14 @@ export class Avatar {
       J("arm" + side, this.j["shoulder" + side], 0, 0, 0);
       limb("arm" + side, [[0.074, 0], [0.078, 0.08], [0.072, 0.2], [0.064, 0.3]], L.jacket, NYLON);
       add("arm" + side, new THREE.TorusGeometry(0.066, 0.004, 4, q(16)), new THREE.Color(L.jacket).multiplyScalar(0.8).getStyle(), NYLON, 0, -0.29, 0, 1, 1, 1, Math.PI / 2); // elbow crease
-      if (s < 0) {
+      if (s < 0 && bomber) {
         add("armL", new THREE.BoxGeometry(0.004, 0.07, 0.04), "#2a1810", NYLON, -0.077, -0.1, 0.0); // sleeve pocket zip
         add("armL", new THREE.BoxGeometry(0.004, 0.012, 0.012), "#8a8d92", STEEL, -0.079, -0.065, 0.0);
       }
       J("fore" + side, this.j["arm" + side], 0, -0.31, 0);
       limb("fore" + side, [[0.064, 0], [0.066, 0.06], [0.058, 0.16], [0.052, 0.21]], L.jacket, NYLON);
-      for (let k = 0; k < 3; k++) add("fore" + side, lathe([[0.053, -0.215 - k * 0.016], [0.056, -0.222 - k * 0.016], [0.053, -0.23 - k * 0.016]], 16), L.trim, RIB);
+      const cuff = bomber ? L.trim : new THREE.Color(L.jacket).multiplyScalar(0.82).getStyle();
+      for (let k = 0; k < 3; k++) add("fore" + side, lathe([[0.053, -0.215 - k * 0.016], [0.056, -0.222 - k * 0.016], [0.053, -0.23 - k * 0.016]], 16), cuff, RIB);
       add("fore" + side, lathe([[0.034, -0.26], [0.032, -0.29]], 12), L.skin, SKIN); // wrist
       if (s < 0) {
         add("foreL", new THREE.CylinderGeometry(0.037, 0.037, 0.02, q(18)), "#b9bcc0", STEEL, 0, -0.27, 0);
@@ -389,12 +492,22 @@ export class Avatar {
       this.j[name].add(m);
       if (name === "head") this.headMesh = m;
     }
+    const FUR_OPTS: Record<string, FurOpts> = {
+      hair: { shells: 14, density: 1500, gravity: 0.12, thickness: 0.4, curl: L.hairStyle === "curly" ? 0.9 : 0.12 },
+      beard: { shells: 10, density: 1900, gravity: 0.2, thickness: 0.38 },
+    };
+    for (const name in furParts)
+      for (const key in furParts[name]) {
+        const sh = furShells(mergeAttrs(furParts[name][key], { position: { size: 3, fill: 0 }, normal: { size: 3, fill: 0 }, color: { size: 3, fill: 1 }, fur: { size: 1, fill: 0 } }), FUR_OPTS[key]);
+        (name === "head" ? (this.headMesh as THREE.Object3D) : this.j[name]).add(sh);
+      }
     if (opts.scale) this.root.scale.setScalar(opts.scale);
   }
 
   /** Hide the head (first-person views). */
   set headVisible(v: boolean) {
     if (this.headMesh) this.headMesh.visible = v;
+    for (const k of ["lidL", "lidR"]) if (this.j[k]) this.j[k].visible = v;
   }
 
   /** Attach something (a racket, a ball) to a joint, e.g. "handR". */
@@ -429,14 +542,26 @@ export class Avatar {
     if (state === "walk" || state === "run") this.phase += ((this.speed * dt) / stride) * Math.PI * 2;
     const lean = state === "run" || state === "walk" ? THREE.MathUtils.clamp(-this.turn * this.speed * 0.025, -0.25, 0.25) : 0;
     this.lean += (lean - this.lean) * Math.min(1, dt * 6);
+    // Blink every few seconds (sometimes twice).
+    this.blinkT -= dt;
+    if (this.blinkT < 0) {
+      this.blinkV = 1;
+      this.blinkT = Math.random() < 0.2 ? 0.25 : 2 + Math.random() * 4;
+    }
+    this.blinkV = Math.max(0, this.blinkV - dt * 6.5);
     this.apply(this.target(state), 1 - Math.exp(-dt * (state === "walk" || state === "run" ? 14 : 9)));
   }
 
   private apply(p: Pose, k: number) {
     // Lean into corners from the feet up.
     this.root.rotation.z += (this.lean - this.root.rotation.z) * k;
+    const lid = Math.sin(Math.min(1, this.blinkV) * Math.PI) * 2.3;
     for (const name in this.j) {
       const o = this.j[name];
+      if (name === "lidL" || name === "lidR") {
+        o.rotation.x = lid;
+        continue;
+      }
       const r = p[name] ?? [0, 0, 0];
       o.rotation.x += (r[0] - o.rotation.x) * k;
       o.rotation.y += (r[1] - o.rotation.y) * k;

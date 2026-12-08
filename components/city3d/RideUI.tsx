@@ -165,17 +165,40 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
             </button>
           ) : null}
           {isWalk ? (
+            <div className={cn(dark, "flex items-center gap-1 px-1.5 py-1.5")} role="group" aria-label="Your look">
+              {(["bomber", "hoodie"] as const).map((k) => (
+                <button
+                  key={k}
+                  aria-pressed={ride.outfit === k}
+                  onClick={() => ride.setLook(k)}
+                  className={cn("rounded-full px-2.5 py-1 text-[13px] active:scale-95", ride.outfit === k ? "bg-white/25 font-semibold" : "text-white/75 hover:bg-white/10")}
+                >
+                  {k === "bomber" ? "🧥 Bomber" : "🔴 Hoodie"}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {isWalk ? (
             <div className={cn(dark, "flex items-center gap-1 px-1.5 py-1.5")} role="group" aria-label="Pet">
-              {(["none", "dog", "cat"] as const).map((k) => (
+              {(["none", "dog", "cat", "panda"] as const).map((k) => (
                 <button
                   key={k}
                   aria-pressed={ride.petKind === k}
                   onClick={() => ride.setPet(k)}
                   className={cn("rounded-full px-2.5 py-1 text-[13px] active:scale-95", ride.petKind === k ? "bg-white/25 font-semibold" : "text-white/75 hover:bg-white/10")}
                 >
-                  {k === "none" ? "No pet" : k === "dog" ? "🐕 Bruno" : "🐈 Mochi"}
+                  {k === "none" ? "No pet" : k === "dog" ? "🐶 Bruno" : k === "cat" ? "🐱 Mochi" : "🐼 Bao"}
                 </button>
               ))}
+              {ride.petKind === "dog" || ride.petKind === "panda" ? (
+                <button
+                  aria-pressed={ride.petOutfit}
+                  className={cn("rounded-full px-2.5 py-1 text-[13px] active:scale-95", ride.petOutfit ? "bg-white/20" : "text-white/70 hover:bg-white/10")}
+                  onClick={() => ride.setPet(ride.petKind as "dog" | "panda", !ride.petOutfit)}
+                >
+                  {ride.petKind === "dog" ? "🧢 Hoodie" : "👓 Glasses"}
+                </button>
+              ) : null}
               {ride.pet ? (
                 <button className="rounded-full px-2.5 py-1 text-[13px] text-white/80 hover:bg-white/10 active:scale-95" onClick={() => ride.pet?.trick()}>
                   Trick (G)
