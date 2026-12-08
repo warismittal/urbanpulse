@@ -37,14 +37,14 @@ export interface AvatarLook {
   glasses: boolean;
   beardOn: boolean;
   /** "bomber" (open jacket over a tee) or "hoodie". */
-  outfit?: "bomber" | "hoodie";
+  outfit?: "bomber" | "hoodie" | "gym";
   hairStyle?: "quiff" | "curly";
   eyewear?: "aviator" | "round";
 }
 
 /** Waris, from his photos. */
 export const WARIS: AvatarLook = {
-  skin: "#b47a52",
+  skin: "#e2b694",
   hair: "#221610",
   beard: "#1a120d",
   jacket: "#8e4a26",
@@ -71,6 +71,14 @@ export const WARIS_HOODIE: AvatarLook = {
   outfit: "hoodie",
   hairStyle: "curly",
   eyewear: "round",
+};
+
+/** Gym: bare chest and arms, grey joggers, no glasses. */
+export const WARIS_GYM: AvatarLook = {
+  ...WARIS_HOODIE,
+  jeans: "#4a4e57",
+  glasses: false,
+  outfit: "gym",
 };
 
 type Pose = Record<string, [number, number, number]>;
@@ -193,18 +201,19 @@ function heroSculpt(L: AvatarLook, defs: Record<string, JointDef>) {
     const hoodie = L.outfit === "hoodie";
     H = sculptHero(defs, {
       hoodie,
+      gym: L.outfit === "gym",
       curly: L.hairStyle === "curly",
       beard: L.beardOn,
       pal: {
         skin: P(L.skin, SKIN),
-        lips: P("#8a4f43", [0.38, 0, -1]),
+        lips: P("#a5655a", [0.38, 0, -1]),
         hair: P(L.hair, HAIR),
         beard: P(L.beard, HAIR),
         top: P(L.jacket, hoodie ? FLEECE : NYLON),
         trim: P(hoodie ? L.jacket : L.trim, RIB),
         tee: P(L.tee, COTTON),
         zip: P("#2a1810", NYLON),
-        jeans: P(L.jeans, DENIM),
+        jeans: P(L.jeans, L.outfit === "gym" ? COTTON : DENIM),
         belt: P("#141416", LEATHER),
         steel: P("#b9bcc0", STEEL),
         nail: P("#e3bba9", [0.28, 0, -0.3]),
@@ -294,8 +303,8 @@ export class Avatar {
     if (!sculpt) add("hips", lathe([[0.194, 0.075], [0.198, 0.03], [0.19, 0.0]], 24), "#141416", LEATHER, 0, 0, 0, 1, 1, 0.86); // belt
     if (!sculpt) add("hips", new THREE.BoxGeometry(0.06, 0.042, 0.012), "#b9bcc0", STEEL, 0, 0.052, 0.165); // buckle
     if (!sculpt) for (const x of [-0.12, -0.05, 0.05, 0.12]) add("hips", new THREE.BoxGeometry(0.012, 0.05, 0.008), L.jeans, DENIM, x, 0.05, x * 0.2 + 0.158 - Math.abs(x) * 0.25);
-    add("hips", new THREE.BoxGeometry(0.004, 0.11, 0.004), "#9b7a3a", COTTON, 0.018, -0.03, 0.155); // fly stitch
-    for (const s of [-1, 1]) {
+    if (L.outfit !== "gym") add("hips", new THREE.BoxGeometry(0.004, 0.11, 0.004), "#9b7a3a", COTTON, 0.018, -0.03, 0.155); // fly stitch
+    if (L.outfit !== "gym") for (const s of [-1, 1]) {
       add("hips", new THREE.TorusGeometry(0.06, 0.0035, 4, q(14), Math.PI / 2), "#9b7a3a", COTTON, s * 0.1, 0.02, 0.135, 1, 1, 1, 0, s > 0 ? Math.PI : -Math.PI / 2); // front pocket curve
       add("hips", new THREE.BoxGeometry(0.1, 0.11, 0.006), L.jeans, DENIM, s * 0.09, -0.04, -0.142, 1, 1, 1, 0.25); // back pocket
       add("hips", new THREE.BoxGeometry(0.1, 0.004, 0.008), "#9b7a3a", COTTON, s * 0.09, 0.012, -0.13, 1, 1, 1, 0.25);
@@ -335,8 +344,12 @@ export class Avatar {
       add(f, new THREE.BoxGeometry(0.004, 0.03, 0.09), "#c9c9c9", LEATHER, s * 0.058, -0.02, 0.05, 1, 1, 1, 0.3); // side stripe
     }
 
-    const bomber = L.outfit !== "hoodie";
-    if (bomber) {
+    const gym = L.outfit === "gym" && sculpt;
+    const bomber = L.outfit !== "hoodie" && !gym;
+    if (gym) {
+      J("spine", hips, 0, 0.08, 0);
+      J("chest", this.j.spine, 0, 0.24, 0);
+    } else if (bomber) {
       /* Torso: bomber jacket open over a black tee; a solid, stocky build. */
       J("spine", hips, 0, 0.08, 0);
       if (!sculpt) add("spine", lathe([[0.2, -0.05], [0.205, 0.0], [0.212, 0.08], [0.22, 0.16], [0.226, 0.24]], 26), L.jacket, NYLON, 0, 0, 0.005, 1.1, 1, 0.88);
@@ -481,18 +494,18 @@ export class Avatar {
         const lid = new THREE.SphereGeometry(0.0138, q(16), q(8), 0, Math.PI * 2, 0, Math.PI / 2);
         lid.rotateX(-1.45);
         add("lid" + side, lid, L.skin, SKIN);
-        add("lid" + side, new THREE.TorusGeometry(0.0128, 0.0012, 4, q(16), Math.PI), "#1a120d", HAIR, 0, 0.001, 0.003, 1, 0.5, 1, -0.4); // lashes
+        add("lid" + side, new THREE.TorusGeometry(0.0128, sculpt ? 0.0007 : 0.0012, 4, q(16), Math.PI), "#1a120d", HAIR, 0, 0.001, 0.003, 1, 0.5, 1, -0.4); // lashes
         if (eyewear === "round") {
           // Thin round black frames.
-          add("head", new THREE.TorusGeometry(0.026, 0.0021, 8, q(32)), "#141414", FRAME, ex, ey, 0.118, 1, 1, 1, 0, 0, s * 0.1);
-          add("head", new THREE.BoxGeometry(0.003, 0.003, 0.118), "#141414", FRAME, s * 0.088, 0.1, 0.06);
+          add("head", new THREE.TorusGeometry(0.0245, 0.0015, 8, q(32)), "#1c1c1e", FRAME, ex, ey, 0.117, 1, 1, 1, 0, 0, s * 0.1);
+          add("head", new THREE.BoxGeometry(0.0022, 0.0022, 0.118), "#1c1c1e", FRAME, s * 0.085, 0.1, 0.06);
         }
       }
     }
     if (eyewear === "aviator") {
       add("head", new THREE.BoxGeometry(0.026, 0.0028, 0.004), "#cfd2d6", STEEL, 0, 0.106, 0.116);
       add("head", new THREE.BoxGeometry(0.02, 0.0028, 0.004), "#cfd2d6", STEEL, 0, 0.118, 0.114);
-    } else if (eyewear === "round") add("head", new THREE.TorusGeometry(0.01, 0.0019, 6, q(12), Math.PI), "#141414", FRAME, 0, 0.1, 0.12);
+    } else if (eyewear === "round") add("head", new THREE.TorusGeometry(0.0095, 0.0015, 6, q(12), Math.PI), "#1c1c1e", FRAME, 0, 0.1, 0.119);
 
     /* Arms: puffed bomber sleeves with ribbed cuffs, a zip pocket on the left sleeve, steel watch. */
     for (const s of [-1, 1]) {
@@ -509,7 +522,7 @@ export class Avatar {
       J("fore" + side, this.j["arm" + side], 0, -0.31, 0);
       if (!sculpt) limb("fore" + side, [[0.064, 0], [0.066, 0.06], [0.058, 0.16], [0.052, 0.21]], L.jacket, NYLON);
       const cuff = bomber ? L.trim : new THREE.Color(L.jacket).multiplyScalar(0.82).getStyle();
-      for (let k = 0; k < 3; k++) add("fore" + side, lathe([[0.053, -0.215 - k * 0.016], [0.056, -0.222 - k * 0.016], [0.053, -0.23 - k * 0.016]], 16), cuff, RIB);
+      if (!gym) for (let k = 0; k < 3; k++) add("fore" + side, lathe([[0.053, -0.215 - k * 0.016], [0.056, -0.222 - k * 0.016], [0.053, -0.23 - k * 0.016]], 16), cuff, RIB);
       if (!sculpt) add("fore" + side, lathe([[0.034, -0.26], [0.032, -0.29]], 12), L.skin, SKIN); // wrist
       if (s < 0) {
         add("foreL", new THREE.CylinderGeometry(0.037, 0.037, 0.02, q(18)), "#b9bcc0", STEEL, 0, -0.27, 0);
@@ -703,8 +716,8 @@ export class Avatar {
       foreR: [-0.28, -0.25, 0],
       handL: [0.1, 0, 0.12],
       handR: [0.1, 0, -0.12],
-      thighL: [-0.03, 0.08, 0.06 - shift * 0.05],
-      thighR: [-0.03, -0.08, -0.06 - shift * 0.05],
+      thighL: [-0.03, 0.08, -0.035 - shift * 0.035],
+      thighR: [-0.03, -0.08, 0.035 - shift * 0.035],
       shinL: [0.06 + Math.max(0, -shift) * 0.12, 0, 0],
       shinR: [0.06 + Math.max(0, shift) * 0.12, 0, 0],
       footL: [-0.03, -0.12, -0.02],
@@ -720,35 +733,58 @@ export class Avatar {
         const run = state === "run";
         const v = this.speed;
         const k = run ? THREE.MathUtils.clamp((v - 3) / 4.5, 0, 1) : THREE.MathUtils.clamp(v / 1.8, 0.4, 1); // effort
-        const A = run ? 0.62 + 0.3 * k : 0.38 + 0.1 * k;
+        const A = run ? 0.6 + 0.28 * k : 0.34 + 0.1 * k; // hip swing
         const s = Math.sin(φ), c = Math.cos(φ);
-        // Knee: flexes in swing (leg moving forward), nearly straight at contact.
-        const swingL = Math.max(0, c), swingR = Math.max(0, -c);
-        const knee = run ? 1.25 + 0.55 * k : 0.9;
-        p.thighL = [-A * s - (run ? 0.18 * k : 0), 0, 0.035];
-        p.thighR = [A * s - (run ? 0.18 * k : 0), 0, -0.035];
-        p.shinL = [0.06 + knee * swingL ** 1.3 + (run ? 0.25 : 0.05) * Math.max(0, -s) * (1 - swingL), 0, 0];
-        p.shinR = [0.06 + knee * swingR ** 1.3 + (run ? 0.25 : 0.05) * Math.max(0, s) * (1 - swingR), 0, 0];
-        // Ankle: toes up at heel strike, push-off at the back, toes clear in swing.
-        p.footL = [0.25 * s - 0.15 * swingL - 0.05, 0, 0];
-        p.footR = [-0.25 * s - 0.15 * swingR - 0.05, 0, 0];
-        const arm = run ? 0.55 + 0.35 * k : 0.32 + 0.08 * k;
+        const TAU = Math.PI * 2;
+        // One leg: phase 0 = heel strike; stance for the first half, swing for the second.
+        const leg = (ph: number) => {
+          const u = (((ph % TAU) + TAU) % TAU) / TAU;
+          // The hip flexes quickly early in swing, then the leg reaches forward for the next step.
+          const uw = u < 0.5 ? u : 0.5 + 0.5 * ((u - 0.5) / 0.5) ** 0.7;
+          const thigh = -A * Math.cos(uw * TAU) - (run ? 0.2 * k : 0.06); // forward at strike, back at toe-off
+          let knee: number, foot: number; // knee flexion; world pitch of the foot (− toes up)
+          if (u < 0.5) {
+            const st = u / 0.5;
+            knee = run ? 0.45 * Math.sin(Math.PI * Math.min(1, st * 1.6)) + 0.1 : 0.06 + 0.24 * Math.sin(Math.PI * Math.min(1, st * 2.6)) * (st < 0.38 ? 1 : 0) + 0.55 * Math.max(0, (st - 0.7) / 0.3) ** 2;
+            const strike = run ? -0.05 : -0.28;
+            foot = st < 0.15 ? strike * (1 - st / 0.15) : 0;
+            foot += (run ? 0.75 : 0.5) * Math.max(0, (st - 0.6) / 0.4) ** 1.6; // heel lifts, push off
+          } else {
+            const sw = (u - 0.5) / 0.5;
+            knee = (run ? 1.5 + 0.5 * k : 0.9) * Math.sin(Math.PI * Math.min(1, sw ** 0.8 * 1.05)) ** 1.2 + (run ? 0.1 : 0.05);
+            foot = sw < 0.25 ? (run ? 0.6 : 0.45) * (1 - sw / 0.25) : -0.12 * Math.sin(Math.PI * (sw - 0.25) / 0.75) - (sw > 0.8 ? (run ? 0.05 : 0.25) * ((sw - 0.8) / 0.2) : 0);
+          }
+          return [thigh, knee, foot - thigh - knee] as const;
+        };
+        const [tL, kL, fL] = leg(φ - Math.PI / 2);
+        const [tR, kR, fR] = leg(φ + Math.PI / 2);
+        p.thighL = [tL, 0, -0.02];
+        p.thighR = [tR, 0, 0.02];
+        p.shinL = [kL, 0, 0];
+        p.shinR = [kR, 0, 0];
+        p.footL = [fL, 0, 0];
+        p.footR = [fR, 0, 0];
+        // Arms swing against the legs, elbows bending more as the arm comes forward.
+        const arm = run ? 0.5 + 0.35 * k : 0.3 + 0.1 * k;
         p.shoulderL = [0, 0, 0];
         p.shoulderR = [0, 0, 0];
-        p.armL = [arm * s, 0, run ? -0.1 : -0.06];
-        p.armR = [-arm * s, 0, run ? 0.1 : 0.06];
-        p.foreL = [run ? -1.4 - 0.25 * Math.max(0, s) : -0.32 - 0.3 * Math.max(0, s), run ? 0.25 : 0.15, 0];
-        p.foreR = [run ? -1.4 - 0.25 * Math.max(0, -s) : -0.32 - 0.3 * Math.max(0, -s), run ? -0.25 : -0.15, 0];
-        p.handL = run ? [0, 0, 0.3] : [0.15, 0, 0.1];
-        p.handR = run ? [0, 0, -0.3] : [0.15, 0, -0.1];
-        const lean = run ? 0.12 + 0.12 * k : 0.04;
-        p.hips = [0, -s * (run ? 0.16 : 0.12), c * 0.04];
-        p.spine = [lean * 0.6, s * 0.05, -c * 0.02];
-        p.chest = [lean * 0.5, s * (run ? 0.2 : 0.14), 0];
-        p.neck = [0, -s * 0.1, 0];
-        p.head = [-lean * 0.9 - 0.02, -s * 0.06, c * 0.02];
-        const bob = Math.abs(Math.cos(φ)) - 0.5;
-        p.__hip = [0, this.hipY - (run ? 0.05 + 0.04 * k : 0.022) + bob * (run ? 0.07 : 0.035), 0];
+        p.armL = [arm * s + (run ? 0.05 : 0.02), 0, run ? -0.12 : -0.08];
+        p.armR = [-arm * s + (run ? 0.05 : 0.02), 0, run ? 0.12 : 0.08];
+        p.foreL = [run ? -1.35 - 0.3 * Math.max(0, -s) : -0.22 - 0.35 * Math.max(0, -s), run ? 0.25 : 0.12, 0];
+        p.foreR = [run ? -1.35 - 0.3 * Math.max(0, s) : -0.22 - 0.35 * Math.max(0, s), run ? -0.25 : -0.12, 0];
+        p.handL = run ? [0, 0, 0.3] : [0.12, 0, 0.08];
+        p.handR = run ? [0, 0, -0.3] : [0.12, 0, -0.08];
+        // Pelvis turns with the swinging leg and drops a touch; the chest counter-turns; the head stays level.
+        const lean = run ? 0.12 + 0.12 * k : 0.035;
+        const tw = run ? 0.1 : 0.08;
+        p.hips = [0, tw * s, c * 0.035];
+        p.spine = [lean * 0.6, -tw * 0.6 * s, -c * 0.02];
+        p.chest = [lean * 0.4, -(run ? 0.16 : 0.1) * s, 0];
+        p.neck = [0, 0.05 * s, 0];
+        p.head = [-lean * 0.9 - 0.01, 0.05 * s, -c * 0.015];
+        // Lowest as the feet change over, highest as one leg passes under the body.
+        const bob = Math.abs(c) - 0.5;
+        p.__hip = [0, this.hipY - (run ? 0.05 + 0.04 * k : 0.018) + bob * (run ? 0.07 : 0.03), 0];
         break;
       }
       case "jump":

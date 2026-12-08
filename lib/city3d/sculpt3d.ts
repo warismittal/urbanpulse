@@ -367,6 +367,8 @@ export interface Paint {
 }
 export interface HeroOpts {
   hoodie: boolean;
+  /** Bare chest and arms (abs on show), joggers. */
+  gym?: boolean;
   curly: boolean;
   beard: boolean;
   /** Linear colours + surfaces: skin, lips, hair, beard, top, trim, tee, jeans, belt, steel, nail. */
@@ -440,62 +442,76 @@ export function sculptHero(joints: Record<string, JointDef>, o: HeroOpts, res = 
     return p.f;
   };
 
-  /* Torso: pelvis and seat in jeans, belly, ribcage, chest and back under the top. */
+  /* An athletic build: broad chest and shoulders, a narrow waist, a flat stomach. */
+  const gym = !!o.gym;
   const torso: Field[] = [
-    E("hips", [0, -0.012, 0], [0.168, 0.11, 0.142], "hips", "torso"),
-    E("hips", [-0.072, -0.07, -0.048], [0.084, 0.094, 0.084], [["hips", 0.6], ["thighL", 0.4]], "torso"),
-    E("hips", [0.072, -0.07, -0.048], [0.084, 0.094, 0.084], [["hips", 0.6], ["thighR", 0.4]], "torso"),
-    E("spine", [0, 0.0, 0.01], [0.166, 0.1, 0.138], [["spine", 0.5], ["hips", 0.5]], "torso"),
-    E("spine", [0, 0.09, 0.022], [0.16, 0.13, 0.124], "spine", "torso"),
-    E("chest", [0, 0.06, 0.0], [0.17, 0.17, 0.132], [["chest", 0.7], ["spine", 0.3]], "torso"),
-    E("chest", [0, 0.16, 0.03], [0.178, 0.1, 0.118], "chest", "torso"),
-    E("chest", [0, 0.15, -0.035], [0.182, 0.13, 0.105], "chest", "torso"),
-    K("chest", [-0.05, 0.285, -0.02], [-0.19, 0.215, -0.02], 0.056, 0.05, [["chest", 0.65], ["shoulderL", 0.35]], "torso"),
-    K("chest", [0.05, 0.285, -0.02], [0.19, 0.215, -0.02], 0.056, 0.05, [["chest", 0.65], ["shoulderR", 0.35]], "torso"),
+    E("hips", [0, -0.012, 0], [0.156, 0.105, 0.13], "hips", "torso"),
+    E("hips", [-0.07, -0.07, -0.05], [0.08, 0.09, 0.08], [["hips", 0.6], ["thighL", 0.4]], "torso"),
+    E("hips", [0.07, -0.07, -0.05], [0.08, 0.09, 0.08], [["hips", 0.6], ["thighR", 0.4]], "torso"),
+    E("spine", [0, 0.0, 0.004], [0.146, 0.1, 0.116], [["spine", 0.5], ["hips", 0.5]], "torso"),
+    E("spine", [0, 0.11, 0.008], [0.148, 0.13, 0.108], "spine", "torso"),
+    E("chest", [0, 0.06, 0.0], [0.168, 0.16, 0.122], [["chest", 0.7], ["spine", 0.3]], "torso"),
+    E("chest", [0, 0.13, -0.04], [0.198, 0.14, 0.098], "chest", "torso"),
+    E("chest", [0, 0.215, 0.01], [0.172, 0.07, 0.1], "chest", "torso"),
+    K("chest", [-0.05, 0.3, -0.025], [-0.19, 0.225, -0.02], 0.062, 0.054, [["chest", 0.6], ["shoulderL", 0.4]], "torso"),
+    K("chest", [0.05, 0.3, -0.025], [0.19, 0.225, -0.02], 0.062, 0.054, [["chest", 0.6], ["shoulderR", 0.4]], "torso"),
   ];
-  const belt = E("hips", [0, 0.034, 0], [0.176, 0.022, 0.15], "hips", "belt");
-  const buckle = E("hips", [0, 0.034, 0.148], [0.028, 0.019, 0.012], "hips", "steel");
-  const hem = E("spine", [0, -0.018, 0.006], [0.172, 0.026, 0.144], [["spine", 0.6], ["hips", 0.4]], "trim");
-  const pocket = o.hoodie ? E("spine", [0, 0.07, 0.11], [0.14, 0.072, 0.05], "spine", "pocket") : null;
+  // Muscle definition: pecs with a clear lower edge, a six-pack (visible when bare).
+  const defs: Field[] = [
+    E("chest", [-0.058, 0.165, 0.058], [0.078, 0.06, 0.055], "chest", "torso"),
+    E("chest", [0.058, 0.165, 0.058], [0.078, 0.06, 0.055], "chest", "torso"),
+  ];
+  if (gym)
+    for (const y of [0.2, 0.135, 0.07])
+      for (const x of [-0.024, 0.024]) defs.push(E("spine", [x, y, 0.104], [0.021, 0.028, 0.015], y > 0.15 ? [["spine", 0.6], ["chest", 0.4]] : "spine", "torso"));
+  const belt = E("hips", [0, 0.034, 0], [0.162, 0.022, 0.138], "hips", "belt");
+  const buckle = gym ? null : E("hips", [0, 0.034, 0.136], [0.028, 0.019, 0.012], "hips", "steel");
+  const hem = gym ? null : E("spine", [0, -0.018, 0.004], [0.158, 0.026, 0.126], [["spine", 0.6], ["hips", 0.4]], "trim");
+  const pocket = o.hoodie ? E("spine", [0, 0.07, 0.1], [0.13, 0.07, 0.046], "spine", "pocket") : null;
   const neck = new Union(
     [
-      K("neck", [0, -0.07, -0.006], [0, 0.085, 0.012], 0.066, 0.057, [["neck", 0.8], ["chest", 0.2]], "skin"),
-      E("neck", [0, 0.085, 0.012], [0.056, 0.035, 0.056], [["neck", 0.45], ["head", 0.55]], "skin"),
+      K("neck", [0, -0.07, -0.006], [0, 0.085, 0.012], 0.072, 0.062, [["neck", 0.8], ["chest", 0.2]], "skin"),
+      E("neck", [0, 0.085, 0.012], [0.058, 0.035, 0.058], [["neck", 0.45], ["head", 0.55]], "skin"),
     ],
     0.02,
   );
-  const top = new Bumpy(new Union([...torso, hem, ...(pocket ? [pocket] : [])], 0.055), 0, 0.0016, [18, 30, 18], 3.1);
-  let body: Field = new Union([top, belt, buckle, neck], 0.012);
+  let trunk: Field = new Union([new Union([...torso, ...(hem ? [hem] : []), ...(pocket ? [pocket] : [])], 0.05), ...defs], gym ? 0.012 : 0.03);
+  if (gym) trunk = new Sub(trunk, new Cone(pt("spine", [0, 0.02, 0.122]), pt("spine", [0, 0.25, 0.118]), 0.0028, 0.0028), 0.007); // linea alba
+  const cloth = gym ? 0 : o.hoodie ? 0.012 : 0.009;
+  const top = new Bumpy(trunk, cloth, gym ? 0 : 0.0016, [18, 30, 18], 3.1);
+  let body: Field = new Union([top, belt, ...(buckle ? [buckle] : []), neck], 0.012);
 
-  /* Arms (sleeves to the wrist) and legs (jeans to the ankle). */
+  /* Arms (bare, or in sleeves to the wrist) and legs (jeans or joggers to the ankle). */
   for (const s of [-1, 1]) {
     const S = s < 0 ? "L" : "R";
+    const end = gym ? -0.245 : -0.212;
     const arm = new Union(
       [
-        E("arm" + S, [0, -0.035, 0], [0.064, 0.08, 0.068], [["arm" + S, 0.6], ["shoulder" + S, 0.4]], "sleeve"),
-        K("arm" + S, [0, -0.02, 0], [0, -0.29, 0], 0.055, 0.047, "arm" + S, "sleeve"),
-        E("arm" + S, [0, -0.15, 0.01], [0.05, 0.095, 0.05], "arm" + S, "sleeve"),
-        E("fore" + S, [0, 0, -0.004], [0.05, 0.045, 0.05], [["arm" + S, 0.5], ["fore" + S, 0.5]], "sleeve"),
-        K("fore" + S, [0, 0, 0], [0, -0.212, 0], 0.052, 0.047, "fore" + S, "sleeve"),
-        E("fore" + S, [0, -0.07, 0], [0.055, 0.085, 0.052], "fore" + S, "sleeve"),
+        E("arm" + S, [0, -0.04, 0], [0.068, 0.085, 0.072], [["arm" + S, 0.6], ["shoulder" + S, 0.4]], "sleeve"),
+        K("arm" + S, [0, -0.02, 0], [0, -0.29, 0], 0.05, 0.042, "arm" + S, "sleeve"),
+        E("arm" + S, [0, -0.15, 0.016], [0.045, 0.085, 0.045], "arm" + S, "sleeve"),
+        E("arm" + S, [0, -0.13, -0.02], [0.046, 0.1, 0.044], "arm" + S, "sleeve"),
+        E("fore" + S, [0, 0, -0.006], [0.043, 0.04, 0.043], [["arm" + S, 0.5], ["fore" + S, 0.5]], "sleeve"),
+        K("fore" + S, [0, 0, 0], [0, end, 0], 0.045, gym ? 0.031 : 0.036, "fore" + S, "sleeve"),
+        E("fore" + S, [0, -0.06, 0.005], [0.05, 0.08, 0.044], "fore" + S, "sleeve"),
       ],
-      0.03,
+      0.022,
     );
     const leg = new Union(
       [
-        E("thigh" + S, [0, -0.02, 0], [0.1, 0.08, 0.1], [["thigh" + S, 0.6], ["hips", 0.4]], "jeans"),
-        K("thigh" + S, [0, 0, 0], [0, -0.41, 0], 0.096, 0.066, "thigh" + S, "jeans"),
-        E("thigh" + S, [0, -0.16, 0.018], [0.086, 0.17, 0.084], "thigh" + S, "jeans"),
-        E("thigh" + S, [0, -0.18, -0.025], [0.08, 0.16, 0.075], "thigh" + S, "jeans"),
-        E("shin" + S, [0, 0, 0.01], [0.064, 0.06, 0.064], [["thigh" + S, 0.5], ["shin" + S, 0.5]], "jeans"),
-        K("shin" + S, [0, -0.02, 0], [0, -0.385, 0], 0.063, 0.055, "shin" + S, "jeans"),
-        E("shin" + S, [0, -0.12, -0.012], [0.06, 0.1, 0.06], "shin" + S, "jeans"),
-        E("shin" + S, [0, -0.36, 0], [0.062, 0.022, 0.062], "shin" + S, "hem"),
+        E("thigh" + S, [0, -0.02, 0], [0.094, 0.08, 0.094], [["thigh" + S, 0.6], ["hips", 0.4]], "jeans"),
+        K("thigh" + S, [0, 0, 0], [0, -0.41, 0], 0.09, 0.06, "thigh" + S, "jeans"),
+        E("thigh" + S, [0, -0.17, 0.022], [0.084, 0.17, 0.08], "thigh" + S, "jeans"),
+        E("thigh" + S, [0, -0.19, -0.025], [0.075, 0.16, 0.07], "thigh" + S, "jeans"),
+        E("shin" + S, [0, 0, 0.01], [0.058, 0.055, 0.058], [["thigh" + S, 0.5], ["shin" + S, 0.5]], "jeans"),
+        K("shin" + S, [0, -0.02, 0], [0, -0.385, 0], 0.056, 0.044, "shin" + S, "jeans"),
+        E("shin" + S, [0, -0.11, -0.02], [0.056, 0.095, 0.056], "shin" + S, "jeans"),
+        E("shin" + S, [0, -0.36, 0], [0.058, 0.022, 0.058], "shin" + S, "hem"),
       ],
-      0.03,
+      0.026,
     );
-    body = new Union([body, new Bumpy(arm, 0, 0.0022, [14, 60, 14], s * 7)], 0.028);
-    body = new Union([body, new Bumpy(leg, 0, 0.0012, [14, 45, 14], s * 11, 1)], 0.045);
+    body = new Union([body, new Bumpy(arm, cloth, gym ? 0 : 0.002, [14, 60, 14], s * 7)], 0.026);
+    body = new Union([body, new Bumpy(leg, 0.008, 0.0012, [14, 45, 14], s * 11, 1)], 0.045);
   }
 
   const bodySurf = polygonize(body, res.body);
@@ -538,15 +554,22 @@ function paintBody(S: Surface, prims: Prim[], o: HeroOpts, W: Record<string, Mat
     });
     // Materials.
     let key = tag;
-    if (tag === "torso") key = y < hipsY + 0.045 ? "jeans" : "top";
+    const bare = !!o.gym;
+    if (tag === "torso") key = y < hipsY + 0.045 ? "jeans" : bare ? "skin" : "top";
     if (tag === "pocket") key = "top";
-    if (tag === "sleeve") key = "top";
+    if (tag === "sleeve") key = bare ? "skin" : "top";
+    if (tag === "belt" && bare) key = "jeans";
     if (tag === "hem") key = "jeans";
     if (key === "top" && !o.hoodie && z > 0.04 && Math.abs(x) < 0.07 && y < chestY + 0.27 && y > hipsY + 0.06) key = Math.abs(x) > 0.058 ? "zip" : "tee";
     const p = o.pal[key] ?? o.pal.top;
     let shade = 1;
     if (tag === "hem" || (tag === "pocket" && o.hoodie)) shade = 0.88;
     if (tag === "trim" && o.hoodie) shade = 0.85;
+    if (tag === "belt" && bare) shade = 0.8;
+    if (key === "skin" && bare) {
+      // A little darker in the areolae and where muscles meet.
+      for (const q of [-1, 1]) if (Math.hypot(x - q * 0.07, y - (chestY + 0.155), z > 0.05 ? 0 : 1) < 0.011) shade = 0.72;
+    }
     col[v * 3] = p.c[0] * shade;
     col[v * 3 + 1] = p.c[1] * shade;
     col[v * 3 + 2] = p.c[2] * shade;
@@ -567,10 +590,10 @@ export function sculptHead(o: HeroOpts, h: number): Part {
     [
       e([0, 0.108, -0.014], [0.077, 0.094, 0.1]),
       e([0, 0.128, 0.03], [0.068, 0.052, 0.062]),
-      e([0, 0.062, 0.042], [0.069, 0.072, 0.064]),
-      e([0, 0.014, 0.028], [0.066, 0.054, 0.07]),
-      e([0, -0.02, 0.066], [0.029, 0.025, 0.027]),
-      ...mirror((s) => e([s * 0.043, 0.047, 0.068], [0.031, 0.029, 0.028])),
+      e([0, 0.062, 0.042], [0.065, 0.072, 0.064]),
+      e([0, 0.014, 0.028], [0.061, 0.054, 0.07]),
+      e([0, -0.021, 0.066], [0.028, 0.025, 0.027]),
+      ...mirror((s) => e([s * 0.042, 0.049, 0.066], [0.027, 0.027, 0.027])),
       ...mirror((s) => e([s * 0.052, 0.079, 0.058], [0.026, 0.018, 0.028])),
       ...mirror((s) => k([s * 0.052, 0.114, 0.073], [s * 0.012, 0.119, 0.092], 0.011, 0.0105)),
       k([0, -0.075, -0.012], [0, 0.03, -0.004], 0.05, 0.054), // neck stub
@@ -585,23 +608,23 @@ export function sculptHead(o: HeroOpts, h: number): Part {
     ],
     0.008,
   );
-  const lips = new Union([e([0, 0.0385, 0.1015], [0.022, 0.0078, 0.0115]), e([0, 0.0262, 0.1005], [0.0205, 0.0088, 0.0115])], 0.004);
+  const lips = new Union([e([0, 0.0385, 0.1012], [0.0205, 0.0068, 0.0105]), e([0, 0.0265, 0.1002], [0.019, 0.0078, 0.0105])], 0.004);
   const ears = mirror((s) => new Sub(e([s * 0.077, 0.087, -0.01], [0.013, 0.031, 0.021]), e([s * 0.087, 0.084, -0.006], [0.0065, 0.017, 0.012]), 0.004));
   let face: Field = new Union([skull, nose, lips, ...ears], 0.006);
   // Carve eye sockets, nostrils and the line of the mouth.
   for (const s of [-1, 1]) {
-    face = new Sub(face, e([s * 0.036, 0.1, 0.101], [0.0185, 0.0135, 0.014]), 0.007);
+    face = new Sub(face, e([s * 0.036, 0.1, 0.1], [0.0165, 0.012, 0.012]), 0.007);
     face = new Sub(face, e([s * 0.0085, 0.0505, 0.111], [0.0042, 0.003, 0.0055]), 0.002);
   }
   face = new Sub(face, k([-0.0215, 0.0305, 0.108], [0.0215, 0.0305, 0.108], 0.0011, 0.0011), 0.0025);
   // Eyelids: a thin skin shell round each eyeball with an almond-shaped opening.
   const lids = mirror((s) => {
     const c: V3 = [s * 0.036, 0.098, 0.094];
-    let shell: Field = new Sub(e(c, [0.0162, 0.016, 0.0158]), e(c, [0.0133, 0.0133, 0.0133]), 0);
-    shell = new Sub(shell, e([c[0] + s * 0.001, c[1] - 0.0006, c[2] + 0.012], [0.0116, 0.0046, 0.012]), 0.002);
-    return shell;
+    // Solid lids just bigger than the eyeball; the opening is carved down into the eyeball,
+    // so only the lid margins show round the eye.
+    return new Sub(e([c[0], c[1] + 0.0004, c[2] - 0.001], [0.0152, 0.0146, 0.0142]), e([c[0] + s * 0.001, c[1] - 0.0006, c[2] + 0.0145], [0.0118, 0.0049, 0.0125]), 0.002);
   });
-  face = new Union([face, ...lids], 0.006);
+  face = new Union([face, ...lids], 0.01);
   const skin = face;
 
   // Hair: a shell above the hairline, swept up (quiff) or a mop of tight curls.
@@ -626,7 +649,7 @@ export function sculptHead(o: HeroOpts, h: number): Part {
     beard = new Sub(beard, e([0, 0.031, 0.1], [0.025, 0.0145, 0.02]), 0.004);
     beard = new Union([beard, ...mirror((s) => k([s * 0.072, 0.11, 0.008], [s * 0.07, 0.07, 0.022], 0.0075, 0.009))], 0.006);
   }
-  const brows = new Bumpy(new Union(mirror((s) => k([s * 0.017, 0.1235, 0.1005], [s * 0.055, 0.1215, 0.086], 0.0052, 0.004)), 0.002), 0, 0.0008, [400, 400, 400], 0, 1);
+  const brows = new Bumpy(new Union(mirror((s) => k([s * 0.017, 0.1215, 0.1005], [s * 0.054, 0.1195, 0.087], 0.0042, 0.003)), 0.002), 0, 0.0008, [400, 400, 400], 0, 1);
   const parts: [Field, string][] = [[skin, "skin"], [hair, "hair"], [brows, "brow"], ...(beard ? [[beard, "beard"] as [Field, string]] : [])];
   const all = new Union(parts.map((p) => p[0]), 0.003);
   const S = polygonize(all, h, { lo: [-0.1, -0.09, -0.13], hi: [0.1, 0.23, 0.14] });
@@ -661,7 +684,7 @@ export function sculptHead(o: HeroOpts, h: number): Part {
       const lip = Math.max(0, 1 - Math.max(0, lips.d(x, y, z)) / 0.0025);
       const blush = Math.max(...cheekR.map((f) => Math.max(0, 1 - Math.max(0, f.d(x, y, z)) / 0.02))) * 0.6 + Math.max(0, 1 - Math.max(0, nose.d(x, y, z) - 0.0) / 0.006) * 0.35 + (Math.abs(x) > 0.07 && y > 0.05 && y < 0.125 && z < 0.015 ? 0.35 : 0);
       const ao = Math.max(0, Math.min(1, (skull.d(x, y, z) + 0.004) / -0.006)) * 0.25;
-      const eye = Math.max(...[-1, 1].map((q) => Math.max(0, 1 - Math.hypot(x - q * 0.036, (y - 0.1) * 1.3, z - 0.095) / 0.03))) * 0.18;
+      const eye = Math.max(...[-1, 1].map((q) => Math.max(0, 1 - Math.hypot(x - q * 0.036, (y - 0.1) * 1.3, z - 0.095) / 0.03))) * 0.06;
       c = [sk[0] * (1 + blush * 0.1), sk[1] * (1 - blush * 0.04), sk[2] * (1 - blush * 0.03)];
       const dk = 1 - ao - eye;
       c = [c[0] * dk, c[1] * dk, c[2] * dk];

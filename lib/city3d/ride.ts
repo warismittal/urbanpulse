@@ -18,7 +18,7 @@ import { Pet, type PetKind } from "./pet3d";
 import { Carriage } from "./carriage3d";
 import type { CityLife } from "./world3d";
 import { NEWTOWN } from "./district3d";
-import { Avatar, WARIS, WARIS_HOODIE, prewarmHero, type AvatarState } from "./avatar3d";
+import { Avatar, WARIS, WARIS_GYM, WARIS_HOODIE, prewarmHero, type AvatarState } from "./avatar3d";
 import { supercar } from "./supercar";
 
 export type RideMode = "walk" | "car" | "bike" | "plane" | "boat" | "train";
@@ -437,6 +437,9 @@ const ROAD = {
   bike: { wheelbase: 1.45, vmax: 38, boost: 53, accel: 8.5, lock: 0.5, half: 0.28, nose: 1.0, r: 1.2, sound: 85 },
 };
 
+export type Outfit = "bomber" | "hoodie" | "gym";
+const LOOKS = { bomber: WARIS, hoodie: WARIS_HOODIE, gym: WARIS_GYM };
+
 export class Ride {
   mode: RideMode | null = null;
   view: RideView = "chase";
@@ -495,7 +498,7 @@ export class Ride {
     // Sculpting your character takes about a second: do it early, while the city settles.
     if (typeof window !== "undefined") {
       const warm = () => {
-        if (!this.avatar) prewarmHero(this.outfit === "hoodie" ? WARIS_HOODIE : WARIS);
+        if (!this.avatar) prewarmHero(LOOKS[this.outfit]);
       };
       const ric = (window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
       if (ric) ric(warm, { timeout: 6000 });
@@ -746,19 +749,20 @@ export class Ride {
   }
 
   private ensureAvatar() {
-    if (!this.avatar) this.avatar = new Avatar({ detail: "hero", look: this.outfit === "hoodie" ? WARIS_HOODIE : WARIS });
+    if (!this.avatar) this.avatar = new Avatar({ detail: "hero", look: LOOKS[this.outfit] });
     return this.avatar;
   }
 
   /** Your look: the rust bomber with aviators, or the red hoodie with round glasses. */
-  outfit: "bomber" | "hoodie" = (() => {
+  outfit: Outfit = (() => {
     try {
-      return localStorage.getItem("urbanpulse:look") === "hoodie" ? "hoodie" : "bomber";
+      const v = localStorage.getItem("urbanpulse:look");
+      return v === "hoodie" || v === "gym" ? v : "bomber";
     } catch {
       return "bomber";
     }
   })();
-  setLook(look: "bomber" | "hoodie") {
+  setLook(look: Outfit) {
     this.outfit = look;
     try {
       localStorage.setItem("urbanpulse:look", look);
@@ -780,7 +784,7 @@ export class Ride {
       a.headVisible = this.view !== "cockpit";
       old.root.removeFromParent();
     }
-    this.hud.status = look === "hoodie" ? "Red hoodie & round glasses" : "Bomber jacket & aviators";
+    this.hud.status = look === "hoodie" ? "Red hoodie & round glasses" : look === "gym" ? "Gym mode" : "Bomber jacket & aviators";
     this.onChange?.();
   }
 
