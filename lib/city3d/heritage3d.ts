@@ -465,8 +465,13 @@ export class Heritage {
       this.box(this.G, 0.09, 0.9, 0.09, tx, 35.1, tz, GOLD);
     }
     const pz = fz + 4;
-    this.box(this.S, W + 1, 0.7, 9, cx, 0.6, pz, STONE2);
-    for (let k = 0; k < 6; k++) this.box(this.S, W + 1 - k * 0.2, 0.2, 1.0, cx, 0.12 + k * 0.17, r.z1 - 0.6 - (5 - k) * 0.3, STONE2);
+    // Portico floor, and four solid steps down to the pavement (walkable).
+    const pEnd = fz + 7.95;
+    this.box(this.S, W + 1, 0.7, pEnd - (fz - 0.5), cx, 0.6, (pEnd + fz - 0.5) / 2, STONE2);
+    for (let j = 0; j < 4; j++) {
+      const top = 0.81 - j * 0.14;
+      this.box(this.S, W + 1 + (j + 1) * 0.2, top - 0.2, 0.31, cx, (top + 0.2) / 2, pEnd + 0.3 * (j + 0.5), STONE2);
+    }
     for (let k = 0; k < 8; k++) {
       this.column(cx - 10.5 + k * 3, 0.95, fz + 7.2, 12.4, 0.62);
       if (k === 0 || k === 7) this.column(cx - 10.5 + k * 3, 0.95, fz + 3.2, 12.4, 0.62);

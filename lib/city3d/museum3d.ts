@@ -394,17 +394,26 @@ export class MuseumHall {
     box(S, 2.9, 0.022, zi1 - (dz + 8.5), cx, FY + 0.02, (zi1 + dz + 8.5) / 2, "#d4a548");
     box(S, cx - 3.6 - xi0, 0.02, 2.4, (xi0 + cx - 3.6) / 2, FY + 0.025, GZ, "#8e1c22");
     // Wainscot and a gilded dado rail round the walls, and pilasters inside.
+    // (with gaps at the front doors and the west doors)
+    for (const [x0, x1, z0, z1] of [
+      [xi0, xi0 + 0.15, zi0, GZ - 1.45],
+      [xi0, xi0 + 0.15, GZ + 1.45, zi1],
+      [xi1 - 0.15, xi1, zi0, zi1],
+      [xi0, xi1, zi0, zi0 + 0.15],
+      [xi0, cx - 1.45, zi1 - 0.15, zi1],
+      [cx + 1.45, xi1, zi1 - 0.15, zi1],
+    ]) {
+      const w = x1 - x0, d = z1 - z0;
+      box(S, w, 1.3, d, (x0 + x1) / 2, FY + 0.65, (z0 + z1) / 2, "#6b4a33");
+      box(M, w + 0.04, 0.07, d + 0.04, (x0 + x1) / 2, FY + 1.33, (z0 + z1) / 2, "#d4a548");
+    }
     for (const [x0, x1, z0, z1] of [
       [xi0, xi0 + 0.15, zi0, zi1],
       [xi1 - 0.15, xi1, zi0, zi1],
       [xi0, xi1, zi0, zi0 + 0.15],
       [xi0, xi1, zi1 - 0.15, zi1],
-    ]) {
-      const w = x1 - x0, d = z1 - z0;
-      box(S, w, 1.3, d, (x0 + x1) / 2, FY + 0.65, (z0 + z1) / 2, "#6b4a33");
-      box(M, w + 0.04, 0.07, d + 0.04, (x0 + x1) / 2, FY + 1.33, (z0 + z1) / 2, "#d4a548");
-      box(S, w + 0.06, 0.5, d + 0.06, (x0 + x1) / 2, H - 0.3, (z0 + z1) / 2, "#d8ccb4"); // cornice
-    }
+    ])
+      box(S, x1 - x0 + 0.06, 0.5, z1 - z0 + 0.06, (x0 + x1) / 2, H - 0.3, (z0 + z1) / 2, "#d8ccb4"); // cornice
     for (let z = zi0 + 4.5; z < zi1 - 2; z += 9) for (const x of [xi0 + 0.25, xi1 - 0.25]) if (Math.abs(z - GZ) > 3 || x > cx) box(S, 0.5, H - FY - 0.6, 0.9, x, (H + FY) / 2 - 0.3, z, "#ddd2bd");
     // Coffered ceiling with a glowing oculus under each dome, and light panels.
     const ceilTex = canvasTexture(256, 256, (c, w, hh) => {

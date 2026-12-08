@@ -95,6 +95,12 @@ export class Home {
   gateOpen = 0;
   gateHold = 0;
   acTemp = 23;
+  /** House services you can use (from the ride panel). */
+  lightsOn = true;
+  acOn = true;
+  private acManual = false;
+  private offs = { car: 0, rider: 0, heli: 0 };
+  private req: { car?: boolean; rider?: boolean; heli?: boolean } = {};
   name = "Waris Palace";
   centre: { x: number; z: number };
   heli = { x: 0, y: 0, z: 0, phase: "On the helipad", speed: 0 };
@@ -1493,7 +1499,8 @@ export class Home {
       gate: this.gateOpen > 0.9 ? "Open" : this.gateOpen < 0.05 ? "Closed · locked" : "Moving",
       people: this.residents.length,
       cameras: 5,
-      ac: this.acTemp,
+      ac: this.acOn ? this.acTemp : 0,
+      lights: this.lightsOn,
       power: 18 + (this.engine.night > 0.5 ? 9 : 4) + (this.heli.phase === "On the helipad" ? 0 : 2),
       heli: this.heli.phase,
       car: this.car.doing,
@@ -1506,13 +1513,65 @@ export class Home {
     this.gateHold = Math.max(this.gateHold, hold);
   }
 
+  /** Where you start on foot (the entrance hall, facing the front door) and where your car and bike wait (outside the gate). */
+  spots() {
+    const { px0, CZ, X0 } = this;
+    return {
+      hall: { x: px0 + 2.0, z: CZ, yaw: -Math.PI / 2 },
+      car: { x: X0 - 3.0, z: CZ - 6.5, yaw: 0 },
+      bike: { x: X0 - 3.0, z: CZ + 6.0, yaw: 0 },
+    };
+  }
+  /** Inside the palace grounds / inside the house itself. */
+  contains(x: number, z: number) {
+    return x > this.X0 && x < this.X1 && z > this.Z0 && z < this.Z1;
+  }
+  inside(x: number, z: number) {
+    return x > this.px0 && x < this.px1 && z > this.pz0 && z < this.pz1;
+  }
+
+  /** Services: the family car to the portico, a Grabito order, a helicopter ride, lights, AC. */
+  callCar() {
+    this.req.car = true;
+    this.note("Car requested — the SUV is coming round to the portico");
+  }
+  orderFood() {
+    this.req.rider = true;
+    this.note("Order placed on Grabito — a rider is on the way");
+  }
+  heliTrip() {
+    this.req.heli = true;
+    this.note("Helicopter VT-WRS — spooling up for a city tour");
+  }
+  toggleLights() {
+    this.lightsOn = !this.lightsOn;
+    this.note(this.lightsOn ? "Lights on" : "Lights off");
+  }
+  toggleAC() {
+    this.acOn = !this.acOn;
+    this.note(this.acOn ? `AC on · ${this.acTemp}°C` : "AC off");
+  }
+  setAC(delta: number) {
+    this.acManual = true;
+    this.acOn = true;
+    this.acTemp = THREE.MathUtils.clamp(this.acTemp + delta, 16, 30);
+    this.note(`AC set to ${this.acTemp}°C`);
+  }
+
   update(t: number, night: number) {
     const dt = this.lastT < 0 ? 0.016 : Math.min(0.1, Math.max(0, t - this.lastT));
+    // Requests shift each cycle so it starts now.
+    // (an offset o such that (t + base + o) mod period = at)
+    const align = (period: number, at: number, base: number) => (((at - t - base) % period) + period) % period;
+    if (this.req.car) this.offs.car = align(70, 8, 0);
+    if (this.req.rider) this.offs.rider = align(95, 0, 40);
+    if (this.req.heli) this.offs.heli = align(120, 34, 15);
+    this.req = {};
     this.lastT = t;
     const { CZ, X0, FL1 } = this;
     // Windows glow and the inside lights come on at dusk.
-    this.winGlow.emissiveIntensity = night * 0.9;
-    for (const l of this.lights) l.intensity = 2 + night * 10;
+    this.winGlow.emissiveIntensity = this.lightsOn ? night * 0.9 : 0;
+    for (const l of this.lights) l.intensity = this.lightsOn ? 2 + night * 10 : 0;
     // Cut-away: when you walk in (or in X-ray view), lift the roof and upper floor.
     let cut = this.xray;
     const p = this.player;
@@ -1575,7 +1634,7 @@ export class Home {
       (s.material as THREE.MeshBasicMaterial).opacity = 0.22 * Math.sin(k * Math.PI);
     }
     // AC fans, flag.
-    for (const f of this.fans) f.rotation.y += dt * 14;
+    if (this.acOn) for (const f of this.fans) f.rotation.y += dt * 14;
     const fp = this.flag.geometry.getAttribute("position") as THREE.BufferAttribute;
     for (let i = 0; i < fp.count; i++) {
       const x = this.flagBase[i * 3];
@@ -1584,7 +1643,7 @@ export class Home {
     fp.needsUpdate = true;
     this.flag.geometry.computeVertexNormals();
     // The family SUV: a run to the portico every ~70 s.
-    const cyc = t % 70;
+    const cyc = (t + this.offs.car) % 70;
     const cm = this.carMover;
     const half = cm.stop ?? cm.total / 2;
     if (cyc < 8) cm.d = 0;
@@ -1594,7 +1653,7 @@ export class Home {
     const cp = this.place(cm, cm.d);
     this.car = { x: cp.x, z: cp.z, doing: cm.d <= 0.01 || cm.d >= cm.total - 0.01 ? "Parked" : Math.abs(cm.d - half) < 0.01 ? "At the portico — picking up" : "Driving in the grounds" };
     // The Grabito rider: a delivery every ~95 s.
-    const rc = (t + 40) % 95;
+    const rc = (t + 40 + this.offs.rider) % 95;
     const rm = this.riderMover;
     const rHalf = rm.stop ?? rm.total / 2;
     const tIn = rHalf / rm.speed;
@@ -1607,7 +1666,7 @@ export class Home {
     this.rider = { x: rp.x, z: rp.z, doing: rm.d < rHalf - 0.01 ? "Arriving with an order" : Math.abs(rm.d - rHalf) < 0.01 ? "Handing over the order" : "Leaving", visible: this.riderObj.visible };
     if (!was && this.riderObj.visible) this.note("Motion at the gate — Grabito delivery rider");
     // The helicopter: parked, spool up, lift off, circle the city, come back and land.
-    const hc = (t + 15) % 120;
+    const hc = (t + 15 + this.offs.heli) % 120;
     const pad = { x: (this.px0 + this.px1) / 2 + 0.4, y: this.TOP + 0.55, z: CZ };
     let rotorSpeed = 0;
     let hx = pad.x, hy = pad.y, hz = pad.z, yaw = -Math.PI / 2, phase = "On the helipad";
@@ -1651,7 +1710,7 @@ export class Home {
     (this.beacon.material as THREE.MeshBasicMaterial).color.set(Math.floor(t * 1.5) % 2 ? "#ff2a1a" : "#3a0805");
     this.heli = { x: hx, y: hy, z: hz, phase, speed: dt > 0 ? prevH.distanceTo(new THREE.Vector3(hx, hy, hz)) / dt : 0 };
     // AC thermostat drifts with the day.
-    this.acTemp = 22 + Math.round((1 - night) * 2);
+    if (!this.acManual) this.acTemp = 22 + Math.round((1 - night) * 2);
     // CCTV: pan the cameras; render a feed four times a second when someone's watching.
     for (const f of this.feeds) {
       f.pan = Math.sin(t * 0.25 + f.base) * 0.35;

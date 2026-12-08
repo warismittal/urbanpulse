@@ -336,7 +336,7 @@ export function polygonize(f: Field, h: number, bounds?: { lo: V3; hi: V3 }): Su
     const sx = nrm[a * 3] + nrm[b * 3] + nrm[c * 3] + nrm[d * 3];
     const sy = nrm[a * 3 + 1] + nrm[b * 3 + 1] + nrm[c * 3 + 1] + nrm[d * 3 + 1];
     const sz = nrm[a * 3 + 2] + nrm[b * 3 + 2] + nrm[c * 3 + 2] + nrm[d * 3 + 2];
-    if (fx * sx + fy * sy + fz * sz > 0) [b, d] = [d, b];
+    if (fx * sx + fy * sy + fz * sz < 0) [b, d] = [d, b]; // abcd clockwise, so the triangles below come out counter-clockwise (front-facing)
     // Split along the shorter diagonal.
     const d1 = (pos[a * 3] - pos[c * 3]) ** 2 + (pos[a * 3 + 1] - pos[c * 3 + 1]) ** 2 + (pos[a * 3 + 2] - pos[c * 3 + 2]) ** 2;
     const d2 = (pos[b * 3] - pos[d * 3]) ** 2 + (pos[b * 3 + 1] - pos[d * 3 + 1]) ** 2 + (pos[b * 3 + 2] - pos[d * 3 + 2]) ** 2;

@@ -6,7 +6,7 @@ import { useCity3D } from "@/components/city3d/CityView";
 import { cn } from "@/lib/utils";
 
 const MODES: { id: RideMode; label: string; icon: string; blurb: string }[] = [
-  { id: "walk", label: "Walk around", icon: "🚶", blurb: "On foot in New Town, hop in a car" },
+  { id: "walk", label: "Walk around", icon: "🚶", blurb: "Start at home · museum, hop in a car" },
   { id: "car", label: "Drive a car", icon: "🚗", blurb: "Your own car — pick & customise it" },
   { id: "bike", label: "Ride a bike", icon: "🏍️", blurb: "Superbike, leans into turns" },
   { id: "plane", label: "Fly a plane", icon: "✈️", blurb: "Take off from runway 09" },
@@ -77,6 +77,8 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
   }, [ride]);
 
   const [garageOpen, setGarageOpen] = useState(false);
+  const [placesOpen, setPlacesOpen] = useState(false);
+  const [homeOpen, setHomeOpen] = useState(false);
 
   // Refresh the dashboard ten times a second while riding.
   useEffect(() => {
@@ -159,6 +161,16 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
           <div className="max-w-[56vw] truncate text-[14px] font-medium">{hud.status || "—"}</div>
         </div>
         <div className="flex flex-wrap justify-end gap-2">
+          {isWalk ? (
+            <>
+              <button className={cn(dark, "px-3 py-2.5 text-[13px] font-semibold active:scale-95", placesOpen && "bg-white/25")} onClick={() => setPlacesOpen((o) => !o)} aria-expanded={placesOpen}>
+                📍 Go to
+              </button>
+              <button className={cn(dark, "px-3 py-2.5 text-[13px] font-semibold active:scale-95", homeOpen && "bg-white/25")} onClick={() => setHomeOpen((o) => !o)} aria-expanded={homeOpen}>
+                🏠 Home
+              </button>
+            </>
+          ) : null}
           {mode === "car" || isWalk ? (
             <button className={cn(dark, "px-3 py-2.5 text-[13px] font-semibold active:scale-95", garageOpen && "bg-white/25")} onClick={() => setGarageOpen((o) => !o)} aria-expanded={garageOpen}>
               🎨 My car
@@ -255,6 +267,35 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
       ) : null}
 
       {garageOpen && (mode === "car" || isWalk) ? <Garage ride={ride} onClose={() => setGarageOpen(false)} /> : null}
+      {placesOpen && isWalk ? (
+        <div className={cn(dark, "absolute right-3 top-[214px] w-[250px] p-2 md:right-5")}>
+          {(
+            [
+              ["home", "🏠", "Home", "Waris Palace · entrance hall"],
+              ["museum", "🏛️", "Museum", "Lobby — walk the galleries"],
+              ["dino", "🦖", "Dinosaur Hall", "T. rex under the great dome"],
+              ["museumWest", "🚪", "Museum west gate", "Walk in through the open doors"],
+            ] as const
+          ).map(([id, icon, label, sub]) => (
+            <button
+              key={id}
+              className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left hover:bg-white/10 active:scale-[0.98]"
+              onClick={() => {
+                ride.goTo(id);
+                setPlacesOpen(false);
+              }}
+            >
+              <span className="text-[20px]">{icon}</span>
+              <span>
+                <span className="block text-[13px] font-semibold">{label}</span>
+                <span className="block text-[11px] text-white/60">{sub}</span>
+              </span>
+            </button>
+          ))}
+          <p className="px-2.5 pb-1 pt-1.5 text-[11px] leading-snug text-white/55">Or walk: the museum's front steps face north, the west gate is opposite your palace gate.</p>
+        </div>
+      ) : null}
+      {homeOpen && isWalk ? <HomeServices ride={ride} onClose={() => setHomeOpen(false)} /> : null}
 
       {/* Speedometer. */}
       <div className="absolute bottom-6 left-1/2 -translate-x-1/2 md:bottom-8">
@@ -288,7 +329,7 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
           {isTrain
             ? "Drag to look around · C to switch window seat / outside / driver's cab · Esc to get off"
             : isWalk
-              ? "W/A/S/D move · R run mode · Shift sprint · Space jump · G pet trick · drag to turn the camera · E get in a car or bike · Q shoot hoops on the court · run into the football to kick · 1 wave · 2 dance · 3 sit · 4 phone · C first person · Esc exit"
+              ? "Start: your palace hall — walk out the front door · 📍 Go to: museum, Dinosaur Hall · 🏠 Home: CCTV, gate, car, food, helicopter, lights, AC · W/A/S/D move · R run mode · Shift sprint · Space jump · G pet trick · drag to turn the camera · E get in a car or bike · Q shoot hoops on the court · run into the football to kick · 1 wave · 2 dance · 3 sit · 4 phone · C first person · Esc exit"
             : isPlane
               ? "Hold W for power — she lifts off at 95 km/h and climbs to 70 m by herself · ↑ or Space climb · ↓ or X dive · A/D or ←/→ bank · S slow down · C view · Esc exit"
               : road
@@ -441,6 +482,89 @@ function Garage({ ride, onClose }: { ride: Ride; onClose: () => void }) {
         <p className="mt-3 text-[11.5px] text-white/55">Wheels, trim and the wing can be changed on the track coupé.</p>
       )}
       <p className="mt-3 text-[11px] text-white/50">{ride.mode === "car" ? "Changes apply straight away. P cycles paint." : "Your parked car changes too — walk up and press E."}</p>
+    </div>
+  );
+}
+
+/** Waris Palace services while you're walking: CCTV, gate, car, food, helicopter, lights, AC. */
+function HomeServices({ ride, onClose }: { ride: Ride; onClose: () => void }) {
+  const home = ride.home;
+  const boxes = useRef<(HTMLDivElement | null)[]>([]);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const was = home.feedsWanted;
+    home.feedsWanted = true;
+    home.feeds.forEach((f, i) => {
+      const box = boxes.current[i];
+      if (box && f.canvas && f.canvas.parentElement !== box) {
+        f.canvas.className = "block h-auto w-full rounded-md bg-black";
+        box.appendChild(f.canvas);
+      }
+    });
+    const id = window.setInterval(() => tick((x) => x + 1), 500);
+    return () => {
+      home.feedsWanted = was;
+      window.clearInterval(id);
+    };
+  }, [home]);
+  const st = home.status();
+  const btn = "rounded-xl bg-white/10 px-2.5 py-2 text-left text-[12px] font-medium hover:bg-white/20 active:scale-95";
+  const act = (f: () => void) => () => {
+    f();
+    tick((x) => x + 1);
+  };
+  return (
+    <div className={cn(dark, "absolute left-3 top-[150px] max-h-[calc(100vh-330px)] w-[min(92vw,330px)] overflow-auto p-3 md:left-5")}>
+      <div className="mb-2 flex items-center justify-between">
+        <div>
+          <div className="text-[14px] font-semibold">🏛️ Waris Palace</div>
+          <div className="text-[11px] text-white/60">Home services · live</div>
+        </div>
+        <button className="rounded-full px-2 py-1 text-[13px] text-white/70 hover:bg-white/10" onClick={onClose} aria-label="Close">
+          ✕
+        </button>
+      </div>
+      <div className="grid grid-cols-2 gap-1.5">
+        {home.feeds.map((f, i) => (
+          <div key={f.name} ref={(el) => void (boxes.current[i] = el)} className="overflow-hidden rounded-md bg-black" aria-label={f.name} />
+        ))}
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-1.5">
+        <button className={btn} onClick={act(() => home.openGate(12))}>🚪 Open gate</button>
+        <button className={btn} onClick={act(() => home.callCar())}>🚙 Car to portico</button>
+        <button className={btn} onClick={act(() => home.orderFood())}>🛵 Order food</button>
+        <button className={btn} onClick={act(() => home.heliTrip())}>🚁 Helicopter tour</button>
+        <button className={btn} onClick={act(() => home.toggleLights())}>{home.lightsOn ? "💡 Lights off" : "💡 Lights on"}</button>
+        <button className={btn} onClick={act(() => home.toggleAC())}>{home.acOn ? "❄️ AC off" : "❄️ AC on"}</button>
+        <div className="col-span-2 flex items-center justify-between rounded-xl bg-white/10 px-2.5 py-1.5 text-[12px]">
+          <span>AC {home.acOn ? `${home.acTemp} °C` : "off"}</span>
+          <span className="flex gap-1">
+            <button className="rounded-lg px-2.5 py-0.5 hover:bg-white/20" onClick={act(() => home.setAC(-1))} aria-label="Cooler">−</button>
+            <button className="rounded-lg px-2.5 py-0.5 hover:bg-white/20" onClick={act(() => home.setAC(1))} aria-label="Warmer">+</button>
+          </span>
+        </div>
+        <button className={btn} onClick={act(() => (home.xray = (home.xray + 1) % 3))}>
+          {home.xray === 0 ? "👁️ See inside" : home.xray === 1 ? "👁️ Ground floor" : "👁️ Normal view"}
+        </button>
+        <button className={btn} onClick={act(() => ride.goTo("home"))}>📍 Go home</button>
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11.5px]">
+        <span className="text-white/60">Gate</span>
+        <span className="text-right">{st.gate}</span>
+        <span className="text-white/60">Helicopter</span>
+        <span className="text-right">{st.heli}</span>
+        <span className="text-white/60">Family SUV</span>
+        <span className="text-right">{st.car}</span>
+        <span className="text-white/60">Power</span>
+        <span className="text-right">{st.power} kW</span>
+      </div>
+      <ul className="mt-2 space-y-0.5 text-[11px] text-white/60">
+        {home.log.slice(0, 4).map((e, i) => (
+          <li key={i}>
+            <span className="tabular-nums">{e.at}</span> · {e.text}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -564,6 +564,23 @@ function HomePanel() {
           </button>
         </div>
       </div>
+      <div className="mb-2 flex flex-wrap gap-1">
+        {(
+          [
+            ["🚙 Car to portico", () => home.callCar()],
+            ["🛵 Order food", () => home.orderFood()],
+            ["🚁 Heli tour", () => home.heliTrip()],
+            [home.lightsOn ? "💡 Lights off" : "💡 Lights on", () => home.toggleLights()],
+            [home.acOn ? "❄️ AC off" : "❄️ AC on", () => home.toggleAC()],
+            ["AC −", () => home.setAC(-1)],
+            ["AC +", () => home.setAC(1)],
+          ] as [string, () => void][]
+        ).map(([label, f]) => (
+          <button key={label} className={cn(small, "border border-hair")} onClick={() => (f(), tick((x) => x + 1))}>
+            {label}
+          </button>
+        ))}
+      </div>
       <div className="grid grid-cols-2 gap-1.5">
         {home.feeds.map((f, i) => (
           <div key={f.name} ref={(el) => void (boxes.current[i] = el)} className="relative overflow-hidden rounded-[6px] bg-black" aria-label={f.name} />
@@ -577,7 +594,7 @@ function HomePanel() {
         <span className="text-muted">Cameras</span>
         <span className="text-right text-success">{st.cameras} online · recording</span>
         <span className="text-muted">AC</span>
-        <span className="text-right text-ink">{st.ac} °C · {st.power} kW</span>
+        <span className="text-right text-ink">{st.ac ? `${st.ac} °C` : "AC off"} · {st.power} kW</span>
         <span className="text-muted">Helicopter</span>
         <span className="text-right text-ink">{st.heli}</span>
         <span className="text-muted">Family SUV</span>

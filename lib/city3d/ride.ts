@@ -21,6 +21,9 @@ import { NEWTOWN } from "./district3d";
 import { Avatar, WARIS_GYM, WARIS_HOODIE, prewarmHero, type AvatarState } from "./avatar3d";
 import { supercar } from "./supercar";
 
+/** New Town Museum (see heritage3d / museum3d): body, doors and galleries. */
+const MUSEUM = { cx: 217.5, x0: 205.5, x1: 229.5, z0: -143, z1: -44.5, lobbyZ: -48.5, ancientZ: -56, dinoZ: -102.25, westX: 201.5, westZ: -122 };
+
 export type RideMode = "walk" | "car" | "bike" | "plane" | "boat" | "train";
 export type RideView = "chase" | "cockpit" | "window";
 
@@ -51,7 +54,7 @@ export interface Probe {
  * Uniform 2D grid over the city's triangles (world space). A vertical probe
  * only tests the triangles in its cell; walls (vertical faces) drop out.
  */
-class GroundIndex {
+export class GroundIndex {
   private tri: Float32Array;
   private kind: Uint8Array;
   private start: Int32Array;
@@ -951,6 +954,60 @@ export class Ride {
     }
   }
 
+  /** Waris Palace (for its services panel). */
+  get home() {
+    return this.life.newtown.home;
+  }
+
+  /** Walk mode: jump to a place — home (the palace hall) or the museum (its lobby). */
+  goTo(where: "home" | "museum" | "museumWest" | "dino") {
+    if (this.mode !== "walk") this.start("walk");
+    const s = this.home.spots();
+    const M = MUSEUM;
+    const at = {
+      home: { ...s.hall, label: "Home · Waris Palace entrance hall" },
+      museum: { x: M.cx, z: M.lobbyZ, yaw: Math.PI, label: "New Town Museum · lobby — Ancient Worlds ahead, Dinosaur Hall beyond" },
+      museumWest: { x: M.westX, z: M.westZ, yaw: Math.PI / 2, label: "Museum west gate — walk in through the open doors" },
+      dino: { x: M.cx + 5.2, z: M.dinoZ, yaw: -Math.PI / 2 + 0.3, label: "Dinosaur Hall · Tyrannosaurus rex" },
+    }[where];
+    const idx = this.index!;
+    this.pos.set(at.x, 0, at.z);
+    const w = idx.walk(at.x, at.z, 1.2);
+    this.pos.y = Number.isFinite(w.floor) ? w.floor : 0.3;
+    this.yaw = at.yaw;
+    this.v = this.vy = 0;
+    this.emote = null;
+    this.placeWalker();
+    this.camPos.copy(this.pos).addScaledVector(this.forward(), -5).addScaledVector(UP, 2.5);
+    if (this.pet?.root.parent) this.pet.place(this.pos.x + Math.cos(this.yaw) * 0.95, this.pos.y, this.pos.z - Math.sin(this.yaw) * 0.95, this.yaw);
+    this.zone = "";
+    this.hud.status = at.label;
+    this.onChange?.();
+  }
+
+  /** Where you are on foot (museum galleries, home), for the status line. */
+  private zone = "";
+  private whereAmI() {
+    const { x, z, y } = this.pos;
+    const M = MUSEUM;
+    let zone = "";
+    if (x > M.x0 && x < M.x1 && z > M.z0 && z < M.z1 && y > 0.8) {
+      zone = z > M.ancientZ ? "New Town Museum · lobby" : z > M.dinoZ + 14 ? "Museum · Ancient Worlds — sarcophagus, statues, artifacts" : z > M.westZ - 3 ? "Museum · Dinosaur Hall — T. rex, Velociraptor, Triceratops" : "Museum · Earth & Stones — meteorite, geode, crystals";
+    } else if (Math.hypot(x - M.cx, z - (M.z1 + 5)) < 9) zone = "Museum entrance — walk up the steps and in through the centre doors";
+    else if (Math.hypot(x - (M.x0 - 4), z - M.westZ) < 7) zone = "Museum west gate — the doors are open";
+    else {
+      const h = this.home;
+      if (h.contains(x, z)) zone = h.inside(x, z) ? (y > 3.5 ? "Home · upstairs — bedroom, bathroom, study, gym" : "Home · ground floor — living room, kitchen, dining, security room") : "Home · palace grounds — 🏠 Home panel for services";
+    }
+    if (zone !== this.zone) {
+      this.zone = zone;
+      if (zone) {
+        this.hud.status = zone;
+        this.onChange?.();
+      }
+    }
+  }
+
   private placeWalker() {
     const a = this.ensureAvatar();
     a.root.removeFromParent();
@@ -997,15 +1054,19 @@ export class Ride {
     this.prop = null;
     const idx = this.index!;
     if (this.mode === "walk") {
-      // Central Park, facing the statue; a coupé and a bike parked on the avenue.
-      this.pos.set(121.5, 0.25, -86.5);
-      this.yaw = Math.PI;
-      const p = idx.walk(this.pos.x, this.pos.z, 1);
-      this.pos.y = Number.isFinite(p.floor) ? p.floor : 0.25;
-      if (!this.garage.has("car")) this.park("car", 127.5, -77.6, Math.PI / 2);
-      if (!this.garage.has("bike")) this.park("bike", 115.5, -77.6, Math.PI / 2);
+      // Home: start in the entrance hall of Waris Palace, facing the front door; your
+      // coupé waits in the palace car park and the bike on the drive.
+      const h = this.home;
+      const s = h.spots();
+      this.pos.set(s.hall.x, 0.25, s.hall.z);
+      this.yaw = s.hall.yaw;
+      const p = idx.walk(this.pos.x, this.pos.z, 1.2);
+      this.pos.y = Number.isFinite(p.floor) ? p.floor : 0.9;
+      if (!this.garage.has("car")) this.park("car", s.car.x, s.car.z, s.car.yaw);
+      if (!this.garage.has("bike")) this.park("bike", s.bike.x, s.bike.z, s.bike.yaw);
       this.placeWalker();
-      this.hud.status = "Central Park · walk over to the coupé and press E";
+      this.zone = "";
+      this.hud.status = "Home · Waris Palace — walk out the front door · 🏠 Home panel for services";
     } else if (this.mode === "car" || this.mode === "bike") {
       this.garage.get(this.mode)?.obj.removeFromParent();
       this.garage.delete(this.mode);
@@ -1236,6 +1297,7 @@ export class Ride {
     // Live games nearby: kick the football by running into it, shoot hoops with Q.
     // Waris Palace: open the gates as you walk up, lift the roof when you go inside.
     this.life.newtown.home.player = { x: this.pos.x, y: this.pos.y, z: this.pos.z };
+    this.whereAmI();
     const games = this.life.newtown.amenities.games;
     games.player = { x: this.pos.x, z: this.pos.z, y: this.pos.y, vx: Math.sin(this.yaw) * this.v, vz: Math.cos(this.yaw) * this.v };
     if (games.kicked && this.actT <= 0) {
