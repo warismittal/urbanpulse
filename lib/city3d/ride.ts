@@ -57,17 +57,20 @@ export interface Probe {
 export class GroundIndex {
   private tri: Float32Array;
   private kind: Uint8Array;
+  /** 1 where the triangle faces up (its normal points to the sky). */
+  private up: Uint8Array;
   private start: Int32Array;
   private items: Int32Array;
   private x0: number;
   private z0: number;
   private nx: number;
   private nz: number;
-  private cell = 6;
+  private cell = 4;
 
   constructor(meshes: { mesh: THREE.Mesh; kind?: Kind }[]) {
     const tris: number[] = [];
     const kinds: number[] = [];
+    const ups: number[] = [];
     const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
     for (const { mesh, kind } of meshes) {
       const g = mesh.geometry;
@@ -75,6 +78,7 @@ export class GroundIndex {
       if (!P) continue;
       mesh.updateWorldMatrix(true, false);
       const M = mesh.matrixWorld;
+      const flip = (M.determinant?.() ?? 1) < 0;
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       const idx = g.index;
       const count = idx ? idx.count : P.count;
@@ -93,11 +97,17 @@ export class GroundIndex {
           if (Math.abs(area) < 1e-4) continue;
           tris.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
           kinds.push(k);
+          // Facing: 1 up, 0 down, 2 steep (near-vertical facets don't decide "inside").
+          const ex = b.x - a.x, ey = b.y - a.y, ez = b.z - a.z, fx = c.x - a.x, fy = c.y - a.y, fz = c.z - a.z;
+          const nl = Math.hypot(ey * fz - ez * fy, ez * fx - ex * fz, ex * fy - ey * fx) || 1;
+          const ny = (-area / nl) * (flip ? -1 : 1);
+          ups.push(ny > 0.25 ? 1 : ny < -0.25 ? 0 : 2);
         }
       }
     }
     this.tri = new Float32Array(tris);
     this.kind = new Uint8Array(kinds);
+    this.up = new Uint8Array(ups);
     const n = kinds.length;
     let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
     for (let i = 0; i < n; i++) {
@@ -152,7 +162,7 @@ export class GroundIndex {
    * enclosed), whether there is headroom, and the water level.
    */
   walk(x: number, z: number, y: number, step = 0.55, head = 1.85) {
-    let floor = -Infinity, water = -Infinity, above = 0, lowest = Infinity;
+    let floor = -Infinity, water = -Infinity, above = 0, lowest = Infinity, lowSolid = Infinity, lowUp = 0;
     const cc = Math.floor((x - this.x0) / this.cell), r = Math.floor((z - this.z0) / this.cell);
     if (cc < 0 || r < 0 || cc >= this.nx || r >= this.nz) return { floor, water, inside: false, bump: false };
     const cell = r * this.nx + cc;
@@ -176,9 +186,25 @@ export class GroundIndex {
       } else if (kind === Kind.Solid) {
         above++;
         if (ty < lowest) lowest = ty;
+        // (ties go to "up": a wall topped by a slab is still a wall)
+        const u = this.up[i];
+        if (u === 2) {
+          /* steep: ignore for the facing test */
+        } else if (ty < lowSolid - 1e-3) {
+          lowSolid = ty;
+          lowUp = u;
+        } else if (ty < lowSolid + 1e-3 && u === 1) {
+          lowSolid = Math.min(lowSolid, ty);
+          lowUp = 1;
+        }
       } else if (ty < y + head) lowest = Math.min(lowest, ty);
     }
-    return { floor, water, inside: above % 2 === 1, bump: lowest < y + head };
+    // Inside something solid? Look at the nearest solid face overhead: if it faces down
+    // you're under a ceiling, in a room (whatever paint or decals lie on the roof). If it
+    // faces up it's the top of the thing you're in: inside, when it's close (walls,
+    // furniture), or when the count of faces overhead is odd (tall, closed buildings).
+    const inside = lowUp === 1 && (lowSolid < y + 6 || above % 2 === 1);
+    return { floor, water, inside, bump: lowest < y + head };
   }
 
   /** Surfaces at (x, z), ignoring anything higher than maxY. */
@@ -921,6 +947,8 @@ export class Ride {
   }
   private lastYaw = 0;
   private lookAhead = 0;
+  /** Walking: the direction you're actually moving (the body turns to follow it). */
+  private moveYaw = 0;
   private carriage: Carriage | null = null;
 
   /** Walk ↔ run. */
@@ -1007,7 +1035,7 @@ export class Ride {
   }
 
   /** Walk mode: jump to a place — home (the palace hall) or the museum (its lobby). */
-  goTo(where: "home" | "museum" | "museumWest" | "dino") {
+  goTo(where: "home" | "museum" | "museumWest" | "dino" | "living" | "kitchen" | "security" | "upstairs" | "bedroom" | "gym") {
     if (this.mode !== "walk") this.start("walk");
     const s = this.home.spots();
     const M = MUSEUM;
@@ -1016,12 +1044,18 @@ export class Ride {
       museum: { x: M.cx, z: M.lobbyZ, yaw: Math.PI, label: "New Town Museum · lobby — Ancient Worlds ahead, Dinosaur Hall beyond" },
       museumWest: { x: M.westX, z: M.westZ, yaw: Math.PI / 2, label: "Museum west gate — walk in through the open doors" },
       dino: { x: M.cx + 5.2, z: M.dinoZ, yaw: -Math.PI / 2 + 0.3, label: "Dinosaur Hall · Tyrannosaurus rex" },
-    }[where];
+      living: { ...s.living, label: "Home · living room (Kabir's on the sofa)" },
+      kitchen: { ...s.kitchen, label: "Home · kitchen (Chef Raju's cooking)" },
+      security: { ...s.security, label: "Home · security room — the CCTV wall is live" },
+      upstairs: { ...s.upstairs, label: "Home · first floor landing — bedroom, bathroom, study, gym" },
+      bedroom: { ...s.bedroom, label: "Home · master bedroom" },
+      gym: { ...s.gym, label: "Home · home gym" },
+    }[where] as { x: number; z: number; yaw: number; y?: number; label: string };
     const idx = this.index!;
     this.pos.set(at.x, 0, at.z);
-    const w = idx.walk(at.x, at.z, 1.2);
+    const w = idx.walk(at.x, at.z, (at.y ?? 0.65) + 0.55);
     this.pos.y = Number.isFinite(w.floor) ? w.floor : 0.3;
-    this.yaw = at.yaw;
+    this.yaw = this.moveYaw = at.yaw;
     this.v = this.vy = 0;
     this.emote = null;
     this.placeWalker();
@@ -1055,7 +1089,8 @@ export class Ride {
     else if (Math.hypot(x - (M.x0 - 4), z - M.westZ) < 7) zone = "Museum west gate — the doors are open";
     else {
       const h = this.home;
-      if (h.contains(x, z)) zone = h.inside(x, z) ? (y > 3.5 ? "Home · upstairs — bedroom, bathroom, study, gym" : "Home · ground floor — living room, kitchen, dining, security room") : "Home · palace grounds — 🏠 Home panel for services";
+      if (h.onStairs(x, z) && y > 1.1 && y < 4.6) zone = "Home · grand staircase — up to the bedroom, bathroom, study and gym";
+      else if (h.contains(x, z)) zone = h.inside(x, z) ? (y > 3.5 ? "Home · upstairs — bedroom, bathroom, study, gym" : "Home · ground floor — living room, kitchen, dining, security room") : "Home · palace grounds — 🏠 Home panel for services";
     }
     if (zone !== this.zone) {
       this.zone = zone;
@@ -1308,14 +1343,20 @@ export class Ride {
     if (mag > 0.01) {
       mx /= mag;
       mz /= mag;
-      // Turn like a person: the head looks first, the body follows at a human turning rate.
-      const want = wrap(Math.atan2(mx, mz) - this.yaw);
+      // You move the way you press (relative to the camera) straight away; the head looks
+      // first and the body swings round quickly to follow.
+      const dir = Math.atan2(mx, mz);
+      if (this.v < 0.3) this.moveYaw = dir;
+      else this.moveYaw += wrap(dir - this.moveYaw) * Math.min(1, dt * 14);
+      const want = wrap(this.moveYaw - this.yaw);
       this.lookAhead = THREE.MathUtils.clamp(want, -1, 1);
-      const rate = this.v > 3 ? 5.5 : 7;
-      this.yaw += THREE.MathUtils.clamp(want * Math.min(1, dt * 6), -rate * dt, rate * dt);
+      const rate = this.v > 3 ? 11 : 9;
+      this.yaw += THREE.MathUtils.clamp(want * Math.min(1, dt * 10), -rate * dt, rate * dt);
       this.emote = null;
-      if (fIn > 0 && !this.look.dragging) this.camYaw += wrap(this.yaw - base) * Math.min(1, dt * 1.4);
-    }
+      // The camera drifts in behind you only when you're heading straight on (not while
+      // strafing, which used to send you round in circles).
+      if (fIn > 0 && Math.abs(sIn) < 0.1 && !this.look.dragging) this.camYaw += wrap(this.moveYaw - base) * Math.min(1, dt * 1.2);
+    } else this.moveYaw = this.yaw;
     this.v += (target - this.v) * Math.min(1, dt * (target > this.v ? 6 : 10));
     if (this.v < 0.02) this.v = 0;
     // Collisions: stay out of anything solid, step up kerbs, don't wade into water.
@@ -1324,15 +1365,21 @@ export class Ride {
       if (!Number.isFinite(w.floor) || w.inside || w.bump || w.floor > this.pos.y + 0.55) return false;
       return !(Number.isFinite(w.water) && w.water > w.floor + 0.3);
     };
+    // Move in small sub-steps so a sprint can't skip through a thin wall.
     const step = this.v * dt;
-    if (step > 0) {
-      const nx = this.pos.x + Math.sin(this.yaw) * step, nz = this.pos.z + Math.cos(this.yaw) * step;
+    const nSub = Math.max(1, Math.ceil(step / 0.07));
+    const sx = Math.sin(this.moveYaw) * (step / nSub), sz = Math.cos(this.moveYaw) * (step / nSub);
+    for (let k = 0; k < nSub && step > 0; k++) {
+      const nx = this.pos.x + sx, nz = this.pos.z + sz;
       if (ok(nx, nz)) {
         this.pos.x = nx;
         this.pos.z = nz;
-      } else if (ok(nx, this.pos.z)) this.pos.x = nx;
+      } else if (ok(nx, this.pos.z)) this.pos.x = nx; // slide along walls
       else if (ok(this.pos.x, nz)) this.pos.z = nz;
-      else this.v *= 0.3;
+      else {
+        this.v *= 0.3;
+        break;
+      }
     }
     // Jumping and falling.
     const here = idx.walk(this.pos.x, this.pos.z, this.pos.y);
@@ -1424,8 +1471,12 @@ export class Ride {
     }
     const base = this.camYaw + this.look.yaw;
     // Orbit: drag to swing round and up (to a bird's-eye view), scroll / pinch / + − to zoom.
-    const dist = this.look.dist + Math.min(1.5, this.v * 0.2);
-    const elev = THREE.MathUtils.clamp(0.42 - this.look.pitch * 1.1, -0.12, 1.45);
+    // Indoors at home (roof lifted), look down into the rooms from above, like a doll's
+    // house, instead of jamming the camera against walls. Zoom right in for close-ups.
+    const homeView = this.home.inside(this.pos.x, this.pos.z) && this.look.dist >= 3.2;
+    const dist = (homeView ? Math.max(6.5, this.look.dist) : this.look.dist) + Math.min(1.5, this.v * 0.2);
+    let elev = THREE.MathUtils.clamp(0.42 - this.look.pitch * 1.1, -0.12, 1.45);
+    if (homeView) elev = Math.max(elev, 0.85);
     const head = this.pos.clone().addScaledVector(UP, 1.5);
     const want = new THREE.Vector3(
       this.pos.x - Math.sin(base) * Math.cos(elev) * dist,
@@ -1433,7 +1484,7 @@ export class Ride {
       this.pos.z - Math.cos(base) * Math.cos(elev) * dist,
     );
     // Pull in rather than end up inside a wall (only up close: zoomed out, you see over it).
-    for (let k = 0; k < (this.look.dist < 9 ? 6 : 0); k++) {
+    for (let k = 0; k < (this.look.dist < 9 && !homeView ? 6 : 0); k++) {
       const w = this.index!.walk(want.x, want.z, want.y - 0.5, 0.2, 0.6);
       if (!w.inside && !w.bump) break;
       want.lerp(head, 0.3);

@@ -282,10 +282,16 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
 
       {garageOpen && (mode === "car" || isWalk) ? <Garage ride={ride} onClose={() => setGarageOpen(false)} /> : null}
       {placesOpen && isWalk ? (
-        <div className={cn(dark, "absolute right-3 top-[214px] w-[250px] p-2 md:right-5")}>
+        <div className={cn(dark, "absolute right-3 top-[214px] max-h-[calc(100vh-380px)] w-[250px] overflow-auto p-2 md:right-5")}>
           {(
             [
-              ["home", "🏠", "Home", "Waris Palace · entrance hall"],
+              ["home", "🏠", "Home", "Waris Palace · front door"],
+              ["living", "🛋️", "Living room", "Ground floor · TV, sofa"],
+              ["kitchen", "🍳", "Kitchen", "Ground floor · Chef Raju"],
+              ["security", "📹", "Security room", "Ground floor · CCTV wall"],
+              ["upstairs", "🪜", "Upstairs", "Top of the grand staircase"],
+              ["bedroom", "🛏️", "Bedroom", "First floor"],
+              ["gym", "🏋️", "Home gym", "First floor"],
               ["museum", "🏛️", "Museum", "Lobby — walk the galleries"],
               ["dino", "🦖", "Dinosaur Hall", "T. rex under the great dome"],
               ["museumWest", "🚪", "Museum west gate", "Walk in through the open doors"],

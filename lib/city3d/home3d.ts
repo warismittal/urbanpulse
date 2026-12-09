@@ -1519,6 +1519,13 @@ export class Home {
     return {
       hall: { x: px0 + 2.0, z: CZ, yaw: -Math.PI / 2 },
       door: { x: px0 - 1.6, z: CZ + 0.5, yaw: -Math.PI / 2 },
+      // Rooms: just inside each doorway (ground floor y ≈ 0.9, first floor y ≈ 4.7).
+      living: { x: px0 + 3.05, z: CZ - 4.9, yaw: Math.PI, y: this.FL0 },
+      kitchen: { x: px0 + 10.05, z: CZ - 4.9, yaw: Math.PI, y: this.FL0 },
+      security: { x: px0 + 10.05, z: CZ + 4.9, yaw: 0, y: this.FL0 },
+      upstairs: { x: px0 + 12.4, z: CZ, yaw: -Math.PI / 2, y: this.FL1 },
+      bedroom: { x: px0 + 3.05, z: CZ - 4.9, yaw: Math.PI, y: this.FL1 },
+      gym: { x: px0 + 10.05, z: CZ + 4.9, yaw: 0, y: this.FL1 },
       car: { x: X0 - 3.0, z: CZ - 6.5, yaw: 0 },
       bike: { x: X0 - 3.0, z: CZ + 6.0, yaw: 0 },
     };
@@ -1529,6 +1536,10 @@ export class Home {
   }
   inside(x: number, z: number) {
     return x > this.px0 && x < this.px1 && z > this.pz0 && z < this.pz1;
+  }
+  /** On the grand staircase. */
+  onStairs(x: number, z: number) {
+    return x > this.px0 + 5.6 && x < this.px0 + 11.8 && Math.abs(z - this.CZ) < 1.5;
   }
 
   /** Services: the family car to the portico, a Grabito order, a helicopter ride, lights, AC. */
@@ -1720,11 +1731,13 @@ export class Home {
       dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), f.pan);
       f.cam.lookAt(f.pos.clone().add(dir));
     }
-    const cam = this.engine.camera?.position;
-    const close = !!cam && Math.hypot(cam.x - this.centre.x, cam.z - this.centre.z) < 70 && this.levels.L0.visible;
+    // Each feed is a whole extra render of the city, so only when someone's watching:
+    // the CCTV panel is open, or you're standing in the security room.
+    const p2 = this.player;
+    const inSecurity = !!p2 && p2.y < this.FL1 - 0.6 && p2.x > this.px0 + 7 && p2.z > this.CZ + 3.5 && this.inside(p2.x, p2.z);
     this.feedT -= dt;
-    if ((this.feedsWanted || close) && this.feedT <= 0) {
-      this.feedT = 0.25;
+    if ((this.feedsWanted || inSecurity) && this.feedT <= 0) {
+      this.feedT = this.feedsWanted ? 0.3 : 0.5;
       this.renderFeeds();
     }
     for (const m of this.screens) if (!m.map) m.color.setScalar(0.6 + night * 0.6);
