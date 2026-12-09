@@ -472,7 +472,10 @@ export class Ride {
   private bumpT = 0;
   private t = 0;
   private nameClock = 0;
-  private look = { yaw: 0, pitch: 0, dragging: false, x: 0, y: 0 };
+  private look = { yaw: 0, pitch: 0, dragging: false, x: 0, y: 0, dist: 4.2 };
+  /** Touch pointers on the canvas (two fingers = pinch to zoom). */
+  private pointers = new Map<number, { x: number; y: number }>();
+  private pinch = 0;
   private camPos = new THREE.Vector3();
   private camLook = new THREE.Vector3();
   private saved: { fov: number; near: number } | null = null;
@@ -642,6 +645,8 @@ export class Ride {
       if (k === "r" && this.mode === "walk") return this.toggleRun();
       if (k === "g" && this.mode === "walk" && this.pet) return this.pet.trick();
       if (this.mode === "walk" && ["1", "2", "3", "4"].includes(k)) return this.act(({ "1": "wave", "2": "dance", "3": "sit", "4": "phone" } as const)[k as "1"]);
+      if (this.mode === "walk" && (k === "=" || k === "+")) return this.zoom(1 / 1.25);
+      if (this.mode === "walk" && (k === "-" || k === "_")) return this.zoom(1.25);
       if (k === "m") {
         this.sound.muted = !this.sound.muted;
         this.onChange?.();
@@ -653,18 +658,44 @@ export class Ride {
     const blur = () => this.keys.clear();
     const dom = this.engine.renderer.domElement;
     const pd = (e: PointerEvent) => {
+      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       this.look.dragging = true;
       this.look.x = e.clientX;
       this.look.y = e.clientY;
+      if (this.pointers.size === 2) {
+        const [a, b] = [...this.pointers.values()];
+        this.pinch = Math.hypot(a.x - b.x, a.y - b.y);
+      }
     };
     const pm = (e: PointerEvent) => {
+      if (this.pointers.has(e.pointerId)) this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.pointers.size === 2) {
+        // Pinch: zoom in / out.
+        const [a, b] = [...this.pointers.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (this.pinch > 0) this.zoom(this.pinch / Math.max(1, d));
+        this.pinch = d;
+        return;
+      }
       if (!this.look.dragging) return;
       this.look.yaw -= (e.clientX - this.look.x) * 0.005;
-      this.look.pitch = THREE.MathUtils.clamp(this.look.pitch - (e.clientY - this.look.y) * 0.004, -0.8, 0.6);
+      // Drag down to rise above (up to a bird's-eye view), up to look from low down.
+      this.look.pitch = THREE.MathUtils.clamp(this.look.pitch - (e.clientY - this.look.y) * 0.004, -1.25, 0.55);
       this.look.x = e.clientX;
       this.look.y = e.clientY;
     };
-    const pu = () => (this.look.dragging = false);
+    const pu = (e: PointerEvent) => {
+      this.pointers.delete(e.pointerId);
+      if (this.pointers.size < 2) this.pinch = 0;
+      if (this.pointers.size === 0) this.look.dragging = false;
+    };
+    // Mouse wheel / trackpad: zoom.
+    const wh = (e: WheelEvent) => {
+      if (this.mode !== "walk" || this.view === "cockpit") return;
+      e.preventDefault();
+      this.zoom(Math.exp(e.deltaY * 0.0012));
+    };
+    dom.addEventListener("wheel", wh, { passive: false });
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", blur);
@@ -678,7 +709,23 @@ export class Ride {
       () => dom.removeEventListener("pointerdown", pd),
       () => window.removeEventListener("pointermove", pm),
       () => window.removeEventListener("pointerup", pu),
+      () => dom.removeEventListener("wheel", wh),
     ];
+  }
+
+  /** Walking camera distance: factor < 1 zooms in, > 1 zooms out (1.2 m … 70 m). */
+  zoom(f: number) {
+    this.look.dist = THREE.MathUtils.clamp(this.look.dist * f, 1.2, 70);
+  }
+  get zoomLevel() {
+    return this.look.dist;
+  }
+  /** Back to the usual over-the-shoulder view. */
+  resetView() {
+    this.look.yaw = 0;
+    this.look.pitch = 0;
+    this.look.dist = 4.2;
+    this.camYaw = this.yaw;
   }
 
   private unbindInput() {
@@ -965,7 +1012,7 @@ export class Ride {
     const s = this.home.spots();
     const M = MUSEUM;
     const at = {
-      home: { ...s.hall, label: "Home · Waris Palace entrance hall" },
+      home: { ...s.door, label: "Home · Waris Palace — drag to look round, scroll / pinch to zoom" },
       museum: { x: M.cx, z: M.lobbyZ, yaw: Math.PI, label: "New Town Museum · lobby — Ancient Worlds ahead, Dinosaur Hall beyond" },
       museumWest: { x: M.westX, z: M.westZ, yaw: Math.PI / 2, label: "Museum west gate — walk in through the open doors" },
       dino: { x: M.cx + 5.2, z: M.dinoZ, yaw: -Math.PI / 2 + 0.3, label: "Dinosaur Hall · Tyrannosaurus rex" },
@@ -980,9 +1027,20 @@ export class Ride {
     this.placeWalker();
     this.camPos.copy(this.pos).addScaledVector(this.forward(), -5).addScaledVector(UP, 2.5);
     if (this.pet?.root.parent) this.pet.place(this.pos.x + Math.cos(this.yaw) * 0.95, this.pos.y, this.pos.z - Math.sin(this.yaw) * 0.95, this.yaw);
+    if (where === "home") this.frontView();
     this.zone = "";
     this.hud.status = at.label;
     this.onChange?.();
+  }
+
+  /** Swing the camera round in front of you, pulled back, to see the palace facade behind you. */
+  frontView() {
+    this.camYaw = this.yaw;
+    this.look.yaw = Math.PI;
+    this.look.pitch = -0.15;
+    this.look.dist = 14;
+    const base = this.camYaw + this.look.yaw, e = 0.42 + 0.165;
+    this.camPos.set(this.pos.x - Math.sin(base) * Math.cos(e) * 14, this.pos.y + 1.5 + Math.sin(e) * 14, this.pos.z - Math.cos(base) * Math.cos(e) * 14);
   }
 
   /** Where you are on foot (museum galleries, home), for the status line. */
@@ -1048,25 +1106,27 @@ export class Ride {
     this.throttle = 0;
     this.vel.set(0, 0, 0);
     this.look.yaw = this.look.pitch = 0;
+    this.look.dist = 4.2;
     this.onGround = true;
     this.removeObj();
     this.wheel = null;
     this.prop = null;
     const idx = this.index!;
     if (this.mode === "walk") {
-      // Home: start in the entrance hall of Waris Palace, facing the front door; your
-      // coupé waits in the palace car park and the bike on the drive.
+      // Home: start at the front door of Waris Palace, the camera out front so you see the
+      // whole facade; your coupé and bike wait outside the gate.
       const h = this.home;
       const s = h.spots();
-      this.pos.set(s.hall.x, 0.25, s.hall.z);
-      this.yaw = s.hall.yaw;
+      this.pos.set(s.door.x, 0.25, s.door.z);
+      this.yaw = s.door.yaw;
       const p = idx.walk(this.pos.x, this.pos.z, 1.2);
       this.pos.y = Number.isFinite(p.floor) ? p.floor : 0.9;
       if (!this.garage.has("car")) this.park("car", s.car.x, s.car.z, s.car.yaw);
       if (!this.garage.has("bike")) this.park("bike", s.bike.x, s.bike.z, s.bike.yaw);
       this.placeWalker();
       this.zone = "";
-      this.hud.status = "Home · Waris Palace — walk out the front door · 🏠 Home panel for services";
+      this.frontView();
+      this.hud.status = "Home · Waris Palace — drag to look round, scroll / pinch to zoom · 🏠 Home for services";
     } else if (this.mode === "car" || this.mode === "bike") {
       this.garage.get(this.mode)?.obj.removeFromParent();
       this.garage.delete(this.mode);
@@ -1238,7 +1298,7 @@ export class Ride {
     const sIn = THREE.MathUtils.clamp(this.key("d", "arrowright") - this.key("a", "arrowleft") + this.touch.steer, -1, 1);
     // R toggles run mode; Shift sprints (from walking or running).
     const sprint = this.keys.has("shift") || this.touch.pitch > 0;
-    const pace = sprint ? (this.runMode ? 7.4 : 5.6) : this.runMode ? 4.4 : 1.75;
+    const pace = sprint ? (this.runMode ? 10.5 : 7.5) : this.runMode ? 6.2 : 1.9;
     // Move relative to the camera; the character turns to face where it's going.
     const base = this.camYaw + this.look.yaw;
     let mx = Math.sin(base) * fIn - Math.cos(base) * sIn;
@@ -1363,12 +1423,17 @@ export class Ride {
       return;
     }
     const base = this.camYaw + this.look.yaw;
-    const dist = 4.2 + Math.min(1.5, this.v * 0.2);
-    const h = THREE.MathUtils.clamp(1.9 - this.look.pitch * 4, 0.5, 5.5);
+    // Orbit: drag to swing round and up (to a bird's-eye view), scroll / pinch / + − to zoom.
+    const dist = this.look.dist + Math.min(1.5, this.v * 0.2);
+    const elev = THREE.MathUtils.clamp(0.42 - this.look.pitch * 1.1, -0.12, 1.45);
     const head = this.pos.clone().addScaledVector(UP, 1.5);
-    const want = new THREE.Vector3(this.pos.x - Math.sin(base) * dist, this.pos.y + h, this.pos.z - Math.cos(base) * dist);
-    // Pull in rather than end up inside a wall.
-    for (let k = 0; k < 6; k++) {
+    const want = new THREE.Vector3(
+      this.pos.x - Math.sin(base) * Math.cos(elev) * dist,
+      this.pos.y + 1.5 + Math.sin(elev) * dist,
+      this.pos.z - Math.cos(base) * Math.cos(elev) * dist,
+    );
+    // Pull in rather than end up inside a wall (only up close: zoomed out, you see over it).
+    for (let k = 0; k < (this.look.dist < 9 ? 6 : 0); k++) {
       const w = this.index!.walk(want.x, want.z, want.y - 0.5, 0.2, 0.6);
       if (!w.inside && !w.bump) break;
       want.lerp(head, 0.3);
@@ -1377,7 +1442,8 @@ export class Ride {
     if (Number.isFinite(p.ground) && want.y < p.ground + 0.4) want.y = p.ground + 0.4;
     this.camPos.lerp(want, 1 - Math.exp(-dt * 8));
     cam.position.copy(this.camPos);
-    cam.lookAt(this.pos.x + Math.sin(base) * 1.2, this.pos.y + 1.45, this.pos.z + Math.cos(base) * 1.2);
+    const ahead = Math.max(0, 1.2 - this.look.dist * 0.05);
+    cam.lookAt(this.pos.x + Math.sin(base) * ahead, this.pos.y + 1.2 + Math.min(0.25, 2 / this.look.dist), this.pos.z + Math.cos(base) * ahead);
   }
 
   /** Name of the road under the vehicle (nearest link within a few metres). */

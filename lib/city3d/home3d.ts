@@ -1518,6 +1518,7 @@ export class Home {
     const { px0, CZ, X0 } = this;
     return {
       hall: { x: px0 + 2.0, z: CZ, yaw: -Math.PI / 2 },
+      door: { x: px0 - 1.6, z: CZ + 0.5, yaw: -Math.PI / 2 },
       car: { x: X0 - 3.0, z: CZ - 6.5, yaw: 0 },
       bike: { x: X0 - 3.0, z: CZ + 6.0, yaw: 0 },
     };
@@ -1575,7 +1576,8 @@ export class Home {
     // Cut-away: when you walk in (or in X-ray view), lift the roof and upper floor.
     let cut = this.xray;
     const p = this.player;
-    if (p && p.x > this.px0 - 3.3 && p.x < this.px1 && p.z > this.pz0 && p.z < this.pz1) cut = Math.max(cut, p.y < FL1 - 0.6 ? 2 : 1);
+    // (only once you're really indoors — out on the portico the whole front stays up)
+    if (p && this.inside(p.x - 0.3, p.z)) cut = Math.max(cut, p.y < FL1 - 0.6 ? 2 : 1);
     this.levels.roof.visible = cut < 1;
     this.levels.L1.visible = cut < 2;
     // Residents.

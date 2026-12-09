@@ -169,6 +169,20 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
               <button className={cn(dark, "px-3 py-2.5 text-[13px] font-semibold active:scale-95", homeOpen && "bg-white/25")} onClick={() => setHomeOpen((o) => !o)} aria-expanded={homeOpen}>
                 🏠 Home
               </button>
+              <span className={cn(dark, "flex items-center overflow-hidden p-0 text-[15px] font-semibold")}>
+                <button className="px-3 py-2 hover:bg-white/10 active:scale-95" onClick={() => ride.zoom(1 / 1.35)} aria-label="Zoom in" title="Zoom in (+ / scroll / pinch)">
+                  ＋
+                </button>
+                <button className="px-3 py-2 hover:bg-white/10 active:scale-95" onClick={() => ride.zoom(1.35)} aria-label="Zoom out" title="Zoom out (− / scroll / pinch)">
+                  −
+                </button>
+                <button className="px-2.5 py-2 text-[12px] hover:bg-white/10 active:scale-95" onClick={() => ride.frontView()} title="Swing the camera round to face you">
+                  🎥 Front
+                </button>
+                <button className="px-2.5 py-2 text-[12px] hover:bg-white/10 active:scale-95" onClick={() => ride.resetView()} title="Back behind your shoulder">
+                  ↺
+                </button>
+              </span>
             </>
           ) : null}
           {mode === "car" || isWalk ? (
@@ -329,7 +343,7 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
           {isTrain
             ? "Drag to look around · C to switch window seat / outside / driver's cab · Esc to get off"
             : isWalk
-              ? "Start: your palace hall — walk out the front door · 📍 Go to: museum, Dinosaur Hall · 🏠 Home: CCTV, gate, car, food, helicopter, lights, AC · W/A/S/D move · R run mode · Shift sprint · Space jump · G pet trick · drag to turn the camera · E get in a car or bike · Q shoot hoops on the court · run into the football to kick · 1 wave · 2 dance · 3 sit · 4 phone · C first person · Esc exit"
+              ? "Drag to orbit (drag down = bird's-eye) · scroll / pinch / + − to zoom · Start: your palace front door · 📍 Go to: museum, Dinosaur Hall · 🏠 Home: CCTV, gate, car, food, helicopter, lights, AC · W/A/S/D move · R run mode · Shift sprint · Space jump · G pet trick · drag to turn the camera · E get in a car or bike · Q shoot hoops on the court · run into the football to kick · 1 wave · 2 dance · 3 sit · 4 phone · C first person · Esc exit"
             : isPlane
               ? "Hold W for power — she lifts off at 95 km/h and climbs to 70 m by herself · ↑ or Space climb · ↓ or X dive · A/D or ←/→ bank · S slow down · C view · Esc exit"
               : road
