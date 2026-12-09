@@ -38,12 +38,49 @@ function wallUnit() {
   return mergeParts(p);
 }
 
-/** Scan the meshes and place AC units. Returns a group with two instanced meshes. */
-export function airCon(meshes: THREE.Mesh[], max = { roof: 700, wall: 900 }) {
+function balcony() {
+  // A cantilevered balcony: slab, glass-and-rail balustrade, a couple of pots
+  // and, on some, a little table. Local +z points away from the wall.
+  const p: Part[] = [tint(at(new THREE.BoxGeometry(2.6, 0.14, 1.15), 0, 0, 0.58), "#f1eee8")];
+  p.push(tint(at(new THREE.BoxGeometry(2.62, 0.05, 1.17), 0, -0.09, 0.58), "#b9b3a8")); // drip edge
+  p.push(tint(at(new THREE.BoxGeometry(2.6, 0.05, 0.05), 0, 1.02, 1.13), "#3b3f44")); // hand rail
+  for (const x of [-1.28, 1.28]) p.push(tint(at(new THREE.BoxGeometry(0.05, 0.05, 1.12), x, 1.02, 0.58), "#3b3f44"));
+  for (let k = 0; k <= 12; k++) p.push(tint(at(new THREE.BoxGeometry(0.03, 0.95, 0.03), -1.28 + k * 0.2133, 0.52, 1.13), "#4a4f55")); // balusters
+  for (const x of [-1.28, 1.28]) for (let k = 0; k <= 5; k++) p.push(tint(at(new THREE.BoxGeometry(0.03, 0.95, 0.03), x, 0.52, 0.06 + k * 0.21), "#4a4f55"));
+  p.push(tint(at(new THREE.CylinderGeometry(0.16, 0.12, 0.28, 10), -0.95, 0.21, 0.9), "#b0562f")); // terracotta pot
+  p.push(tint(at(new THREE.IcosahedronGeometry(0.26, 1), -0.95, 0.52, 0.9), "#3f8a3a")); // plant
+  p.push(tint(at(new THREE.CylinderGeometry(0.12, 0.1, 0.22, 10), 0.98, 0.18, 0.85), "#d8d2c4"));
+  p.push(tint(at(new THREE.IcosahedronGeometry(0.2, 1), 0.98, 0.42, 0.85), "#5aa047"));
+  p.push(tint(at(new THREE.CylinderGeometry(0.28, 0.28, 0.04, 14), 0.2, 0.62, 0.55), "#eae6dc")); // café table
+  p.push(tint(at(new THREE.CylinderGeometry(0.03, 0.03, 0.55, 6), 0.2, 0.33, 0.55), "#3b3f44"));
+  return mergeParts(p);
+}
+
+function ventUnit() {
+  // Rooftop ventilator: a spinning-turbine style cowl on a short duct, plus a
+  // small exhaust pipe with a rain cap.
+  const p: Part[] = [tint(at(new THREE.CylinderGeometry(0.22, 0.22, 0.6, 14), 0, 0.3, 0), "#b9bdc1")];
+  p.push(tint(at(new THREE.SphereGeometry(0.34, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0, 0.62, 0), "#d3d6d9"));
+  for (let k = 0; k < 10; k++) {
+    const b = new THREE.BoxGeometry(0.02, 0.3, 0.12);
+    b.translate(0.33, 0, 0);
+    b.rotateY((k / 10) * Math.PI * 2);
+    p.push(tint(at(b, 0, 0.72, 0), "#9ea3a8"));
+  }
+  p.push(tint(at(new THREE.CylinderGeometry(0.08, 0.08, 0.9, 8), 0.7, 0.45, 0.3), "#8c9094"));
+  p.push(tint(at(new THREE.ConeGeometry(0.18, 0.12, 10), 0.7, 0.98, 0.3), "#6f7378"));
+  return mergeParts(p);
+}
+
+/** Scan the meshes and place AC units, vents and balconies. Returns a group of instanced meshes. */
+export function airCon(meshes: THREE.Mesh[], avoid: { x0: number; x1: number; z0: number; z1: number }[] = [], max = { roof: 900, wall: 1300, vent: 500, balcony: 700 }) {
+  const clear = (v: THREE.Vector3) => !avoid.some((r) => v.x > r.x0 - 3 && v.x < r.x1 + 3 && v.z > r.z0 - 3 && v.z < r.z1 + 3);
   let seed = 1337;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const roof: THREE.Matrix4[] = [];
   const wall: THREE.Matrix4[] = [];
+  const vents: THREE.Matrix4[] = [];
+  const balc: THREE.Matrix4[] = [];
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
   const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), n = new THREE.Vector3(), p = new THREE.Vector3();
   const q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
@@ -91,9 +128,15 @@ export function airCon(meshes: THREE.Mesh[], max = { roof: 700, wall: 900 }) {
             q.setFromAxisAngle(up, Math.floor(rnd() * 4) * (Math.PI / 2));
             roof.push(new THREE.Matrix4().compose(p.clone(), q.clone(), s));
           }
+          if (vents.length < max.vent && rnd() < Math.min(0.9, area / 90)) {
+            pick();
+            q.setFromAxisAngle(up, rnd() * Math.PI * 2);
+            vents.push(new THREE.Matrix4().compose(p.clone(), q.clone(), s));
+          }
         } else if (Math.abs(n.y) < 0.08 && wall.length < max.wall) {
           const y0 = Math.min(a.y, b.y, c.y), y1 = Math.max(a.y, b.y, c.y);
           if (y1 - y0 < 5) continue;
+          if (!clear(a) || !clear(b)) continue;
           const k = rnd() < area / 120 ? 1 + (rnd() < 0.3 ? 1 : 0) : 0;
           for (let j = 0; j < k; j++) {
             pick();
@@ -103,6 +146,20 @@ export function airCon(meshes: THREE.Mesh[], max = { roof: 700, wall: 900 }) {
             const h = new THREE.Vector3(n.x, 0, n.z).normalize();
             q.setFromAxisAngle(up, Math.atan2(h.x, h.z));
             wall.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, floor, p.z), q.clone(), s));
+          }
+          // Balconies on some residential walls: a stack, one per storey,
+          // between the first floor and the top floor.
+          if (balc.length < max.balcony && y1 - y0 > 9 && area > 40 && rnd() < 0.28) {
+            pick();
+            const h = new THREE.Vector3(n.x, 0, n.z).normalize();
+            q.setFromAxisAngle(up, Math.atan2(h.x, h.z));
+            const along = new THREE.Vector3(h.z, 0, -h.x);
+            for (const off of rnd() < 0.5 ? [0] : [-1.7, 1.7]) {
+              for (let f = y0 + 3.2; f < y1 - 2.4 && balc.length < max.balcony; f += 3.2) {
+                if (rnd() < 0.15) continue;
+                balc.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x + along.x * off + h.x * 0.02, f, p.z + along.z * off + h.z * 0.02), q.clone(), s));
+              }
+            }
           }
         }
       }
@@ -122,6 +179,20 @@ export function airCon(meshes: THREE.Mesh[], max = { roof: 700, wall: 900 }) {
   };
   make(rooftopUnit(), roof);
   make(wallUnit(), wall);
-  group.userData.counts = { roof: roof.length, wall: wall.length };
+  make(ventUnit(), vents);
+  if (balc.length) {
+    // Balconies get their own tints (white, cream, sand, sage, terracotta).
+    const tints = ["#ffffff", "#f5ecd8", "#e8d9bf", "#d9e6d2", "#f0cdb8", "#dfe7ef"].map((c) => new THREE.Color(c));
+    const im = new THREE.InstancedMesh(balcony(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.15 }), balc.length);
+    balc.forEach((m, i) => {
+      im.setMatrixAt(i, m);
+      im.setColorAt(i, tints[Math.floor((m.elements[12] * 7.1 + m.elements[14] * 3.3) % tints.length + tints.length) % tints.length]);
+    });
+    im.castShadow = true;
+    im.receiveShadow = true;
+    im.computeBoundingSphere?.();
+    group.add(im);
+  }
+  group.userData.counts = { roof: roof.length, wall: wall.length, vents: vents.length, balconies: balc.length };
   return group;
 }

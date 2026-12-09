@@ -30,12 +30,14 @@ import { Avatar, type AvatarLook, type AvatarState } from "./avatar3d";
 import type { Rect } from "./amenities3d";
 import type { CityEngine } from "./engine";
 import { at, canvasTexture, tint, type Part } from "./parts";
+import { patchFoliage } from "./shaders";
+import { Vision, type VisionTarget } from "./vision";
 import { supercar } from "./supercar";
 import { buildVehicle, mergeParts } from "./vehicles";
 
 type Draw = (c: CanvasRenderingContext2D, w: number, h: number) => void;
 type Level = "site" | "L0" | "L1" | "roof";
-type Mat = "stone" | "trim" | "marble" | "wood" | "fabric" | "metal" | "gold" | "glow" | "grass" | "pavement" | "dark";
+type Mat = "stone" | "trim" | "marble" | "wood" | "fabric" | "metal" | "gold" | "glow" | "grass" | "pavement" | "dark" | "leaf" | "bloom";
 
 const WHITE = "#f1ede3";
 const CREAM = "#e6dfcf";
@@ -84,6 +86,10 @@ export class Home {
   meshes: THREE.Mesh[] = [];
   levels: Record<Level, THREE.Group> = { site: new THREE.Group(), L0: new THREE.Group(), L1: new THREE.Group(), roof: new THREE.Group() };
   residents: Resident[] = [];
+  /** Things you can do at home: where to sit / stand / lie, and the pose. */
+  actSpots: Record<string, { x: number; y: number; z: number; yaw: number; state: AvatarState; lie?: boolean; stand: { x: number; z: number }; label: string }> = {};
+  /** Set by the ride while you're in the shower (the water runs). */
+  showering: { x: number; z: number } | null = null;
   feeds: Feed[] = [];
   log: { at: string; text: string }[] = [];
   /** 0: whole house; 1: roof off; 2: roof and upper floor off. */
@@ -92,6 +98,12 @@ export class Home {
   player: { x: number; y: number; z: number } | null = null;
   /** Live ops wants the CCTV pictures. */
   feedsWanted = false;
+  /** Object detection on the feeds (YOLOv8 via ONNX when the model is served, else the scene tracker). */
+  vision: Vision | null = null;
+  /** Other things the cameras can see (traffic outside the gate, the pet), set by the city / ride. */
+  extraTargets: (() => VisionTarget[]) | null = null;
+  /** Latest detections per feed (for the panel's list). */
+  detections: Record<string, { cls: string; conf: number; track: number }[]> = {};
   gateOpen = 0;
   gateHold = 0;
   acTemp = 23;
@@ -114,6 +126,7 @@ export class Home {
   private screens: THREE.MeshBasicMaterial[] = [];
   private winGlow: THREE.MeshStandardMaterial;
   private lights: THREE.PointLight[] = [];
+  private lift = -1;
   private leaves: THREE.Object3D[] = [];
   private fans: THREE.Object3D[] = [];
   private rotor!: THREE.Object3D;
@@ -137,7 +150,7 @@ export class Home {
   private feedT = 0;
   private feedI = 0;
   private buf: Uint8Array | null = null;
-  private news!: THREE.Mesh;
+  news!: THREE.Mesh;
   private tmp = new THREE.Object3D();
 
   // Layout.
@@ -186,7 +199,13 @@ export class Home {
       grass: v(0.95, 0, "grass"),
       pavement: v(0.85, 0, "pavement"),
       dark: v(0.5, 0.3),
+      leaf: v(0.9, 0, "leaf"),
+      bloom: v(0.8, 0, "bloom"),
     };
+    // Garden trees and flowers move in the breeze; leaves get the city's greens.
+    (this.mats.leaf as THREE.MeshStandardMaterial).flatShading = true;
+    patchFoliage(this.mats.leaf, { base: 0.5 });
+    patchFoliage(this.mats.bloom, { base: 0.1, sway: 0.6, recolor: false });
     this.glassMat = new THREE.MeshStandardMaterial({ color: "#3a4d5c", roughness: 0.06, metalness: 0.5, transparent: true, opacity: 0.45, depthWrite: false, emissive: "#ffcf8a", emissiveIntensity: 0 });
     this.winGlow = this.glassMat;
     this.frosted = new THREE.MeshStandardMaterial({ color: "#dfe9ee", roughness: 0.3, transparent: true, opacity: 0.62, depthWrite: false, side: THREE.DoubleSide });
@@ -298,7 +317,7 @@ export class Home {
     for (let k = 0; k < 6; k++) {
       const x = X0 + 3.5 + k * 1.8;
       this.bb(S, "grass", x - 0.7, x + 0.7, 0.24, 0.42, gz0 + 0.4, gz0 + 1.3, "#5a3d2a");
-      for (let j = 0; j < 6; j++) this.sp(S, "fabric", 0.13, x - 0.55 + j * 0.22, 0.5, gz0 + 0.6 + (j % 2) * 0.4, ["#e2416b", "#f2c230", "#ffffff", "#b07ad9", "#ff7a2f"][(k + j) % 5], 1, 1, 1, 8);
+      for (let j = 0; j < 6; j++) this.sp(S, "bloom", 0.13, x - 0.55 + j * 0.22, 0.5, gz0 + 0.6 + (j % 2) * 0.4, ["#e2416b", "#f2c230", "#ffffff", "#b07ad9", "#ff7a2f"][(k + j) % 5], 1, 1, 1, 8);
     }
     // Gazebo.
     const gx = X0 + 6, gzc = gz1 - 3.2;
@@ -316,9 +335,14 @@ export class Home {
       for (let k = 0; k < 5; k++) {
         const a = k * 1.3 + i, rr = k ? 0.7 * s : 0;
         const c = greens[(i + k) % greens.length];
-        this.sp(S, "fabric", (k ? 0.9 : 1.2) * s, x + Math.cos(a) * rr, (2.7 + (k ? 0.3 * Math.sin(a * 2) : 0.6)) * s, z + Math.sin(a) * rr, c, 1, 0.85, 1, 12);
+        this.sp(S, "leaf", (k ? 0.9 : 1.2) * s, x + Math.cos(a) * rr, (2.7 + (k ? 0.3 * Math.sin(a * 2) : 0.6)) * s, z + Math.sin(a) * rr, c, 1, 0.85, 1, 12);
       }
-      this.sp(S, "fabric", 0.45 * s, x + 0.3 * s, 3.6 * s, z - 0.2 * s, "#9cc35a", 1, 0.7, 1, 10); // sunlit top
+      // Smaller leaf clusters round the crown for a fuller, more detailed canopy.
+      for (let k = 0; k < 9; k++) {
+        const a = k * 0.7 + i * 1.9, rr = (0.95 + (k % 3) * 0.18) * s;
+        this.sp(S, "leaf", (0.38 + (k % 2) * 0.12) * s, x + Math.cos(a) * rr, (2.3 + (k % 4) * 0.42) * s, z + Math.sin(a) * rr, greens[(k + i + 2) % greens.length], 1, 0.8, 1, 8);
+      }
+      this.sp(S, "leaf", 0.45 * s, x + 0.3 * s, 3.6 * s, z - 0.2 * s, "#9cc35a", 1, 0.7, 1, 10); // sunlit top
     };
     [[X0 + 2.2, Z0 + 9.5, 1.0], [X0 + 2.4, Z1 - 2.6, 1.1], [this.px0 - 2.4, Z1 - 2.2, 0.9], [X1 - 1.4, Z0 + 1.6, 0.8], [X1 - 1.4, Z1 - 1.6, 0.8], [this.px0 - 2.2, Z0 + 9.8, 0.85]].forEach(([x, z, s], i) => tree(x, z, s, i));
     // Lantern posts along the forecourt.
@@ -426,21 +450,6 @@ export class Home {
     this.bx(S, "trim", 1.9, 0.18, 1.9, gx, 2.73, gz, CREAM);
     this.add(S, "trim", tint(at(new THREE.ConeGeometry(1.35, 0.6, 4), gx, 3.12, gz).rotateY(Math.PI / 4), "#4f6e86"));
     this.bx(S, "dark", 0.04, 0.8, 1.1, gx - 0.81, 1.8, gz, "#1b2733");
-    // A police booth on the pavement outside.
-    const bxp = X0 - 2.3, bzp = CZ - 6;
-    this.bx(S, "stone", 1.3, 2.3, 1.3, bxp, 1.35, bzp, "#ffffff");
-    this.bx(S, "trim", 1.4, 0.3, 1.4, bxp, 2.65, bzp, "#14337a");
-    this.bx(S, "dark", 1.32, 0.8, 0.9, bxp, 1.7, bzp, "#1b2733");
-    this.pic("site", (c, w, h) => {
-      c.fillStyle = "#14337a";
-      c.fillRect(0, 0, w, h);
-      c.fillStyle = "#fff";
-      c.font = `900 ${h * 0.62}px ${F_SANS}`;
-      c.textAlign = "center";
-      c.textBaseline = "middle";
-      c.fillText("POLICE", w / 2, h / 2 + 2);
-    }, 256, 64, 1.2, 0.28, bxp - 0.71, 2.65, bzp, -Math.PI / 2, 1);
-    this.cy(S, "glow", 0.1, 0.1, 0.12, bxp, 2.88, bzp, "#3c7bff", 12);
   }
 
   /** A tiered stone fountain; the water is real drops (see update). */
@@ -862,8 +871,9 @@ export class Home {
     chand("L1", px0 + 3, TOP - 0.9, CZ, 0.7);
     chand("L0", px0 + 3.5, FL1 - 0.9, CZ + 7.5, 0.6);
     // Warm lights inside, brighter at night.
-    for (const [x, y, z] of [[px0 + 3.5, FL1 - 1.0, CZ], [px0 + 3.5, TOP - 1.0, CZ]]) {
-      const l = new THREE.PointLight("#ffd9a8", 0, 16, 1.6);
+    // Warm lights: hall and rooms, both floors (bright, day and night).
+    for (const [x, y, z] of [[px0 + 3.5, FL1 - 1.0, CZ], [px0 + 3.5, TOP - 1.0, CZ], [px0 + 9.5, FL1 - 1.0, CZ - 6], [px0 + 9.5, TOP - 1.0, CZ + 6]]) {
+      const l = new THREE.PointLight("#ffe2bd", 0, 24, 1.1);
       l.position.set(x, y, z);
       this.lights.push(l);
       this.levels[y > FL1 ? "L1" : "L0"].add(l);
@@ -1003,7 +1013,41 @@ export class Home {
       this.cy(L1, "glow", 0.12, 0.16, 0.25, bedX + s * 1.5, FL1 + 0.85, bz - 1.05, "#ffe2b0", 16);
       this.cy(L1, "metal", 0.02, 0.02, 0.25, bedX + s * 1.5, FL1 + 0.65, bz - 1.05, GOLD, 8);
     }
-    this.bb(L1, "wood", px0 + 5.0, px0 + 6.8, FL1, FL1 + 2.3, pz0 + 0.2, pz0 + 0.8, "#4a3426"); // wardrobe
+    // Walk-in wardrobe along the east wall: open shelving in walnut, a rail of shirts,
+    // hoodies and jackets, folded knits, a shoe rack, a full-length mirror and a bench.
+    {
+      const wx = px0 + 6.85, za = pz0 + 0.35, zb = CZ - 4.0;
+      this.bb(L1, "wood", wx - 0.62, wx, FL1, FL1 + 2.6, za, za + 0.06, "#4a3426");
+      this.bb(L1, "wood", wx - 0.62, wx, FL1, FL1 + 2.6, zb - 0.06, zb, "#4a3426");
+      this.bb(L1, "wood", wx - 0.62, wx, FL1 + 2.54, FL1 + 2.6, za, zb, "#4a3426");
+      this.bb(L1, "wood", wx - 0.04, wx, FL1, FL1 + 2.6, za, zb, "#5a4030");
+      const rail = new THREE.CylinderGeometry(0.018, 0.018, zb - za - 0.2, 10);
+      rail.rotateX(Math.PI / 2);
+      this.add(L1, "metal", tint(at(rail, wx - 0.3, FL1 + 1.95, (za + zb) / 2), GOLD));
+      const cols = ["#c3262d", "#1d1d22", "#2f5e7a", "#e9e6df", "#6b7a3a", "#8e4a26", "#f2c230", "#5b3f8c", "#3a3d42", "#d6d2c8", "#1f3b6e", "#a34a6a"];
+      let k = 0;
+      for (let z = za + 0.25; z < zb - 0.2; z += 0.16, k++) {
+        const c = cols[k % cols.length], long = k % 3 === 0;
+        this.bb(L1, "fabric", wx - 0.52, wx - 0.08, FL1 + (long ? 0.75 : 1.05), FL1 + 1.9, z - 0.05, z + 0.05, c);
+        this.bb(L1, "fabric", wx - 0.5, wx - 0.1, FL1 + 1.82, FL1 + 1.93, z - 0.045, z + 0.045, c); // shoulders
+        this.cy(L1, "metal", 0.006, 0.006, 0.08, wx - 0.3, FL1 + 1.98, z, "#bfc3c7", 6); // hanger hook
+      }
+      for (const yy of [2.2, 2.42]) {
+        this.bb(L1, "wood", wx - 0.6, wx - 0.04, FL1 + yy - 0.02, FL1 + yy, za, zb, "#5a4030");
+        for (let z = za + 0.2, j = 0; z < zb - 0.25; z += 0.34, j++) this.bb(L1, "fabric", wx - 0.5, wx - 0.12, FL1 + yy, FL1 + yy + 0.1, z, z + 0.28, cols[(j + 3) % cols.length]);
+      }
+      // Shoe rack below the short hems.
+      this.bb(L1, "wood", wx - 0.55, wx - 0.05, FL1 + 0.3, FL1 + 0.33, za + 0.1, zb - 0.1, "#5a4030");
+      for (let z = za + 0.25, j = 0; z < zb - 0.3; z += 0.36, j++) {
+        const sc = ["#18191c", "#f2f2f2", "#8e4a26", "#c3262d"][j % 4];
+        for (const o of [-0.06, 0.06]) this.bb(L1, "fabric", wx - 0.45, wx - 0.17, FL1 + 0.33, FL1 + 0.42, z + o - 0.045, z + o + 0.045, sc);
+      }
+      // Full-length mirror and a velvet bench.
+      this.bb(L1, "metal", wx - 0.66, wx - 0.62, FL1 + 0.2, FL1 + 2.1, zb + 0.15, zb + 0.95, GOLD);
+      this.bb(L1, "metal", wx - 0.68, wx - 0.66, FL1 + 0.25, FL1 + 2.05, zb + 0.2, zb + 0.9, "#dfe9f0"); // mirror
+      this.bb(L1, "fabric", wx - 2.1, wx - 1.5, FL1, FL1 + 0.45, (za + zb) / 2 - 0.6, (za + zb) / 2 + 0.6, "#6b2e3a");
+      this.actSpots.wardrobe = { x: wx - 1.0, y: FL1, z: (za + zb) / 2, yaw: Math.PI / 2, state: "idle", stand: { x: wx - 1.0, z: (za + zb) / 2 + 1.0 }, label: "Walk-in wardrobe — pick your outfit" };
+    }
     this.pic(L1, painting(2), 256, 192, 1.5, 1.1, bedX, FL1 + 2.3, bz - 1.37, 0);
     this.acUnit(L1, bedX, FL1 + 3.2, pz0 + 0.3, 0);
     // Duvet over the sleeper (a resident lies under it, see people()).
@@ -1268,30 +1312,26 @@ export class Home {
       this.residents.push({ id, name, room, doing, avatar: a, state, level: lv });
     };
     const lz = (pz0 + CZ - 3.5) / 2;
-    add("phone", "Kabir", "Living room", "Scrolling reels on the sofa", "sitphone", "L0", { skin: "#d9a77e", jacket: "#2f5e7a", tee: "#e9e6df", jeans: "#2a3140", hair: "#1b120d", beardOn: false }, px0 + 3.5, FL0 + 0.35, lz + 1.6, Math.PI);
+    // Your own spots: the sofa facing the TV, the shower, the study armchair, the bed.
+    this.actSpots.tv = { x: px0 + 3.5, y: FL0 + 0.35, z: lz + 1.6, yaw: Math.PI, state: "sit", stand: { x: px0 + 3.5 + 1.8, z: lz + 2.1 }, label: "Watching cricket on the TV" };
     add("chef", "Chef Raju", "Kitchen", "Cooking dal makhani", "cook", "L0", { skin: "#b9825b", jacket: "#f4f4f2", trim: "#f4f4f2", tee: "#f4f4f2", jeans: "#2b2d30", hair: "#1b120d", beardOn: true }, px0 + 9.5 - 0.22, FL0, pz0 + 1.35, Math.PI);
     const dz = (CZ + 3.5 + pz1) / 2;
     add("diner1", "Meera", "Dining room", "Having dinner", "eat", "L0", { skin: "#e6bc9a", jacket: "#8e1c22", tee: "#8e1c22", jeans: "#3a2a4a", hair: "#2a1a12", beardOn: false }, px0 + 3.5 - 0.45, FL0 + 0.36, dz - 0.95, 0);
     add("diner2", "Arjun", "Dining room", "Having dinner", "eat", "L0", { skin: "#c68a64", jacket: "#2f6d4f", tee: "#2f6d4f", jeans: "#2b2d30", hair: "#1b120d", beardOn: true }, px0 + 3.5 + 0.45, FL0 + 0.36, dz + 0.95, Math.PI);
     add("guard", "Officer Singh", "Security room", "Watching the CCTV wall", "type", "L0", { skin: "#b9825b", jacket: "#1f2e4a", tee: "#1f2e4a", jeans: "#1f2e4a", hair: "#1b120d", beardOn: true }, px1 - 0.4 - 2.6, FL0 + 0.36, dz, Math.PI / 2);
     const bz = (pz0 + CZ - 3.5) / 2;
-    add("sleep", "Dadi", "Master bedroom", "Fast asleep", "sleep", "L1", { skin: "#d9a77e", jacket: "#c7d6e4", tee: "#c7d6e4", jeans: "#c7d6e4", hair: "#c9c9c9", beardOn: false }, px0 + 0.15 + 2.2 + 0.3, FL1 + 0.84, bz + 0.85, 0, true);
-    add("shower", "Vikram", "Bathroom", "In the shower", "shower", "L1", { skin: "#c68a64", jacket: "#2b5a7a", tee: "#2b5a7a", jeans: "#2b5a7a", hair: "#1b120d", beardOn: false }, px1 - 1.1, FL1 + 0.06, pz0 + 1.2, 0);
+    this.actSpots.sleep = { x: px0 + 0.15 + 2.2 + 0.3, y: FL1 + 0.84, z: bz + 0.85, yaw: 0, state: "sleep", lie: true, stand: { x: px0 + 4.4, z: bz + 0.6 }, label: "Fast asleep" };
+    this.actSpots.shower = { x: px1 - 1.1, y: FL1 + 0.06, z: pz0 + 1.2, yaw: 0, state: "shower", stand: { x: px1 - 1.1, z: pz0 + 2.6 }, label: "In the shower" };
     const tz = (CZ + 3.5 + pz1) / 2;
-    add("reader", "Nana ji", "Study", "Reading the newspaper", "read", "L1", { skin: "#c68a64", jacket: "#e6dfcf", tee: "#e6dfcf", jeans: "#4a4e57", hair: "#d9d9d9", beardOn: true }, px0 + 2.6, FL1 + 0.32, tz + 0.4, Math.PI * 0.85);
+    this.actSpots.read = { x: px0 + 2.6, y: FL1 + 0.32, z: tz + 0.4, yaw: Math.PI * 0.85, state: "read", stand: { x: px0 + 3.4, z: tz - 0.6 }, label: "Reading the newspaper" };
     add("gate", "Bahadur", "Gatehouse", "On duty at the gate", "idle", "site", { skin: "#b9825b", jacket: "#5a5f3a", tee: "#5a5f3a", jeans: "#3a3d2a", hair: "#1b120d", beardOn: true }, this.X0 + 2.0, 0.3, CZ + 3.6, -Math.PI / 2);
     // Newspaper in the reader's hands.
     const nt = canvasTexture(256, 180, newspaper);
     this.news = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.44), new THREE.MeshStandardMaterial({ map: nt, color: nt ? "#ffffff" : "#e8e4da", side: THREE.DoubleSide, roughness: 0.9 }));
-    const rr = this.residents.find((r) => r.id === "reader")!.avatar.root;
+    // (held by you when you sit down to read: see Ride.homeAction)
     this.news.position.set(0, 1.0, 0.48);
     this.news.rotation.x = -0.3;
-    rr.add(this.news);
-    // A phone in Kabir's hand, glowing.
-    const ph = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.14, 0.01), new THREE.MeshBasicMaterial({ color: "#8fc9ff", toneMapped: false }));
-    const kab = this.residents.find((r) => r.id === "phone")!.avatar;
-    ph.position.set(0, -0.1, 0.03);
-    kab.hand("R")?.add(ph);
+    this.news.visible = false;
   }
 
   /* ------------------------------------------------------------ vehicles */
@@ -1475,6 +1515,26 @@ export class Home {
     ctx.fill();
     ctx.fillStyle = "rgba(255,255,255,0.04)";
     for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1);
+    // Detection overlay.
+    this.vision ??= new Vision();
+    const dets = this.vision.detect({ name: f.name, cam: f.cam, canvas: f.canvas }, this.visionTargets());
+    this.detections[f.name] = dets.map((d) => ({ cls: d.cls, conf: d.conf, track: d.track }));
+  }
+
+  /** Everyone and everything the simulation knows is in view of the cameras. */
+  private visionTargets(): VisionTarget[] {
+    const out: VisionTarget[] = [];
+    const p = new THREE.Vector3();
+    for (const r of this.residents) {
+      if (!r.avatar.root.visible || !r.avatar.root.parent) continue;
+      r.avatar.root.getWorldPosition(p);
+      if (this.inside(p.x, p.z)) continue; // the cameras are outdoors: nobody is seen through the walls
+      out.push({ id: `res-${r.id}`, cls: "person", x: p.x, y: p.y, z: p.z, w: 0.55, h: r.state === "sleep" ? 0.5 : r.state === "sit" || r.state === "type" || r.state === "eat" ? 1.3 : 1.75 });
+    }
+    if (this.player && !this.inside(this.player.x, this.player.z)) out.push({ id: "player", cls: "person", x: this.player.x, y: this.player.y, z: this.player.z, w: 0.55, h: 1.8 });
+    out.push({ id: "family-suv", cls: "car", x: this.car.x, y: 0.3, z: this.car.z, w: 1.95, h: 1.7, d: 4.7 });
+    if (this.extraTargets) out.push(...this.extraTargets());
+    return out;
   }
 
   /* -------------------------------------------------------------- update */
@@ -1537,6 +1597,10 @@ export class Home {
   inside(x: number, z: number) {
     return x > this.px0 && x < this.px1 && z > this.pz0 && z < this.pz1;
   }
+  /** Ceiling height over someone standing at height y indoors (for the camera). */
+  ceiling(y: number) {
+    return y < this.FL1 - 0.6 ? this.FL1 - 0.55 : this.TOP - 0.45;
+  }
   /** On the grand staircase. */
   onStairs(x: number, z: number) {
     return x > this.px0 + 5.6 && x < this.px0 + 11.8 && Math.abs(z - this.CZ) < 1.5;
@@ -1583,12 +1647,21 @@ export class Home {
     const { CZ, X0, FL1 } = this;
     // Windows glow and the inside lights come on at dusk.
     this.winGlow.emissiveIntensity = this.lightsOn ? night * 0.9 : 0;
-    for (const l of this.lights) l.intensity = this.lightsOn ? 2 + night * 10 : 0;
+    for (const l of this.lights) l.intensity = this.lightsOn ? 12 + night * 30 : 0;
+    // At night the rooms are bright: a warm lift on the interior finishes.
+    const lift = this.lightsOn ? night * 0.2 : 0;
+    if (Math.abs(lift - this.lift) > 0.01) {
+      this.lift = lift;
+      for (const k of ["stone", "trim", "marble", "wood", "fabric"] as Mat[]) {
+        const m = this.mats[k] as THREE.MeshStandardMaterial;
+        m.emissive.set("#ffe6c4");
+        m.emissiveIntensity = lift;
+      }
+    }
     // Cut-away: when you walk in (or in X-ray view), lift the roof and upper floor.
     let cut = this.xray;
     const p = this.player;
-    // (only once you're really indoors — out on the portico the whole front stays up)
-    if (p && this.inside(p.x - 0.3, p.z)) cut = Math.max(cut, p.y < FL1 - 0.6 ? 2 : 1);
+    // (the roof stays on when you're indoors; X-ray is a manual view from the panel)
     this.levels.roof.visible = cut < 1;
     this.levels.L1.visible = cut < 2;
     // Residents.
@@ -1624,9 +1697,9 @@ export class Home {
       m.visible = k < 1;
     }
     // Shower and steam (only while that floor is showing).
-    if (this.levels.L1.visible) {
-      const sh = this.residents.find((r) => r.id === "shower");
-      const base = sh ? sh.avatar.root.position : new THREE.Vector3();
+    this.shower.visible = !!this.showering;
+    if (this.levels.L1.visible && this.showering) {
+      const base = this.showering;
       for (let i = 0; i < this.showerDrops.length; i++) {
         const q = this.showerDrops[i];
         q.y -= dt * 4.5;
@@ -1655,29 +1728,14 @@ export class Home {
     }
     fp.needsUpdate = true;
     this.flag.geometry.computeVertexNormals();
-    // The family SUV: a run to the portico every ~70 s.
-    const cyc = (t + this.offs.car) % 70;
+    // The family cars stay parked in the car park (nobody drives round the house), and
+    // delivery riders stay out on the city's roads.
     const cm = this.carMover;
-    const half = cm.stop ?? cm.total / 2;
-    if (cyc < 8) cm.d = 0;
-    else if (cyc < 8 + half / cm.speed) cm.d = Math.min(half, (cyc - 8) * cm.speed);
-    else if (cyc < 20 + half / cm.speed) cm.d = half;
-    else cm.d = Math.min(cm.total, half + (cyc - 20 - half / cm.speed) * cm.speed);
-    const cp = this.place(cm, cm.d);
-    this.car = { x: cp.x, z: cp.z, doing: cm.d <= 0.01 || cm.d >= cm.total - 0.01 ? "Parked" : Math.abs(cm.d - half) < 0.01 ? "At the portico — picking up" : "Driving in the grounds" };
-    // The Grabito rider: a delivery every ~95 s.
-    const rc = (t + 40 + this.offs.rider) % 95;
-    const rm = this.riderMover;
-    const rHalf = rm.stop ?? rm.total / 2;
-    const tIn = rHalf / rm.speed;
-    if (rc < tIn) rm.d = rc * rm.speed;
-    else if (rc < tIn + 7) rm.d = rHalf;
-    else rm.d = Math.min(rm.total, rHalf + (rc - tIn - 7) * rm.speed);
-    const was = this.riderObj.visible;
-    this.riderObj.visible = rc < tIn + 7 + (rm.total - rHalf) / rm.speed;
-    const rp = this.place(rm, rm.d);
-    this.rider = { x: rp.x, z: rp.z, doing: rm.d < rHalf - 0.01 ? "Arriving with an order" : Math.abs(rm.d - rHalf) < 0.01 ? "Handing over the order" : "Leaving", visible: this.riderObj.visible };
-    if (!was && this.riderObj.visible) this.note("Motion at the gate — Grabito delivery rider");
+    cm.d = 0;
+    const cp = this.place(cm, 0);
+    this.car = { x: cp.x, z: cp.z, doing: "Parked in the car park" };
+    this.riderObj.visible = false;
+    this.rider = { x: this.X0 - 4, z: CZ, doing: "—", visible: false };
     // The helicopter: parked, spool up, lift off, circle the city, come back and land.
     const hc = (t + 15 + this.offs.heli) % 120;
     const pad = { x: (this.px0 + this.px1) / 2 + 0.4, y: this.TOP + 0.55, z: CZ };

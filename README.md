@@ -1,54 +1,251 @@
 # UrbanPulse — Smart City Command Centre
 
-https://urbanpulse-snowy.vercel.app
+**Live demo:** https://urbanpulse-snowy.vercel.app
 
-**Home (`/`) is a full 3D city** — a rebuild of the CapstoneConnect 3D scene (same island,
-river, bridges, downtown, airport and airliner; same colour palettes, sky, water and surf
-shaders and colour grade) with live smart-city layers on top:
+UrbanPulse is a browser-based **digital twin of a smart city**. The home page is a full 3D city
+(three.js) with live traffic, emergencies, CCTV, air quality and citizen services on top, and
+behind it are analytics dashboards for traffic, emergencies, surveillance, environment and
+citizens. You can also **step into the city**: walk, run, drive, fly, sail and ride the train
+through it in third or first person.
 
-* traffic driving the real road network, adaptive signals, congestion colours, ambulance green wave
-* emergency scenarios staged in 3D: building fire (flames, smoke, crews), river flood (rising
-  water, road closures), road accident (blocked lanes), gas leak (wind-driven plume), earthquake
-  (shake, dust, damage pins), evacuation (routes to shelters)
-* CCTV poles with view cones, air-quality pillars, hospitals / police / fire / shelters, and
-  click-to-report potholes, garbage and leaks
+Everything runs in the browser. There is no backend, and all data is simulated (plausible, not
+official).
 
-### Living city (new)
+---
 
-* **Vehicles with their own perception ("edge AI").** Procedural sports cars, sedans, SUVs,
-  hatchbacks, EVs and city buses with head/brake lights. Each car follows the one ahead with the
-  Intelligent Driver Model and projects its planned path (lane → curved turn → exit lane) against
-  the footprint of every nearby vehicle; anything on that path is a hazard it brakes for.
-  Junctions are reserved: turning paths are precomputed curves, every colliding pair is a
-  conflict, and a car only enters when its exit has room, no conflicting movement is inside and it
-  has right of way (signals on the big junctions; give-way elsewhere — main road first, then first
-  come first served, turns yield to oncoming traffic). Short links are cleared in one manoeuvre.
-  Cars plan trips to an exit with the quickest route and re-route round blocked exits. Traffic
-  pulls over to the kerb for ambulances. An **independent audit** checks every pair of vehicles
-  twice a second — the Traffic panel shows overlaps (0) and the minimum gap. Toggle the scan beams
-  to see each car's state (clear / following / yielding / braking / stopped).
-* **Bridge fix:** road heights now come from the asphalt only (not the bridge cables), so cars stay
-  on the deck.
-* **Day and night:** a 24 h clock (starts at your local time, 1 h per minute; Live, Fast, Pause or
-  drag the slider) blends dawn → day → golden hour → dusk → night, moves the sun, fades in stars
-  and the moon, lights windows, Victorian street lamps (light pools on the road), headlights,
-  runway lights, boat lanterns, the fair and the lighthouse. Optional **vintage film** grade.
-* **Heritage steam train** with tender and coaches: emerges from a tunnel, stops at the station,
-  puffs smoke, lights its lamp at night, and closes the **level crossing** on Airport Road
-  (barriers come down, traffic waits).
-* **Airliner cycle:** holding pattern → left-hand circuit → final approach → touchdown → roll-out →
-  taxi to stand → boarding → taxi → take-off → climb-out, with banking, nav lights, strobe and
-  landing light.
-* **Riverside Fair:** turning Ferris wheel with chase lights, carousel with bobbing horses, a swing
-  ride whose chairs fly out with speed, stalls, festoon lights and a crowd that grows in the evening.
-* **River:** flowing current (moving fbm streaks and ripples), wooden rowing boats with oars and
-  lanterns, the ferry; **birds** in flocks (they roost at night); **open horizon** with distant
-  islands, container ships and a lighthouse; aviation lights on the towers; eased camera flights.
+## Contents
 
-### Stakeholder sign-in
+- [Features](#features)
+- [Controls](#controls)
+- [Getting started](#getting-started)
+- [Real YOLOv8 on the CCTV feeds (optional)](#real-yolov8-on-the-cctv-feeds-optional)
+- [Project structure](#project-structure)
+- [Tech stack](#tech-stack)
+- [Stakeholder sign-in](#stakeholder-sign-in)
+- [Connecting real data](#connecting-real-data)
+- [Deploying](#deploying)
 
-`/auth/login` — pick a role; each sees only its areas (enforced in the gate, nav and 3D panels).
-Demo accounts (password `demo1234`):
+---
+
+## Features
+
+### 3D city (`/`)
+
+**Traffic and vehicles**
+- Traffic follows the real road network. Each car uses the Intelligent Driver Model and checks its
+  planned path against nearby vehicles, which works like on-board perception.
+- Junctions are reserved: right of way, signals, and give-way.
+- Ambulances get a green wave.
+- An independent audit checks for overlaps twice a second.
+- Branded panel vans: **Grabito** (food delivery), **Lofi Coffee**, **VARWIX** (secure
+  logistics) and **Ideociety** (society services). Grabito delivery riders on scooters run all
+  over the city.
+
+**Emergencies in 3D**
+- Building fire, river flood, road accident, gas leak (wind-driven plume), earthquake and evacuation.
+
+**Day and night**
+- A 24-hour clock moves the sun, moon and stars.
+- At night, windows light up room by room, and lights switch on and off over time so the city
+  looks lived-in.
+- Street lamps, headlights, the lit museum galleries and a bright palace interior also light the
+  night.
+
+**City detail**
+- Every tree has its own shade of green, from deep forest to sunlit yellow-green, and leaves and
+  flowers sway in the wind.
+- Building colours drift slightly from block to block.
+- Rooftop AC condensers and ventilators, wall-mounted AC units, and balconies with railings and
+  pot plants.
+- Artistic billboards: New Town Art Week, VARWIX, Lofi Coffee and a clean-air campaign.
+
+**Life in the city**
+- A heritage steam train with a level crossing, and an airliner on its full circuit.
+- A riverside fair, boats, birds, an adventure zone, farms and a camp.
+
+**New Town**
+- A planned district with a school, mall, hotel, sports park, nursery and heritage quarter.
+- A two-hall museum with a Tyrannosaurus rex, lit from inside at night.
+- **New Town Police Station**: a two-storey station with patrol cars, a jeep, bikes, a sentry box,
+  a boom barrier, a flag and officers on the beat.
+
+### Ride the city (🎮 *Ride the city*)
+
+**Walk or run**
+- Orbit camera with zoom: drag to look around, scroll or pinch to zoom.
+- First-person "eyes" view: click to mouse-look, with a natural head bob and a wide field of view.
+- You can enter buildings and climb stairs.
+
+**Drive**
+- Drive your own car: pick the model, paint, rims and wing.
+- Or **jump into any other car** in traffic or parked (press **E** next to it). Cars you leave stay
+  parked where you left them.
+
+**Fly**
+- A light aircraft with a **real cockpit view**: an instrument panel with live airspeed,
+  attitude, altitude, heading, climb and RPM, a yoke that moves with your inputs, and window frames.
+
+**Train**
+- Ride the steam train in four views: cab, window seat, **walk the saloon coach aisle** (seats,
+  luggage racks, lamps, passengers), and chase.
+
+**Boat, bike and pet**
+- A speedboat and a motorbike.
+- A pet dog or cat that follows you.
+
+### Waris Palace (home)
+
+**The house**
+- A two-storey palace on its own block, with a garden, fountain, car park and helipad.
+- The roof stays on while you are inside. X-ray views are in the panel.
+
+**Things to do**
+- Watch TV, shower, read the newspaper, or sleep.
+- A **walk-in wardrobe**: choose tops, bottoms and shoes, plus glasses, hair and beard. Your choice
+  is saved.
+
+**Services**
+- Gate, helicopter tour, lights, and AC with temperature control.
+
+**CCTV with object detection**
+- Four live camera feeds with YOLO-style detection boxes: class colour, label, confidence and a
+  track id that stays on each object.
+- See [Real YOLOv8](#real-yolov8-on-the-cctv-feeds-optional) for running the real model.
+
+### Analytics modules
+
+| Route | What it does |
+|---|---|
+| `/overview` | City KPIs, live traffic map, alerts, and links to every module |
+| `/traffic` | 1k–9k vehicles, CV congestion detection on junction cameras, adaptive (max-pressure) vs fixed signals with an A/B benchmark, ambulance pre-emption, 10–15 min congestion forecast, heatmap |
+| `/emergency` | Fire, flood, accident, gas leak (Gaussian plume, AEGL zones), earthquake (MMI, casualties vs beds), evacuation; timeline, units with ETAs, broadcasts |
+| `/surveillance` | 7 analytics cameras: illegal parking, accidents, number plates, crowding, dumping, unattended objects, intrusion; event feed with escalation |
+| `/environment` | AQI (CPCB), PM2.5/PM10 from 16 stations (IDW), source identification, noise, urban heat island, green cover, in-browser ridge-regression forecast |
+| `/citizen` | Report potholes, garbage and leaks; track resolution; air and traffic near home; nearby services; live buses; alerts |
+
+---
+
+## Controls
+
+| Action | Keys / touch |
+|---|---|
+| Move | **W A S D** / arrows · on-screen pad |
+| Run mode / sprint | **R** / **Shift** |
+| Look around | Drag (mouse or touch) · first person: click to mouse-look, **Esc** to release |
+| Zoom | Scroll wheel · pinch · **+ / −** |
+| Change view (third ↔ first person; train: cab → window → aisle → chase) | **C** or **V** |
+| Get in / out of a vehicle (your own or any other car) | **E** or **F** |
+| Switch vehicle | **B** |
+| Plane: throttle / climb / dive / bank | **W S** / **↑ Space** / **↓ X** / **A D** |
+| Emotes: wave, dance, sit, phone | **1 2 3 4** |
+| Pet trick · shoot hoops / kick | **G** · **Q** |
+| Mute | **M** |
+| Leave the ride | **Esc** |
+
+The 📍 **Go to** menu jumps to home rooms, the museum and the dinosaur hall. 🏠 **Home** opens the
+palace services and CCTV. 👕 opens the wardrobe.
+
+---
+
+## Getting started
+
+Requirements: **Node.js 20+** and npm.
+
+```bash
+git clone https://github.com/warismittal/urbanpulse.git
+cd urbanpulse
+npm install
+npm run dev            # http://localhost:3000
+```
+
+Production build:
+
+```bash
+npm run build && npm start
+```
+
+The 3D models and Draco decoder load from a CORS-enabled host by default. To serve them yourself:
+
+```bash
+npm run fetch-city                       # downloads into public/models and public/draco
+echo 'NEXT_PUBLIC_CITY_ASSETS=""' >> .env.local
+```
+
+---
+
+## Real YOLOv8 on the CCTV feeds (optional)
+
+Out of the box, the palace CCTV uses a **scene tracker**. Every person and vehicle the simulation
+knows about is projected through the camera into a box (ground truth from the 3D scene, drawn in
+YOLO style). It costs nothing and always works.
+
+To run the **real YOLOv8n network** on the feed pixels instead:
+
+1. Export the model to ONNX (Python, [Ultralytics](https://docs.ultralytics.com)):
+   ```bash
+   pip install ultralytics
+   yolo export model=yolov8n.pt format=onnx imgsz=320 opset=12
+   ```
+2. Copy `yolov8n.onnx` to **`public/models/yolov8n.onnx`** and redeploy.
+
+When that file is present, the app:
+
+- loads `onnxruntime-web` from the jsDelivr CDN;
+- runs the model with WebGPU when available, otherwise WASM;
+- decodes the `[1, 84, N]` output (box plus 80 COCO class scores);
+- applies confidence filtering and class-wise NMS;
+- tracks objects across frames by IoU.
+
+The panel then shows **"YOLOv8n · N ms / frame"**. Without the file, it says **"Scene tracker"**,
+so it is always clear which one is running.
+
+Code: `lib/city3d/vision.ts`.
+
+---
+
+## Project structure
+
+```
+app/                        Next.js routes (3D city at /, dashboards, auth)
+components/city3d/          CityView (canvas + panels), RideUI (ride HUD, home panel, wardrobe)
+lib/city3d/
+  engine.ts                 scene, models, sky/water/beach shaders, lights, post-processing, camera
+  shaders.ts                water, foliage (per-tree greens + wind), facade tints, lit windows
+  traffic3d.ts              traffic agents: IDM, path perception, junctions, signals, units, audit
+  vehicles.ts               procedural vehicles and van liveries
+  ride.ts                   walk / drive / fly / sail / train controller, cameras, collisions
+  cockpit3d.ts              aircraft cockpit with live instruments
+  coach3d.ts                walk-through train coach interior
+  avatar3d.ts, sculpt3d.ts  sculpted character, poses, outfits
+  home3d.ts                 Waris Palace: rooms, activities, services, CCTV
+  vision.ts                 CCTV object detection (YOLOv8 ONNX or scene tracker) + tracking
+  district3d.ts             New Town layout, streets, trees, buildings
+  heritage3d.ts, museum3d.ts  heritage quarter and the museum halls
+  police3d.ts               New Town Police Station
+  amenities3d.ts, artads.ts school, mall, hotel, parks, billboards and their artwork
+  aircon3d.ts               AC units, ventilators and balconies placed on building surfaces
+  world3d.ts                lamps, steam train, airliner, fair, boats, birds, horizon
+  layers3d.ts, live3d.ts    emergencies, CCTV poles, air pillars, live ops
+  daynight.ts, config.ts    24 h palette, places, road graph
+lib/sim/                    2D simulations behind the dashboards (traffic, forecast, vision,
+                            emergency, surveillance, environment)
+lib/auth/, lib/store/       roles and access, alerts and complaints (localStorage)
+```
+
+---
+
+## Tech stack
+
+- **Next.js 16**, **React 19**, **TypeScript**, **Tailwind CSS v4**
+- **three.js r186**, plus `postprocessing` for the colour grade
+- Procedural geometry and canvas textures throughout (no image assets for vehicles, signs or art)
+- Optional **onnxruntime-web** (loaded at runtime) for YOLOv8
+
+---
+
+## Stakeholder sign-in
+
+`/auth/login`: pick a role. Each role sees only its own areas. Demo password: `demo1234`.
 
 | Role | Email | Opens |
 |---|---|---|
@@ -59,77 +256,25 @@ Demo accounts (password `demo1234`):
 | Hospital & Ambulance | hospital@urbanpulse.gov.in | 3D, emergency, environment |
 | Citizen | citizen@urbanpulse.in (or register) | 3D, citizen app |
 
-From Ideociety: **Ctrl/⌘ + K** command palette (jump to modules and places, set the time, dispatch
-an ambulance), the **SOS** button (raises a critical alert and dispatches the nearest unit in 3D),
-and the notification bell.
+Also available: the **Ctrl/⌘ + K** command palette, the **SOS** button, and the notification bell.
 
-The 3D models and Draco decoder load from the deployed site
-(`https://3duicapstoneconnect.vercel.app`, CORS-enabled). To serve them yourself:
+---
 
-```bash
-npm run fetch-city                       # downloads into public/models and public/draco
-echo 'NEXT_PUBLIC_CITY_ASSETS=""' >> .env.local
-```
+## Connecting real data
 
-The analytics dashboards below sit behind the 3D view:
+- **Computer vision:** feed real detections (for example YOLO + ByteTrack + plate OCR over RTSP)
+  into `detectAtNode` (traffic) and the surveillance scenes. The rules, events and UI consume the
+  same shapes.
+- **Sensors:** replace `stationReading` with CPCB or IoT readings.
+- **Complaints and alerts:** `CityStoreProvider` is the single place to swap localStorage for an API.
 
-A frontend digital twin of a 48-sector planned city. Everything runs in the browser: a live
-traffic simulation drives the other modules, so congestion, pollution, bus times and emergency
-road closures all affect each other.
+---
 
-Built on the CapstoneConnect design system (tokens, UI kit, theme toggle) — same Next.js 16 +
-React 19 + Tailwind v4 stack, no extra dependencies. Maps, charts and camera feeds are hand-drawn
-SVG/canvas.
+## Deploying
 
-## Run (macOS)
+The app deploys to **Vercel** as a standard Next.js project. Push to `main` and Vercel builds it.
+No environment variables are required.
 
-```bash
-npm install
-npm run dev        # http://localhost:3000
-```
+---
 
-`npm run build && npm start` for a production build. Fonts load from Google at build time.
-
-## Modules
-
-| Route | What it does |
-|---|---|
-| `/` 3D City | Interactive 3D city with traffic, incidents, CCTV, air quality and citizen layers |
-| `/overview` Dashboard | City KPIs, live traffic map, alerts, links to every module |
-| `/traffic` | **Thousands of vehicles** (1k–9k, car-following model) · **CV congestion detection** on 8 junction cameras (YOLO-style boxes, occupancy + stationary share, compared with ground truth) · **adaptive signals** (max-pressure) vs fixed-time with a built-in A/B benchmark · **ambulance priority** (signal pre-emption green wave, traffic yields, time saved vs estimate) · **10–15 min congestion forecast** (damped Holt + time-of-day demand, backtested against naive) · **congestion heatmap** |
-| `/emergency` | **Residential fire** (growth, smoke plume, crews) · **sector flooding** (water level over elevation, connected fill, road closures pushed into live traffic) · **road accident** (lane closure, diversion) · **industrial gas leak** (Gaussian plume, Briggs urban σ, chlorine AEGL-1/2/3 zones, wind controls) · **earthquake** (MMI attenuation, sector fragility, casualties vs surge beds) · **evacuation** (shelter assignment, staggered departures, clearance time). Timeline play/scrub, responding units with ETAs, incident log, broadcast to citizens |
-| `/surveillance` | 7 analytics cameras: **illegal parking**, **accident**, **number plate recognition** (Indian plates, watchlist hits), **pedestrian density**, **garbage dumping**, **suspicious/unattended object**, **restricted-zone intrusion**. Event feed with acknowledge; critical events escalate to the alerts bell |
-| `/environment` | **AQI** (CPCB breakpoints), **PM2.5 / PM10** from 16 stations (IDW interpolation), **source identification** (model apportionment + 72-h pollution rose → likely sources), **noise map**, **temperature heatmap** (urban heat island), **green cover analysis**, **ML forecast** (ridge regression trained in-browser on 30 days, test MAE/R² vs persistence, 24-h recursive forecast, feature weights) |
-| `/citizen` | **Report potholes, garbage, water leakage** (map pin + photo) · **track resolution** (stages, SLA, rating) · **traffic & air near home** + commute time · **nearby hospitals, police, fire stations, shelters** with live drive times · **public transport** (live buses slowed by traffic, next arrivals) · **emergency alerts** |
-
-## Where things live
-
-```
-lib/city3d/config.ts     3D model manifest, palettes, road graph and buildings (extracted from the models)
-lib/city3d/engine.ts     three.js scene: models, sky/water/beach shaders, lights, clouds, plane, post-processing, camera
-lib/city3d/traffic3d.ts  traffic agents: IDM, path perception, junction reservations, signals, units, audit
-lib/city3d/vehicles.ts   procedural vehicle models
-lib/city3d/world3d.ts    lamps, steam train + level crossing, airliner cycle, fair, boats, birds, horizon
-lib/city3d/daynight.ts   24 h sky: palette blending, sun/moon, night factor
-lib/auth/                stakeholder roles, access table, session
-lib/city3d/layers3d.ts   3D emergency scenarios, CCTV, air-quality pillars, facility pins
-lib/city/model.ts        city geometry: sectors, road graph, POIs, bus routes, cameras
-lib/sim/traffic.ts       vehicle simulation, signals, routing, ambulances
-lib/sim/forecast.ts      15-min congestion forecaster + backtest
-lib/sim/vision.ts        junction-camera detector + CV congestion estimate
-lib/sim/emergency.ts     scenario engine (pure function of time)
-lib/sim/surveillance.ts  CCTV scenes, tracker output and event rules
-lib/sim/environment.ts   pollution model, AQI, noise, heat, ridge-regression forecaster
-lib/sim/runtime.ts       one shared live city (useSim hook)
-lib/store/city-store.tsx alerts + complaints (localStorage; swap for API calls)
-```
-
-## Connecting real data later
-
-* **Computer vision:** replace `detectAtNode` (traffic) and each `Scene`'s objects (surveillance) with
-  detections from an inference service (e.g. YOLO + ByteTrack + plate OCR over RTSP). The rules,
-  events and UI consume the same shapes.
-* **Sensors:** replace `stationReading` with CPCB/IoT readings; the IDW map, rose and ML training use them as-is.
-* **Complaints & alerts:** `CityStoreProvider` is the single place to swap localStorage for a backend.
-
-All data is simulated — numbers are plausible, not official.
+Built by **Waris** · [github.com/warismittal](https://github.com/warismittal)

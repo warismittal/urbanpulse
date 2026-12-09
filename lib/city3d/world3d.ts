@@ -129,9 +129,12 @@ class SteamTrain {
   status = "In the west tunnel";
   /** Someone is riding in the cab: shorter waits in the tunnels and at the station. */
   riding = false;
+  /** True while the rider walks the saloon coach (its exterior is hidden). */
+  insideCoach = false;
+
   get rideState() {
     const coach = this.cars[3] ?? this.cars[this.cars.length - 1];
-    return { x: this.x, dir: this.dir, v: this.v, visible: this.phase !== "hidden", loco: this.cars[0].length, phase: this.phase, coach: coach.offset + coach.length / 2 };
+    return { x: this.x, dir: this.dir, v: this.v, visible: this.phase !== "hidden", loco: this.cars[0].length, phase: this.phase, coach: coach.offset + coach.length / 2, coachFront: coach.offset };
   }
   /** Called with true when the train nears a level crossing at x. */
   crossings: { x: number; closed: boolean; onChange?: (closed: boolean) => void }[] = [];
@@ -232,7 +235,7 @@ class SteamTrain {
     const L = 10.5;
     const paint = i % 2 ? "#2f4a3a" : "#5b1f22";
     const cream = "#e9dcc0";
-    const roof = new THREE.CylinderGeometry(1.45, 1.45, L, 14, 1, false, -Math.PI / 2 + 0.55, Math.PI - 1.1).rotateZ(Math.PI / 2);
+    const roof = new THREE.CylinderGeometry(1.45, 1.45, L, 14, 1, false, 0.55, Math.PI - 1.1).rotateZ(Math.PI / 2);
     const body = mergeParts([
       tint(at(new THREE.BoxGeometry(L, 0.3, 2.3), -L / 2, 1.0, 0), "#1c1c1f"),
       tint(at(new THREE.BoxGeometry(L - 0.1, 1.0, 2.6), -L / 2, 1.75, 0), paint),
@@ -345,6 +348,8 @@ class SteamTrain {
         // Hide cars still inside a tunnel.
         const back = x - this.dir * c.length;
         c.obj.visible = Math.max(x, back) > RAIL.x0 + 0.5 && Math.min(x, back) < RAIL.x1 - 0.5;
+        // Walking the aisle: the coach's own shell is swapped for its interior.
+        if (this.insideCoach && c === (this.cars[3] ?? this.cars[this.cars.length - 1])) c.obj.visible = false;
         for (const w of c.wheels) w.rotation.z -= (this.v * dt) / 0.7;
       }
       const loco = this.cars[0].obj;
@@ -2058,7 +2063,16 @@ export class CityLife {
     this.scenery = new Scenery(engine);
     this.newtown = new NewTown(engine);
     this.root.add(this.newtown.group);
-    this.police = new PoliceStation();
+    // The palace CCTV also sees the street: traffic near the house feeds its detector.
+    {
+      const hr = this.newtown.homeRect;
+      const cls = (t: string) => (t === "bus" ? "bus" : t === "scooter" ? "motorcycle" : t === "van" || t === "coffeevan" || t === "cashvan" || t === "servicevan" || t === "pickup" || t === "schoolvan" ? "truck" : "car") as "car";
+      this.newtown.home.extraTargets = () =>
+        traffic.cars
+          .filter((c) => c.x > hr.x0 - 40 && c.x < hr.x1 + 40 && c.z > hr.z0 - 40 && c.z < hr.z1 + 40)
+          .map((c) => ({ id: `car-${c.id}`, cls: cls(c.spec.type), x: c.x, y: c.y, z: c.z, w: c.spec.type === "scooter" ? 0.8 : c.hw * 2, h: c.spec.type === "bus" ? 3.2 : c.spec.type === "scooter" ? 1.6 : 1.55, d: c.len }));
+    }
+    this.police = new PoliceStation(this.newtown.policeRect);
     this.root.add(this.police.group);
     this.newtown.meshes.push(...this.police.meshes);
     // AC units on the city's roofs and walls (scanned once the frame is idle).
@@ -2069,7 +2083,11 @@ export class CityLife {
           for (let o: THREE.Object3D | null = m; o; o = o.parent) if (o === engine.boat) return true;
           return false;
         };
-        const ac = airCon([...engine.cityMeshes.filter((m) => !moving(m)), ...this.newtown.meshes.filter((m) => !home.has(m))]);
+        const ac = airCon([...engine.cityMeshes.filter((m) => !moving(m)), ...this.newtown.meshes.filter((m) => !home.has(m))], [
+          { x0: 199.5, x1: 235.5, z0: -147, z1: -38.5 }, // museum
+          this.newtown.policeRect,
+          this.newtown.homeRect,
+        ]);
         this.root.add(ac);
       } catch (e) {
         console.warn("aircon", e);

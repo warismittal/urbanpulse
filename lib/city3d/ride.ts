@@ -12,20 +12,23 @@ import * as THREE from "three";
 import { CENTER, PLACES, RAIL, ROAD_LINKS, ROAD_NAMES, ROAD_NODES, RUNWAY } from "./config";
 import type { CityEngine } from "./engine";
 import { at, softTexture, tint } from "./parts";
-import type { Traffic3D } from "./traffic3d";
+import type { Car3, Traffic3D } from "./traffic3d";
 import { buildVehicle, mergeParts } from "./vehicles";
 import { Pet, type PetKind } from "./pet3d";
 import { Carriage } from "./carriage3d";
 import type { CityLife } from "./world3d";
 import { NEWTOWN } from "./district3d";
-import { Avatar, WARIS_GYM, WARIS_HOODIE, prewarmHero, type AvatarState } from "./avatar3d";
+import type { Home } from "./home3d";
+import { Avatar, WARIS_GYM, WARIS_HOODIE, prewarmHero, type AvatarLook, type AvatarState } from "./avatar3d";
 import { supercar } from "./supercar";
+import { Cockpit } from "./cockpit3d";
+import { CoachInterior } from "./coach3d";
 
 /** New Town Museum (see heritage3d / museum3d): body, doors and galleries. */
 const MUSEUM = { cx: 217.5, x0: 205.5, x1: 229.5, z0: -143, z1: -44.5, lobbyZ: -48.5, ancientZ: -56, dinoZ: -102.25, westX: 201.5, westZ: -122 };
 
 export type RideMode = "walk" | "car" | "bike" | "plane" | "boat" | "train";
-export type RideView = "chase" | "cockpit" | "window";
+export type RideView = "chase" | "cockpit" | "window" | "aisle";
 
 /* =========================================================== ground index */
 
@@ -37,7 +40,7 @@ enum Kind {
 }
 
 function classify(name: string): Kind {
-  if (/tree|forest/.test(name)) return Kind.Skip;
+  if (/tree|forest|^leaf$|^bloom$/.test(name)) return Kind.Skip;
   if (/water|sea/.test(name)) return Kind.Water;
   if (/asphalt|road_paint|pavement|terrain|grass|earth|sand|apron|runway|taxiway|bridge|beach/.test(name)) return Kind.Ground;
   return Kind.Solid;
@@ -346,6 +349,13 @@ function bikeGeometry(paint: string, rider = true) {
 }
 
 /** What the driver sees of the car: dashboard, binnacle, pillars, roof header, mirror. */
+/** What a car in traffic is called when you take it. */
+const CAR_LABEL: Partial<Record<string, string>> = {
+  hatch: "hatchback", sedan: "sedan", suv: "SUV", ev: "electric car", sports: "sports car", pickup: "pickup",
+  van: "Grabito van", coffeevan: "Lofi Coffee van", cashvan: "VARWIX van", servicevan: "Ideociety van",
+  coupe: "coupé", wagon: "estate", jeep: "jeep", taxi: "taxi", schoolvan: "school van", scooter: "delivery scooter", patrol: "patrol car",
+};
+
 function carCabin() {
   const pillar = (x: number) => {
     const g = new THREE.BoxGeometry(0.07, 0.48, 0.07);
@@ -467,7 +477,40 @@ const ROAD = {
 };
 
 export type Outfit = "hoodie" | "gym";
-const LOOKS = { hoodie: WARIS_HOODIE, gym: WARIS_GYM };
+
+
+/** The walk-in wardrobe: tops, bottoms, shoes (each piece a partial look). */
+export const WARDROBE = {
+  tops: [
+    { id: "hoodie-red", label: "Red hoodie", swatch: "#c3262d", look: { outfit: "hoodie", jacket: "#c3262d", trim: "#efe7dc", tee: "#f4f1ea" } },
+    { id: "hoodie-black", label: "Black hoodie", swatch: "#1d1d22", look: { outfit: "hoodie", jacket: "#1d1d22", trim: "#2a2a30", tee: "#f4f1ea" } },
+    { id: "hoodie-navy", label: "Navy hoodie", swatch: "#1f3b6e", look: { outfit: "hoodie", jacket: "#1f3b6e", trim: "#e9e6df", tee: "#f4f1ea" } },
+    { id: "hoodie-grey", label: "Grey hoodie", swatch: "#8a8d93", look: { outfit: "hoodie", jacket: "#8a8d93", trim: "#d6d2c8", tee: "#f4f1ea" } },
+    { id: "hoodie-olive", label: "Olive hoodie", swatch: "#5b6a35", look: { outfit: "hoodie", jacket: "#5b6a35", trim: "#e9e6df", tee: "#f4f1ea" } },
+    { id: "sweat-white", label: "White sweatshirt", swatch: "#eeebe4", look: { outfit: "bomber", jacket: "#eeebe4", trim: "#e3dfd6", tee: "#eeebe4", zip: "#eeebe4" } },
+    { id: "sweat-mustard", label: "Mustard sweatshirt", swatch: "#d2a12b", look: { outfit: "bomber", jacket: "#d2a12b", trim: "#b98a1f", tee: "#d2a12b", zip: "#d2a12b" } },
+    { id: "kurta", label: "White kurta", swatch: "#f6f2e6", look: { outfit: "bomber", jacket: "#f6f2e6", trim: "#f6f2e6", tee: "#f6f2e6", zip: "#d4a548" } },
+    { id: "blazer", label: "Navy blazer & shirt", swatch: "#1b2a4a", look: { outfit: "bomber", jacket: "#1b2a4a", trim: "#16223c", tee: "#f4f4f2", zip: "#f4f4f2" } },
+    { id: "denim", label: "Denim jacket", swatch: "#4b6a8f", look: { outfit: "bomber", jacket: "#4b6a8f", trim: "#3c5676", tee: "#f4f1ea", zip: "#c9a24a" } },
+    { id: "gym", label: "Gym (shirtless)", swatch: "#e2b694", look: { outfit: "gym" } },
+  ],
+  bottoms: [
+    { id: "jeans-dark", label: "Dark jeans", swatch: "#17181c", look: { jeans: "#17181c" } },
+    { id: "jeans-blue", label: "Blue jeans", swatch: "#34507a", look: { jeans: "#34507a" } },
+    { id: "chinos", label: "Beige chinos", swatch: "#c8b48e", look: { jeans: "#c8b48e" } },
+    { id: "joggers", label: "Grey joggers", swatch: "#4a4e57", look: { jeans: "#4a4e57" } },
+    { id: "black", label: "Black trousers", swatch: "#0e0f12", look: { jeans: "#0e0f12" } },
+    { id: "white", label: "White pyjama", swatch: "#f2efe8", look: { jeans: "#f2efe8" } },
+  ],
+  shoes: [
+    { id: "black", label: "Black sneakers", swatch: "#18191c", look: { shoes: "#18191c", laces: "#d6252b", sole: "#3b3c40" } },
+    { id: "white", label: "White sneakers", swatch: "#f2f2f2", look: { shoes: "#f2f2f2", laces: "#f2f2f2", sole: "#e8e8e8" } },
+    { id: "brown", label: "Brown boots", swatch: "#6b3f22", look: { shoes: "#6b3f22", laces: "#3a2414", sole: "#241a12" } },
+    { id: "red", label: "Red runners", swatch: "#c3262d", look: { shoes: "#c3262d", laces: "#ffffff", sole: "#f2f2f2" } },
+  ],
+} as const;
+export type WardrobePick = { top: string; bottom: string; shoes: string; glasses: boolean; curly: boolean; beard: boolean };
+const DEFAULT_PICK: WardrobePick = { top: "hoodie-red", bottom: "jeans-dark", shoes: "black", glasses: true, curly: true, beard: true };
 
 export class Ride {
   mode: RideMode | null = null;
@@ -483,6 +526,12 @@ export class Ride {
   private obj: THREE.Group | null = null;
   private wheel: THREE.Object3D | null = null;
   private prop: THREE.Object3D | null = null;
+  /** The plane's cockpit interior (shown in the cockpit view). */
+  private cockpit: Cockpit | null = null;
+  /** The saloon coach you can walk through (train, aisle view). */
+  private coachIn: CoachInterior | null = null;
+  private aisle = { x: -5.25, z: 0, yaw: 0 };
+  private lastAlt = 0;
   private pos = new THREE.Vector3();
   private vel = new THREE.Vector3();
   private yaw = 0;
@@ -514,6 +563,10 @@ export class Ride {
   private emote: AvatarState | null = null;
   private air = false;
   private camYaw = 0;
+  /** First-person eye height (smoothed) and head-bob phase. */
+  private fpY = 0;
+  private fpBob = 0;
+  private lockOff = -1e9;
   /** Vehicles left parked while walking: get back in with E. */
   private garage = new Map<"car" | "bike", { obj: THREE.Group; pos: THREE.Vector3; yaw: number; spin: THREE.Object3D[]; front: THREE.Object3D[] }>();
   private spin: THREE.Object3D[] = [];
@@ -524,13 +577,19 @@ export class Ride {
   canShoot = false;
   /** Nearby vehicle you could get into (for the HUD prompt). */
   nearby: "car" | "bike" | null = null;
+  /** Any other car you can jump into: one in traffic, or one you left parked. */
+  private nearTake: { car?: Car3; loaner?: number; label: string } | null = null;
+  /** Cars you've borrowed and parked somewhere (you can get back in). */
+  private loaners: { obj: THREE.Group; pos: THREE.Vector3; yaw: number; label: string }[] = [];
+  /** The borrowed car you're driving now (null in your own car). */
+  private loaner: { label: string } | null = null;
   onChange?: () => void;
 
   constructor(private engine: CityEngine, private life: CityLife, private traffic: Traffic3D) {
     // Sculpting your character takes about a second: do it early, while the city settles.
     if (typeof window !== "undefined") {
       const warm = () => {
-        if (!this.avatar) prewarmHero(LOOKS[this.outfit]);
+        if (!this.avatar) prewarmHero(this.heroLook());
       };
       const ric = (window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
       if (ric) ric(warm, { timeout: 6000 });
@@ -589,7 +648,10 @@ export class Ride {
   stop(notify = true) {
     if (!this.mode) return;
     if (this.mode === "train") this.life.train.riding = false;
+    this.life.train.insideCoach = false;
+    if (this.coachIn) this.coachIn.group.visible = false;
     this.traffic.player = null;
+    if (typeof document !== "undefined" && document.pointerLockElement) document.exitPointerLock?.();
     this.life.newtown.amenities.games.player = null;
     this.life.newtown.home.player = null;
     this.canShoot = false;
@@ -599,6 +661,10 @@ export class Ride {
     if (this.carriage) this.carriage.group.visible = false;
     for (const g of this.garage.values()) this.engine.scene.remove(g.obj);
     this.garage.clear();
+    for (const l of this.loaners) this.engine.scene.remove(l.obj);
+    this.loaners = [];
+    this.loaner = null;
+    this.nearTake = null;
     this.emote = null;
     for (const w of this.wake) this.engine.scene.remove(w.m);
     this.wake = [];
@@ -631,8 +697,16 @@ export class Ride {
   }
 
   toggleView() {
-    if (this.mode === "train") this.view = this.view === "cockpit" ? "window" : this.view === "window" ? "chase" : "cockpit";
+    if (this.mode === "train") this.view = this.view === "cockpit" ? "window" : this.view === "window" ? "aisle" : this.view === "aisle" ? "chase" : "cockpit";
     else this.view = this.view === "chase" ? "cockpit" : "chase";
+    if (this.mode === "walk") {
+      // Into first person: look where he's facing, level. Back out: the orbit view.
+      this.camYaw = this.yaw;
+      this.look.yaw = 0;
+      this.look.pitch = 0;
+      this.fpY = this.pos.y + 1.64;
+    }
+    if (this.view !== "cockpit" && typeof document !== "undefined" && document.pointerLockElement) document.exitPointerLock?.();
     this.applyView();
     this.onChange?.();
   }
@@ -643,7 +717,7 @@ export class Ride {
 
   private applyView() {
     const cam = this.engine.camera;
-    cam.fov = this.view === "cockpit" && this.mode !== "train" ? 70 : this.view === "window" ? 58 : 62;
+    cam.fov = this.view === "cockpit" && this.mode !== "train" ? (this.mode === "walk" ? 76 : 70) : this.view === "window" ? 58 : 62;
     cam.updateProjectionMatrix();
     if (this.avatar) this.avatar.headVisible = this.view !== "cockpit";
   }
@@ -654,6 +728,7 @@ export class Ride {
     this.engine.scene.remove(this.obj);
     this.obj.traverse((o) => (o as THREE.Mesh).geometry?.dispose?.());
     this.obj = null;
+    this.loaner = null;
   }
 
   /* ------------------------------------------------------------- input */
@@ -662,7 +737,11 @@ export class Ride {
     const down = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
       if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
-      if (k === "escape") return this.stop();
+      if (k === "escape") {
+        // Esc first releases the first-person mouse look; it only ends the ride after that.
+        if (document.pointerLockElement || performance.now() - this.lockOff < 400) return;
+        return this.stop();
+      }
       if (k === "c" || k === "v") return this.toggleView();
       if (k === "b") return this.switchVehicle();
       if (k === "e" || k === "f") return this.enterOrExit();
@@ -683,7 +762,21 @@ export class Ride {
     const up = (e: KeyboardEvent) => this.keys.delete(e.key.toLowerCase());
     const blur = () => this.keys.clear();
     const dom = this.engine.renderer.domElement;
+    const fpWalk = () => this.mode === "walk" && this.view === "cockpit";
+    const plc = () => {
+      if (!document.pointerLockElement) this.lockOff = performance.now();
+    };
+    document.addEventListener("pointerlockchange", plc);
     const pd = (e: PointerEvent) => {
+      // First person with a mouse: click to look round freely (Esc releases the pointer).
+      if (fpWalk() && e.pointerType === "mouse" && document.pointerLockElement !== dom) {
+        try {
+          const r = dom.requestPointerLock?.() as unknown as Promise<void> | undefined;
+          r?.catch?.(() => undefined);
+        } catch {
+          /* pointer lock unavailable */
+        }
+      }
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       this.look.dragging = true;
       this.look.x = e.clientX;
@@ -694,6 +787,11 @@ export class Ride {
       }
     };
     const pm = (e: PointerEvent) => {
+      if (typeof document !== "undefined" && document.pointerLockElement === dom) {
+        this.look.yaw -= e.movementX * 0.0024;
+        this.look.pitch = THREE.MathUtils.clamp(this.look.pitch - e.movementY * 0.0022, -1.3, 1.3);
+        return;
+      }
       if (this.pointers.has(e.pointerId)) this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (this.pointers.size === 2) {
         // Pinch: zoom in / out.
@@ -706,7 +804,7 @@ export class Ride {
       if (!this.look.dragging) return;
       this.look.yaw -= (e.clientX - this.look.x) * 0.005;
       // Drag down to rise above (up to a bird's-eye view), up to look from low down.
-      this.look.pitch = THREE.MathUtils.clamp(this.look.pitch - (e.clientY - this.look.y) * 0.004, -1.25, 0.55);
+      this.look.pitch = THREE.MathUtils.clamp(this.look.pitch + (fpWalk() ? 1 : -1) * (e.clientY - this.look.y) * 0.004, fpWalk() ? -1.3 : -1.25, fpWalk() ? 1.3 : 0.55);
       this.look.x = e.clientX;
       this.look.y = e.clientY;
     };
@@ -736,6 +834,7 @@ export class Ride {
       () => window.removeEventListener("pointermove", pm),
       () => window.removeEventListener("pointerup", pu),
       () => dom.removeEventListener("wheel", wh),
+      () => document.removeEventListener("pointerlockchange", plc),
     ];
   }
 
@@ -826,26 +925,58 @@ export class Ride {
   }
 
   private ensureAvatar() {
-    if (!this.avatar) this.avatar = new Avatar({ detail: "hero", look: LOOKS[this.outfit] });
+    if (!this.avatar) this.avatar = new Avatar({ detail: "hero", look: this.heroLook() });
     return this.avatar;
   }
 
   /** Your look: the rust bomber with aviators, or the red hoodie with round glasses. */
-  outfit: Outfit = (() => {
+  get outfit(): Outfit {
+    return this.pick.top === "gym" ? "gym" : "hoodie";
+  }
+  /** What you're wearing (from the wardrobe; the Hoodie / Gym buttons are quick picks). */
+  pick: WardrobePick = (() => {
     try {
-      const v = localStorage.getItem("urbanpulse:look");
-      return v === "gym" ? "gym" : "hoodie";
-    } catch {
-      return "hoodie";
-    }
-  })();
-  setLook(look: Outfit) {
-    this.outfit = look;
-    try {
-      localStorage.setItem("urbanpulse:look", look);
+      const v = JSON.parse(localStorage.getItem("urbanpulse:wardrobe") || "null");
+      if (v && typeof v === "object") return { ...DEFAULT_PICK, ...v };
     } catch {
       /* storage unavailable */
     }
+    return { ...DEFAULT_PICK };
+  })();
+  heroLook(): AvatarLook {
+    const p = this.pick;
+    const top = WARDROBE.tops.find((t) => t.id === p.top) ?? WARDROBE.tops[0];
+    const bottom = WARDROBE.bottoms.find((t) => t.id === p.bottom) ?? WARDROBE.bottoms[0];
+    const shoes = WARDROBE.shoes.find((t) => t.id === p.shoes) ?? WARDROBE.shoes[0];
+    const gym = top.id === "gym";
+    return {
+      ...(gym ? WARIS_GYM : WARIS_HOODIE),
+      ...(top.look as Partial<AvatarLook>),
+      ...(bottom.look as Partial<AvatarLook>),
+      ...(shoes.look as Partial<AvatarLook>),
+      glasses: gym ? false : p.glasses,
+      hairStyle: p.curly ? "curly" : "quiff",
+      beardOn: p.beard,
+    };
+  }
+  /** Change clothes (rebuilds your figure; takes a moment the first time for each look). */
+  wear(change: Partial<WardrobePick>) {
+    this.pick = { ...this.pick, ...change };
+    try {
+      localStorage.setItem("urbanpulse:wardrobe", JSON.stringify(this.pick));
+    } catch {
+      /* storage unavailable */
+    }
+    this.rebuildAvatar();
+    const top = WARDROBE.tops.find((t) => t.id === this.pick.top);
+    this.hud.status = `Wearing: ${top?.label ?? "…"}`;
+    this.onChange?.();
+  }
+  setLook(look: Outfit) {
+    // Quick picks from the HUD: the red hoodie or gym.
+    this.wear({ top: look === "gym" ? "gym" : "hoodie-red" });
+  }
+  private rebuildAvatar() {
     const old = this.avatar;
     this.avatar = null;
     const a = this.ensureAvatar();
@@ -861,8 +992,6 @@ export class Ride {
       a.headVisible = this.view !== "cockpit";
       old.root.removeFromParent();
     }
-    this.hud.status = look === "hoodie" ? "Red hoodie & round glasses" : "Gym mode";
-    this.onChange?.();
   }
 
   /** Your car: model, paint, wheels, trim and wing (kept between visits). */
@@ -879,7 +1008,7 @@ export class Ride {
     } catch {
       /* storage unavailable */
     }
-    if (this.mode === "car") {
+    if (this.mode === "car" && !this.loaner) {
       const pos = this.pos.clone(), yaw = this.yaw, v = this.v;
       this.removeObj();
       this.makeRoadVehicle();
@@ -983,8 +1112,66 @@ export class Ride {
   }
 
   /** E: get into a parked vehicle nearby, or step out of the one you're in. */
+  /** Jump into another car: one from traffic (it leaves the simulation) or one you parked. */
+  private takeCar(t: { car?: Car3; loaner?: number; label: string }) {
+    let obj: THREE.Group, pos: THREE.Vector3, yaw: number;
+    if (t.loaner !== undefined) {
+      const l = this.loaners.splice(t.loaner, 1)[0];
+      if (!l) return;
+      ({ obj, pos, yaw } = l);
+    } else if (t.car) {
+      const c = t.car;
+      this.traffic.take(c);
+      const geo = buildVehicle(c.spec.type);
+      obj = new THREE.Group();
+      const body = new THREE.Mesh(geo.body, new THREE.MeshPhysicalMaterial({ vertexColors: true, color: c.color, roughness: 0.32, metalness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.15 }));
+      body.castShadow = true;
+      obj.add(body, new THREE.Mesh(geo.lights, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })));
+      if (geo.decal && typeof document !== "undefined") {
+        const cv = document.createElement("canvas");
+        cv.width = geo.decal.w;
+        cv.height = geo.decal.h;
+        const ctx = cv.getContext("2d");
+        if (ctx) geo.decal.draw(ctx, cv.width, cv.height);
+        const tex = new THREE.CanvasTexture(cv);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        obj.add(new THREE.Mesh(geo.decal.geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 })));
+      }
+      if (c.spec.type !== "scooter") {
+        const cabin = new THREE.Mesh(carCabin(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }));
+        cabin.position.set(0, 0.1, 0.05);
+        cabin.scale.x = 0.95;
+        obj.add(cabin);
+      }
+      pos = new THREE.Vector3(c.x, c.y, c.z);
+      yaw = c.yaw;
+      this.engine.scene.add(obj);
+    } else return;
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.022, 8, 28), new THREE.MeshStandardMaterial({ color: "#1d1e21", roughness: 0.6 }));
+    wheel.position.set(-0.4, 0.86, 0.2);
+    wheel.rotation.x = -0.45;
+    obj.add(wheel);
+    this.mode = "car";
+    this.loaner = { label: t.label };
+    this.obj = obj;
+    this.spin = [];
+    this.frontWheels = [];
+    this.wheel = wheel;
+    this.pos.copy(pos);
+    this.yaw = yaw;
+    this.v = 0;
+    this.steer = this.pitch = this.roll = 0;
+    this.emote = null;
+    this.nearTake = null;
+    this.seat();
+    this.sound.start();
+    this.hud.status = `In the ${t.label} — W to drive · E to get out`;
+    this.onChange?.();
+  }
+
   enterOrExit() {
     if (this.mode === "walk") {
+      if (!this.nearby && this.nearTake) return this.takeCar(this.nearTake);
       if (!this.nearby) return;
       const g = this.garage.get(this.nearby)!;
       this.garage.delete(this.nearby);
@@ -1010,7 +1197,12 @@ export class Ride {
         return;
       }
       const kind = this.mode;
-      this.garage.set(kind, { obj: this.obj!, pos: this.pos.clone(), yaw: this.yaw, spin: this.spin, front: this.frontWheels });
+      if (kind === "car" && this.loaner) {
+        // Leave the borrowed car parked here; you can get back in later.
+        this.loaners.push({ obj: this.obj!, pos: this.pos.clone(), yaw: this.yaw, label: this.loaner.label });
+        if (this.loaners.length > 6) this.engine.scene.remove(this.loaners.shift()!.obj);
+        this.loaner = null;
+      } else this.garage.set(kind, { obj: this.obj!, pos: this.pos.clone(), yaw: this.yaw, spin: this.spin, front: this.frontWheels });
       const a = this.ensureAvatar();
       a.root.removeFromParent();
       // Step out on the driver's side (the right, for the car).
@@ -1064,6 +1256,49 @@ export class Ride {
     if (where === "home") this.frontView();
     this.zone = "";
     this.hud.status = at.label;
+    this.onChange?.();
+  }
+
+  /** At home: sit and watch TV, take a shower, read the newspaper, sleep, or open the wardrobe. */
+  private homeSeat: (Home["actSpots"][string] & { kind: string }) | null = null;
+  get doing() {
+    return this.homeSeat?.kind ?? null;
+  }
+  homeAction(kind: "tv" | "shower" | "read" | "sleep" | "wardrobe") {
+    if (this.mode !== "walk") this.start("walk");
+    const sp = this.home.actSpots[kind];
+    if (!sp) return;
+    this.leaveSeat();
+    const idx = this.index!;
+    this.pos.set(sp.stand.x, 0, sp.stand.z);
+    const w = idx.walk(sp.stand.x, sp.stand.z, sp.y + 0.55);
+    this.pos.y = Number.isFinite(w.floor) ? w.floor : sp.y;
+    this.v = this.vy = 0;
+    this.emote = null;
+    this.yaw = this.moveYaw = sp.yaw;
+    if (kind !== "wardrobe") this.homeSeat = { ...sp, kind };
+    if (kind === "read") {
+      const n = this.home.news;
+      this.ensureAvatar().root.add(n);
+      n.visible = true;
+    }
+    if (kind === "shower") this.home.showering = { x: sp.x, z: sp.z };
+    // Camera: close, a little above, looking at you.
+    this.camYaw = sp.yaw;
+    this.look.yaw = Math.PI * 0.8;
+    this.look.pitch = -0.25;
+    this.look.dist = 3.4;
+    this.camPos.set(sp.x, sp.y + 2.4, sp.z);
+    this.hud.status = kind === "wardrobe" ? sp.label : `${sp.label} — W/A/S/D to get up`;
+    this.onChange?.();
+  }
+  private leaveSeat() {
+    if (!this.homeSeat) return;
+    const k = this.homeSeat.kind;
+    this.homeSeat = null;
+    if (k === "read") this.home.news.visible = false;
+    if (k === "shower") this.home.showering = null;
+    if (this.avatar) this.avatar.root.rotation.x = 0;
     this.onChange?.();
   }
 
@@ -1133,6 +1368,7 @@ export class Ride {
   }
 
   private spawn() {
+    this.leaveSeat();
     this.v = 0;
     this.vy = 0;
     this.pitch = 0;
@@ -1146,6 +1382,7 @@ export class Ride {
     this.removeObj();
     this.wheel = null;
     this.prop = null;
+    this.cockpit = null;
     const idx = this.index!;
     if (this.mode === "walk") {
       // Home: start at the front door of Waris Palace, the camera out front so you see the
@@ -1180,8 +1417,8 @@ export class Ride {
       const prop = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.16, 0.05), new THREE.MeshStandardMaterial({ color: "#2b2b2b" }));
       prop.position.set(0, 1.4, 4.35);
       this.prop = prop;
-      const panel = new THREE.Mesh(box(1.0, 0.3, 0.3, 0, 1.75, 1.9, "#1b1c1f"), new THREE.MeshStandardMaterial({ vertexColors: true }));
-      this.obj.add(plane, prop, panel);
+      this.cockpit = new Cockpit();
+      this.obj.add(plane, prop, this.cockpit.group);
       this.engine.scene.add(this.obj);
       this.pos.set(RUNWAY.x0 + 6, RUNWAY.y, RUNWAY.z);
       this.yaw = Math.PI / 2; // east along the runway
@@ -1331,6 +1568,7 @@ export class Ride {
     const a = this.ensureAvatar();
     const fIn = THREE.MathUtils.clamp(this.key("w", "arrowup") - this.key("s", "arrowdown") + this.touch.throttle, -1, 1);
     const sIn = THREE.MathUtils.clamp(this.key("d", "arrowright") - this.key("a", "arrowleft") + this.touch.steer, -1, 1);
+    if (this.homeSeat && (fIn !== 0 || sIn !== 0 || this.keys.has(" "))) this.leaveSeat();
     // R toggles run mode; Shift sprints (from walking or running).
     const sprint = this.keys.has("shift") || this.touch.pitch > 0;
     const pace = sprint ? (this.runMode ? 10.5 : 7.5) : this.runMode ? 6.2 : 1.9;
@@ -1355,8 +1593,13 @@ export class Ride {
       this.emote = null;
       // The camera drifts in behind you only when you're heading straight on (not while
       // strafing, which used to send you round in circles).
-      if (fIn > 0 && Math.abs(sIn) < 0.1 && !this.look.dragging) this.camYaw += wrap(this.moveYaw - base) * Math.min(1, dt * 1.2);
-    } else this.moveYaw = this.yaw;
+      if (fIn > 0 && Math.abs(sIn) < 0.1 && !this.look.dragging && this.view !== "cockpit") this.camYaw += wrap(this.moveYaw - base) * Math.min(1, dt * 1.2);
+      // First person: the body faces where you look (you see the world, not your back).
+      if (this.view === "cockpit" && fIn > 0) this.yaw += wrap(base - this.yaw) * Math.min(1, dt * 12);
+    } else {
+      if (this.view === "cockpit" && !this.homeSeat) this.yaw += wrap(this.camYaw + this.look.yaw - this.yaw) * Math.min(1, dt * 8);
+      this.moveYaw = this.yaw;
+    }
     this.v += (target - this.v) * Math.min(1, dt * (target > this.v ? 6 : 10));
     if (this.v < 0.02) this.v = 0;
     // Collisions: stay out of anything solid, step up kerbs, don't wade into water.
@@ -1418,6 +1661,16 @@ export class Ride {
     a.root.position.copy(this.pos);
     a.root.rotation.x = 0;
     a.root.rotation.y = this.yaw;
+    if (this.homeSeat) {
+      // Sitting / lying / standing under the shower at the spot.
+      const st = this.homeSeat;
+      a.root.position.set(st.x, st.y, st.z);
+      a.root.rotation.y = st.yaw;
+      if (st.lie) a.root.rotation.x = -Math.PI / 2;
+      a.update(dt, st.state, 0, 0);
+      this.pet?.update(dt, { x: this.pos.x, y: this.pos.y, z: this.pos.z, yaw: this.yaw, v: 0, state: "idle" }, this.index ?? undefined);
+      return;
+    }
     let dy = this.yaw - this.lastYaw;
     dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     this.lastYaw = this.yaw;
@@ -1435,12 +1688,34 @@ export class Ride {
         this.nearby = k;
       }
     }
+    // Any other car within reach — in traffic or one you parked — can be taken.
+    this.nearTake = null;
+    if (!this.nearby && !this.homeSeat) {
+      let bt = 3.2;
+      this.loaners.forEach((l, i) => {
+        const d = Math.hypot(l.pos.x - this.pos.x, l.pos.z - this.pos.z);
+        if (d < bt) {
+          bt = d;
+          this.nearTake = { loaner: i, label: l.label };
+        }
+      });
+      for (const c of this.traffic.cars) {
+        if (c.spec.type === "bus" || c.priority) continue;
+        if (Math.abs(c.y - this.pos.y) > 2.5) continue;
+        const d = Math.hypot(c.x - this.pos.x, c.z - this.pos.z) - c.hw * 0.6;
+        if (d < bt) {
+          bt = d;
+          this.nearTake = { car: c, label: CAR_LABEL[c.spec.type] ?? c.spec.type };
+        }
+      }
+    }
     this.traffic.player = { x: this.pos.x, z: this.pos.z, r: 0.6, v: this.v, yaw: this.yaw };
     this.hud.speed = this.v * 3.6;
     this.hud.gear = state === "run" ? (this.v > 6.5 ? "SPRINT" : "RUN") : state === "walk" ? "WALK" : state === "idle" && this.runMode ? "RUN MODE" : state.toUpperCase();
     this.nameClock -= dt;
     const gameLine = games.status(this.pos.x, this.pos.z);
     if (this.nearby) this.hud.status = this.nearby === "car" ? `Press E to drive your ${this.carModel.label.toLowerCase()}` : "Press E to ride the bike";
+    else if (this.nearTake) this.hud.status = `Press E to jump into the ${this.nearTake.label}`;
     else if (gameLine && this.actT <= 0) this.hud.status = gameLine;
     else if (this.nameClock <= 0 && this.actT <= 0) {
       this.nameClock = 0.5;
@@ -1462,21 +1737,30 @@ export class Ride {
     const a = this.avatar!;
     cam.up.copy(UP);
     if (this.view === "cockpit") {
-      // Through his own eyes.
-      const yaw = this.yaw + this.look.yaw;
-      const eye = a.state === "sit" ? 0.95 : 1.66;
-      cam.position.set(this.pos.x + Math.sin(this.yaw) * 0.12, this.pos.y + eye + (a.state === "walk" ? Math.sin(this.t * 9) * 0.015 : 0), this.pos.z + Math.cos(this.yaw) * 0.12);
-      cam.lookAt(cam.position.x + Math.sin(yaw) * 5, cam.position.y + Math.tan(this.look.pitch) * 5 - 0.25, cam.position.z + Math.cos(yaw) * 5);
+      // Through his own eyes: the view turns straight with the mouse / drag (no
+      // waiting for the body to swing round), the eye height glides over steps,
+      // and walking or running adds a gentle head bob and sway.
+      const yaw = this.camYaw + this.look.yaw;
+      const lying = this.homeSeat?.kind === "sleep";
+      const eye = lying ? 0.7 : a.state === "sit" || this.homeSeat?.kind === "tv" ? 1.05 : 1.64;
+      const wantY = this.pos.y + eye;
+      this.fpY = Math.abs(this.fpY - wantY) > 2 ? wantY : this.fpY + (wantY - this.fpY) * Math.min(1, dt * 14);
+      const moving = Math.min(1, this.v / 2);
+      this.fpBob += this.v * dt * (this.v > 4 ? 0.95 : 1.15);
+      const bobY = Math.sin(this.fpBob * Math.PI * 2) * 0.03 * moving;
+      const sway = Math.sin(this.fpBob * Math.PI) * 0.018 * moving;
+      const fx = Math.sin(yaw), fz = Math.cos(yaw);
+      cam.position.set(this.pos.x + fx * 0.16 - fz * sway, this.fpY + bobY, this.pos.z + fz * 0.16 + fx * sway);
+      cam.quaternion.setFromEuler(new THREE.Euler(this.look.pitch, yaw + Math.PI, Math.sin(this.fpBob * Math.PI) * 0.004 * moving, "YXZ"));
+      this.camPos.copy(cam.position);
       return;
     }
     const base = this.camYaw + this.look.yaw;
     // Orbit: drag to swing round and up (to a bird's-eye view), scroll / pinch / + − to zoom.
-    // Indoors at home (roof lifted), look down into the rooms from above, like a doll's
-    // house, instead of jamming the camera against walls. Zoom right in for close-ups.
-    const homeView = this.home.inside(this.pos.x, this.pos.z) && this.look.dist >= 3.2;
-    const dist = (homeView ? Math.max(6.5, this.look.dist) : this.look.dist) + Math.min(1.5, this.v * 0.2);
-    let elev = THREE.MathUtils.clamp(0.42 - this.look.pitch * 1.1, -0.12, 1.45);
-    if (homeView) elev = Math.max(elev, 0.85);
+    // Indoors (the roof stays on), the camera keeps inside the room: walls pull it in.
+    const indoors = this.home.inside(this.pos.x, this.pos.z);
+    const dist = (indoors ? Math.min(this.look.dist, 5) : this.look.dist) + Math.min(1.5, this.v * 0.2);
+    const elev = THREE.MathUtils.clamp(0.42 - this.look.pitch * 1.1, -0.12, indoors ? 0.7 : 1.45);
     const head = this.pos.clone().addScaledVector(UP, 1.5);
     const want = new THREE.Vector3(
       this.pos.x - Math.sin(base) * Math.cos(elev) * dist,
@@ -1484,11 +1768,12 @@ export class Ride {
       this.pos.z - Math.cos(base) * Math.cos(elev) * dist,
     );
     // Pull in rather than end up inside a wall (only up close: zoomed out, you see over it).
-    for (let k = 0; k < (this.look.dist < 9 && !homeView ? 6 : 0); k++) {
+    for (let k = 0; k < (this.look.dist < 9 || indoors ? 8 : 0); k++) {
       const w = this.index!.walk(want.x, want.z, want.y - 0.5, 0.2, 0.6);
       if (!w.inside && !w.bump) break;
       want.lerp(head, 0.3);
     }
+    if (indoors) want.y = Math.min(want.y, this.home.ceiling(this.pos.y));
     const p = this.index!.probe(want.x, want.z, want.y + 1);
     if (Number.isFinite(p.ground) && want.y < p.ground + 0.4) want.y = p.ground + 0.4;
     this.camPos.lerp(want, 1 - Math.exp(-dt * 8));
@@ -1534,6 +1819,13 @@ export class Ride {
     // Climb: ↑ or Space. Dive: ↓ or X.
     const pitchIn = THREE.MathUtils.clamp(this.key("arrowup", " ") - this.key("arrowdown", "x") + this.touch.pitch, -1, 1);
     const bankIn = THREE.MathUtils.clamp(this.key("d", "arrowright") - this.key("a", "arrowleft") + this.touch.steer, -1, 1);
+    if (this.cockpit) {
+      const climb = dt > 0 ? (this.pos.y - this.lastAlt) / dt : 0;
+      this.lastAlt = this.pos.y;
+      this.cockpit.group.visible = this.view === "cockpit";
+      if (this.cockpit.group.visible)
+        this.cockpit.update(dt, { kmh: this.v * 3.6, alt: Math.max(0, this.pos.y), heading: (this.yaw * 180) / Math.PI, pitch: this.pitch, roll: this.roll, climb, throttle: this.throttle, steer: bankIn, pull: pitchIn });
+    }
     const boost = this.keys.has("shift") ? 1.25 : 1;
     // Speed: thrust against drag, slowed by climbing.
     const target = (16 + this.throttle * 64) * boost;
@@ -1703,10 +1995,10 @@ export class Ride {
     cam.updateProjectionMatrix();
     if (this.view === "cockpit") {
       const seat =
-        this.mode === "car" ? new THREE.Vector3(-0.4, 1.14, -0.3) : this.mode === "bike" ? new THREE.Vector3(0, 1.62, 0.3) : this.mode === "plane" ? new THREE.Vector3(0, 2.02, 1.0) : new THREE.Vector3(-0.45, 1.75, -0.2);
+        this.mode === "car" ? new THREE.Vector3(-0.4, 1.14, -0.3) : this.mode === "bike" ? new THREE.Vector3(0, 1.62, 0.3) : this.mode === "plane" ? new THREE.Vector3(-0.26, 2.04, 0.78) : new THREE.Vector3(-0.45, 1.75, -0.2);
       obj.updateMatrixWorld();
       cam.position.copy(seat).applyMatrix4(obj.matrixWorld);
-      const tilt = this.mode === "car" ? -0.05 : this.mode === "bike" ? -0.1 : -0.04;
+      const tilt = this.mode === "car" ? -0.05 : this.mode === "bike" ? -0.1 : this.mode === "plane" ? -0.1 : -0.04;
       const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(this.look.pitch + tilt, Math.PI + this.look.yaw, 0, "YXZ"));
       cam.quaternion.copy(obj.quaternion).multiply(q);
       // Road buzz at speed.
@@ -1746,6 +2038,10 @@ export class Ride {
     const d = s.dir;
     let pos: THREE.Vector3;
     let look: THREE.Vector3;
+    if (this.view !== "aisle" || !s.visible) {
+      if (this.coachIn) this.coachIn.group.visible = false;
+      this.life.train.insideCoach = false;
+    }
     if (!s.visible) {
       // Waiting by the tunnel mouth for the next run.
       const x = d > 0 ? RAIL.x0 + 16 : RAIL.x1 - 16;
@@ -1757,6 +2053,37 @@ export class Ride {
       const x = s.x - d * s.coach;
       pos = new THREE.Vector3(x, RAIL.y + 2.62 + Math.sin(this.t * 7.3) * 0.006 * Math.min(1, s.v / 5), RAIL.z - 0.7);
       look = new THREE.Vector3(x + d * 2, RAIL.y + 2.25, RAIL.z - 30);
+    } else if (this.view === "aisle") {
+      // Walk the saloon coach: W/S along the aisle, A/D or drag to look round.
+      if (!this.coachIn) {
+        this.coachIn = new CoachInterior();
+        this.engine.scene.add(this.coachIn.group);
+      }
+      const ci = this.coachIn;
+      ci.group.visible = true;
+      this.life.train.insideCoach = true;
+      ci.group.position.set(s.x - d * s.coachFront, RAIL.y, RAIL.z);
+      ci.group.rotation.y = d > 0 ? 0 : Math.PI;
+      ci.update(dt, this.engine.night);
+      const fIn = this.key("w", "arrowup") - this.key("s", "arrowdown") + this.touch.throttle;
+      const tIn = this.key("d", "arrowright") - this.key("a", "arrowleft") + this.touch.steer;
+      this.aisle.yaw -= tIn * dt * 1.8;
+      const hd = this.aisle.yaw + this.look.yaw;
+      const step = THREE.MathUtils.clamp(fIn, -1, 1) * dt * 1.5;
+      [this.aisle.x, this.aisle.z] = CoachInterior.clamp(this.aisle.x + Math.cos(hd) * step, this.aisle.z - Math.sin(hd) * step);
+      this.fpBob += Math.abs(step) * 1.2;
+      const sway = Math.sin(this.t * 1.7) * 0.004 * Math.min(1, s.v / 8);
+      const local = new THREE.Vector3(this.aisle.x, 1.15 + 1.62 + Math.sin(this.fpBob * Math.PI * 2) * 0.02, this.aisle.z);
+      ci.group.updateMatrixWorld();
+      pos = local.applyMatrix4(ci.group.matrixWorld);
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(this.look.pitch, -Math.PI / 2 + hd, sway, "YXZ"));
+      cam.position.copy(pos);
+      this.camPos.copy(pos);
+      cam.quaternion.copy(ci.group.quaternion).multiply(q);
+      cam.up.copy(UP);
+      if (this.carriage) this.carriage.group.visible = false;
+      this.hud.status = `Saloon coach · W/S walk the aisle · A/D or drag to look · ${this.life.train.status}`;
+      return;
     } else if (this.view === "cockpit") {
       // The driver leaning out of the cab: beside the boiler, looking down the line.
       const x = s.x - d * 6.2;

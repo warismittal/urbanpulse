@@ -274,10 +274,17 @@ export const FILM_FRAG = /* glsl */ `
  * leaves. Applied to the city's tree materials (and New Town's trees). With
  * vertex colours, only green-ish vertices are recoloured (trunks stay brown).
  */
-export function patchFoliage(m: THREE.Material) {
+/** Shared wind clock for all foliage (advanced by the engine every frame). */
+export const FOLIAGE_WIND = { uWind: { value: 0 }, uGust: { value: 1 } };
+
+export function patchFoliage(m: THREE.Material, opts: { base?: number; sway?: number; recolor?: boolean } = {}) {
+  const base = (opts.base ?? 0.6).toFixed(2), sway = (opts.sway ?? 1).toFixed(2);
+  const recolor = opts.recolor ?? true;
   m.onBeforeCompile = (sh) => {
+    sh.uniforms.uWind = FOLIAGE_WIND.uWind;
+    sh.uniforms.uGust = FOLIAGE_WIND.uGust;
     sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vFolW;\nvarying float vFolUp;")
+      .replace("#include <common>", "#include <common>\nvarying vec3 vFolW;\nvarying float vFolUp;\nuniform float uWind;\nuniform float uGust;")
       .replace(
         "#include <project_vertex>",
         `#include <project_vertex>
@@ -288,6 +295,21 @@ export function patchFoliage(m: THREE.Material) {
     #endif
     vFolW = (modelMatrix * fw).xyz;
     vFolUp = normalize(mat3(modelMatrix) * objectNormal).y;
+    // Wind: the whole crown leans and sways (more the higher above the base),
+    // and each leaf cluster flutters on its own phase.
+    float hgt = clamp((vFolW.y - ${base}) / 4.0, 0.0, 1.0);
+    vec2 cellW = floor(vFolW.xz / 3.0);
+    float ph = fract(sin(dot(cellW, vec2(12.9898, 78.233))) * 43758.5453) * 6.2831;
+    float t = uWind;
+    float gust = 0.6 + 0.4 * sin(t * 0.37 + vFolW.x * 0.02) * sin(t * 0.21 + vFolW.z * 0.015);
+    vec3 off = vec3(0.0);
+    off.x = (sin(t * 1.3 + ph) * 0.11 + 0.06) * gust * hgt * hgt;
+    off.z = sin(t * 1.05 + ph * 1.7) * 0.07 * gust * hgt * hgt;
+    float lf = dot(vFolW, vec3(3.1, 2.3, 2.7));
+    off += vec3(sin(t * 6.1 + lf), sin(t * 7.3 + lf * 1.3) * 0.6, cos(t * 5.7 + lf)) * 0.028 * hgt * uGust;
+    off *= ${sway} * uGust;
+    mvPosition.xyz += mat3(viewMatrix) * off;
+    gl_Position = projectionMatrix * mvPosition;
   }`,
       );
     sh.fragmentShader = sh.fragmentShader
@@ -302,9 +324,9 @@ float folH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
         "#include <color_fragment>",
         `#include <color_fragment>
   {
-    bool leaf = true;
+    bool leaf = ${recolor ? "true" : "false"};
     #if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )
-      leaf = vColor.g > vColor.r * 1.12;
+      leaf = leaf && vColor.g > vColor.r * 1.12;
     #endif
     if (leaf) {
       float cell = folH(floor(vFolW.xz / 3.5));
@@ -322,6 +344,100 @@ float folH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
   }`,
       );
   };
-  m.customProgramCacheKey = () => "urbanpulse-foliage";
+  m.customProgramCacheKey = () => `urbanpulse-foliage-${base}-${sway}-${recolor}`;
+  m.needsUpdate = true;
+}
+
+/* ------------------------------------------------------------ facades & windows */
+
+const WORLD_VARY = (name: string) => `
+varying vec3 ${name};`;
+
+function worldVarying(sh: { vertexShader: string }, name: string) {
+  sh.vertexShader = sh.vertexShader
+    .replace("#include <common>", `#include <common>${WORLD_VARY(name)}`)
+    .replace(
+      "#include <project_vertex>",
+      `#include <project_vertex>
+  {
+    vec4 ww = vec4(transformed, 1.0);
+    #ifdef USE_INSTANCING
+      ww = instanceMatrix * ww;
+    #endif
+    ${name} = (modelMatrix * ww).xyz;
+  }`,
+    );
+}
+
+/**
+ * Facades: a slow, smooth colour drift across the city (value noise, ~35 m),
+ * so neighbouring buildings painted with the same material still read as
+ * different houses — warmer, cooler, lighter or darker — without seams.
+ */
+export function patchFacade(m: THREE.Material) {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev?.call(m, sh, r);
+    worldVarying(sh, "vFacW");
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>${WORLD_VARY("vFacW")}
+float facH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float facN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(facH(i), facH(i + vec2(1, 0)), f.x), mix(facH(i + vec2(0, 1)), facH(i + vec2(1, 1)), f.x), f.y); }`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+  {
+    vec2 q = vFacW.xz / 35.0;
+    float a = facN(q), b = facN(q + 17.3), c = facN(q * 1.7 + 41.0);
+    vec3 tint = vec3(1.0 + (a - 0.5) * 0.22, 1.0 + (b - 0.5) * 0.14, 1.0 + (c - 0.5) * 0.24);
+    diffuseColor.rgb *= tint * (0.9 + 0.2 * facN(q * 0.6 + 7.0));
+  }`,
+      );
+  };
+  m.customProgramCacheKey = () => "urbanpulse-facade";
+  m.needsUpdate = true;
+}
+
+/** Shared night-window clock: night (0..1) and seconds. */
+export const WINDOW_NIGHT = { uWinT: { value: 0 } };
+
+/**
+ * Lit windows at night: the glass is split into window-sized cells (2.2 m wide,
+ * one per 3.1 m storey); each cell is on or off and warm or cool, and switches
+ * now and then, so the city looks lived-in rather than uniformly glowing.
+ */
+export function patchWindows(m: THREE.Material) {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev?.call(m, sh, r);
+    sh.uniforms.uWinT = WINDOW_NIGHT.uWinT;
+    worldVarying(sh, "vWinW");
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>${WORLD_VARY("vWinW")}
+uniform float uWinT;
+float winH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`,
+      )
+      .replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+  {
+    float row = floor(vWinW.y / 3.1);
+    float col = floor(vWinW.x / 2.2) + floor(vWinW.z / 2.2) * 13.0;
+    float h = winH(vec2(col, row));
+    float slot = floor(uWinT / 45.0 + h * 9.0);
+    float on = step(0.38, winH(vec2(h * 91.0, slot)));
+    vec3 tone = mix(vec3(1.0, 0.86, 0.62), vec3(0.78, 0.9, 1.15), step(0.82, h));
+    tone = mix(tone, vec3(1.15, 0.7, 0.45), step(0.93, h));
+    totalEmissiveRadiance *= on * tone * (0.65 + 0.7 * winH(vec2(row, col * 0.37)));
+  }`,
+      );
+  };
+  m.customProgramCacheKey = () => "urbanpulse-windows";
   m.needsUpdate = true;
 }

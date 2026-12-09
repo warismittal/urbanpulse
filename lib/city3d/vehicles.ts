@@ -9,7 +9,7 @@
  */
 import * as THREE from "three";
 
-export type VehicleType = "sports" | "sedan" | "suv" | "hatch" | "ev" | "bus" | "pickup" | "van" | "coupe" | "wagon" | "jeep" | "taxi" | "schoolvan" | "scooter" | "patrol";
+export type VehicleType = "sports" | "sedan" | "suv" | "hatch" | "ev" | "bus" | "pickup" | "van" | "coffeevan" | "cashvan" | "servicevan" | "coupe" | "wagon" | "jeep" | "taxi" | "schoolvan" | "scooter" | "patrol";
 
 export interface VehicleSpec {
   type: VehicleType;
@@ -29,13 +29,16 @@ export const VEHICLES: VehicleSpec[] = [
   { type: "sports", length: 4.3, width: 1.9, vmax: 14, accel: 3.2, share: 0.04, paints: ["#e8261c", "#f2c230", "#1f1f1f", "#2fa3a0", "#f6f6f6"] },
   { type: "bus", length: 10.5, width: 2.4, vmax: 10, accel: 1.2, share: 0.05, paints: ["#e0a22b", "#3a8f6a", "#c84a35"] },
   { type: "pickup", length: 5.2, width: 1.9, vmax: 11.5, accel: 1.8, share: 0.05, paints: ["#f2f0ea", "#8a1f1f", "#3a3f44", "#c9b48a", "#2f5f9e"] },
-  { type: "van", length: 4.8, width: 1.85, vmax: 11.5, accel: 1.7, share: 0.06, paints: ["#e9e6df", "#9a9ea3", "#5a2a2a", "#2b3a55"] },
+  { type: "van", length: 4.8, width: 1.85, vmax: 11.5, accel: 1.7, share: 0.035, paints: ["#ffffff"] }, // Grabito delivery
+  { type: "coffeevan", length: 4.8, width: 1.85, vmax: 11.5, accel: 1.7, share: 0.02, paints: ["#f3e9d8"] }, // Lofi Coffee
+  { type: "cashvan", length: 4.8, width: 1.85, vmax: 11.5, accel: 1.7, share: 0.015, paints: ["#1b2233"] }, // VARWIX secure logistics
+  { type: "servicevan", length: 4.8, width: 1.85, vmax: 11.5, accel: 1.7, share: 0.015, paints: ["#ffffff"] }, // Ideociety services
   { type: "coupe", length: 4.4, width: 1.85, vmax: 13.5, accel: 3.0, share: 0.04, paints: ["#1d4f91", "#e8e8e8", "#d4a017", "#2b2b2e", "#7a1e2c"] },
   { type: "wagon", length: 4.7, width: 1.82, vmax: 12, accel: 2.0, share: 0.04, paints: ["#5d6b4e", "#e9e6df", "#3c4a5c", "#8a5a3c"] },
   { type: "jeep", length: 4.0, width: 1.85, vmax: 11, accel: 2.0, share: 0.04, paints: ["#3f4a2f", "#b21f24", "#e9e6df", "#1d1d1f", "#d88a1c"] },
   { type: "taxi", length: 4.4, width: 1.78, vmax: 12, accel: 2.0, share: 0.05, paints: ["#f2c230"] },
   { type: "schoolvan", length: 5.6, width: 2.0, vmax: 10.5, accel: 1.5, share: 0.02, paints: ["#f2b705"] },
-  { type: "scooter", length: 1.9, width: 0.8, vmax: 11, accel: 2.6, share: 0.03, paints: ["#ffffff"] },
+  { type: "scooter", length: 1.9, width: 0.8, vmax: 11, accel: 2.6, share: 0.075, paints: ["#ffffff"] },
   { type: "patrol", length: 4.6, width: 1.85, vmax: 13, accel: 2.4, share: 0.02, paints: ["#ffffff"] },
 ];
 
@@ -184,6 +187,95 @@ export interface VehicleMeshes {
   lights: THREE.BufferGeometry;
 }
 
+/**
+ * Company liveries for the panel vans: the logo and wordmark down both sides
+ * (top band of the canvas) and on the rear doors (bottom band).
+ */
+function vanLivery(type: VehicleType, w: number, l: number): VehicleDecal {
+  type Brand = { bg: string; fg: string; accent: string; name: string; tag: string; logo: (c: CanvasRenderingContext2D, x: number, y: number, r: number) => void };
+  const B: Record<string, Brand> = {
+    van: {
+      bg: "#ff6a1a", fg: "#ffffff", accent: "#ffd2b3", name: "grabito", tag: "food delivered in 20 min",
+      logo: (c, x, y, r) => {
+        // A takeaway bag with a fork through the handle.
+        c.fillStyle = "#ffffff";
+        c.beginPath(); c.moveTo(x - r * 0.7, y - r * 0.3); c.lineTo(x + r * 0.7, y - r * 0.3); c.lineTo(x + r * 0.85, y + r * 0.9); c.lineTo(x - r * 0.85, y + r * 0.9); c.closePath(); c.fill();
+        c.strokeStyle = "#ffffff"; c.lineWidth = r * 0.14;
+        c.beginPath(); c.arc(x, y - r * 0.3, r * 0.42, Math.PI, 0); c.stroke();
+        c.fillStyle = "#ff6a1a";
+        c.fillRect(x - r * 0.05, y - r * 0.05, r * 0.1, r * 0.75);
+        for (const k of [-1, 0, 1]) c.fillRect(x + k * r * 0.17 - r * 0.03, y - r * 0.05, r * 0.06, r * 0.3);
+      },
+    },
+    coffeevan: {
+      bg: "#3b2418", fg: "#f3e9d8", accent: "#d9a46c", name: "Lofi Coffee", tag: "slow brews · lofi beats",
+      logo: (c, x, y, r) => {
+        // A cup with three wavy steam lines and a little music note.
+        c.fillStyle = "#f3e9d8";
+        c.beginPath(); c.moveTo(x - r * 0.65, y - r * 0.1); c.lineTo(x + r * 0.55, y - r * 0.1); c.lineTo(x + r * 0.4, y + r * 0.8); c.lineTo(x - r * 0.5, y + r * 0.8); c.closePath(); c.fill();
+        c.strokeStyle = "#f3e9d8"; c.lineWidth = r * 0.12;
+        c.beginPath(); c.arc(x + r * 0.62, y + r * 0.3, r * 0.22, -Math.PI / 2, Math.PI / 2); c.stroke();
+        c.strokeStyle = "#d9a46c"; c.lineWidth = r * 0.08;
+        for (const k of [-1, 0, 1]) { c.beginPath(); c.moveTo(x + k * r * 0.28, y - r * 0.25); c.bezierCurveTo(x + k * r * 0.28 + r * 0.15, y - r * 0.45, x + k * r * 0.28 - r * 0.15, y - r * 0.6, x + k * r * 0.28, y - r * 0.85); c.stroke(); }
+      },
+    },
+    cashvan: {
+      bg: "#1b2233", fg: "#ffffff", accent: "#39d0a0", name: "VARWIX", tag: "secure financial logistics",
+      logo: (c, x, y, r) => {
+        // A shield with a rising chart line.
+        c.fillStyle = "#39d0a0";
+        c.beginPath(); c.moveTo(x, y - r); c.lineTo(x + r * 0.8, y - r * 0.6); c.lineTo(x + r * 0.7, y + r * 0.35); c.quadraticCurveTo(x, y + r * 1.05, x - r * 0.7, y + r * 0.35); c.lineTo(x - r * 0.8, y - r * 0.6); c.closePath(); c.fill();
+        c.strokeStyle = "#1b2233"; c.lineWidth = r * 0.14; c.lineJoin = "round";
+        c.beginPath(); c.moveTo(x - r * 0.45, y + r * 0.25); c.lineTo(x - r * 0.1, y - r * 0.05); c.lineTo(x + r * 0.1, y + r * 0.12); c.lineTo(x + r * 0.45, y - r * 0.4); c.stroke();
+      },
+    },
+    servicevan: {
+      bg: "#ffffff", fg: "#2a3a8f", accent: "#7a5cff", name: "Ideociety", tag: "smart society services",
+      logo: (c, x, y, r) => {
+        // Three houses joined by a network.
+        const g = c.createLinearGradient(x - r, y - r, x + r, y + r);
+        g.addColorStop(0, "#7a5cff"); g.addColorStop(1, "#2a3a8f");
+        c.fillStyle = g;
+        for (const [dx, dy, s] of [[-0.55, 0.25, 0.42], [0.55, 0.25, 0.42], [0, -0.35, 0.5]] as [number, number, number][]) {
+          const hx = x + dx * r, hy = y + dy * r, hs = s * r;
+          c.beginPath(); c.moveTo(hx - hs, hy); c.lineTo(hx, hy - hs * 0.9); c.lineTo(hx + hs, hy); c.lineTo(hx + hs * 0.75, hy); c.lineTo(hx + hs * 0.75, hy + hs * 0.9); c.lineTo(hx - hs * 0.75, hy + hs * 0.9); c.lineTo(hx - hs * 0.75, hy); c.closePath(); c.fill();
+        }
+      },
+    },
+  };
+  const b = B[type] ?? B.van;
+  return {
+    w: 1024,
+    h: 512,
+    draw: (c, W, H) => {
+      const band = (y0: number, h: number, rear: boolean) => {
+        c.fillStyle = b.bg;
+        c.fillRect(0, y0, W, h);
+        // A sweeping accent stripe.
+        c.fillStyle = b.accent;
+        c.beginPath(); c.moveTo(0, y0 + h * 0.86); c.bezierCurveTo(W * 0.35, y0 + h * 0.7, W * 0.65, y0 + h * 1.0, W, y0 + h * 0.78); c.lineTo(W, y0 + h); c.lineTo(0, y0 + h); c.closePath(); c.fill();
+        const r = h * 0.3;
+        const lx = rear ? W / 2 - W * 0.22 : W * 0.14;
+        b.logo(c, lx, y0 + h * 0.42, r);
+        c.fillStyle = b.fg;
+        c.textAlign = "left";
+        c.textBaseline = "middle";
+        c.font = `900 ${h * (rear ? 0.26 : 0.3)}px ${FONT}`;
+        c.fillText(b.name, lx + r * 1.3, y0 + h * 0.36);
+        c.font = `600 ${h * 0.1}px ${FONT}`;
+        c.fillText(b.tag, lx + r * 1.35, y0 + h * 0.62);
+      };
+      band(0, H / 2, false);
+      band(H / 2, H / 2, true);
+    },
+    geo: quads([
+      { w: 3.3, h: 0.78, x: w / 2 + 0.015, y: 1.38, z: -0.62, ry: Math.PI / 2, v0: 0.5, v1: 1 },
+      { w: 3.3, h: 0.78, x: -w / 2 - 0.015, y: 1.38, z: -0.62, ry: -Math.PI / 2, v0: 0.5, v1: 1 },
+      { w: 1.7, h: 0.8, x: 0, y: 1.45, z: -l / 2 - 0.015, ry: Math.PI, v0: 0, v1: 0.5 },
+    ]),
+  };
+}
+
 /** Vehicle geometry with its origin on the ground at the centre, facing +z. */
 export function buildVehicle(type: VehicleType | "ambulance" | "fire" | "police"): VehicleMeshes {
   const p: Part[] = [];
@@ -268,13 +360,18 @@ export function buildVehicle(type: VehicleType | "ambulance" | "fire" | "police"
       L = lamps(w, 0.95, l / 2 + 0.01, -l / 2 - 0.01);
       break;
     }
-    case "van": {
+    case "van":
+    case "coffeevan":
+    case "cashvan":
+    case "servicevan": {
+      // Branded panel vans (no side windows, so the livery has room).
       const l = 4.8, w = 1.85;
       p.push(box(w, 0.75, l, 0, 0.72, 0, WHITE));
       p.push(box(w - 0.04, 0.85, l - 1.1, 0, 1.5, -0.45, WHITE, 0.0, 0.05));
       p.push(box(w - 0.02, 0.6, 1.0, 0, 1.4, l / 2 - 0.95, GLASS, 0.55, 0));
-      for (const s of [-1, 1]) p.push(box(0.02, 0.5, 2.6, (s * (w + 0.01)) / 2, 1.55, -0.55, GLASS));
+      for (const s of [-1, 1]) p.push(box(0.02, 0.45, 0.55, (s * (w + 0.01)) / 2, 1.55, l / 2 - 1.35, GLASS)); // cab side windows
       p.push(box(0.02, 0.62, 0.02, w / 2 + 0.01, 1.15, -0.1, TRIM)); // sliding-door line
+      decal = vanLivery(type, w, l);
       p.push(box(w - 0.3, 0.05, 2.6, 0, 1.96, -0.6, TRIM)); // roof rails
       p.push(box(w + 0.04, 0.14, 0.22, 0, 0.45, l / 2 - 0.08, TRIM));
       p.push(...wheels(w, 0.33, [1.45, -1.55]));

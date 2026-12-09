@@ -228,7 +228,8 @@ export class Heritage {
 
   constructor(private B: MatBatch, r: HeritageBlocks) {
     this.museum(r.museum);
-    this.swiss(r.swiss);
+    // (The Swiss quarter's block is now Waris Palace — see home3d.)
+    void this.swiss;
     this.varwix(r.varwix);
     this.grabito(r.grabito);
     this.ideoTowers(r.ideoTowers);

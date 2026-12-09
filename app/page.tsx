@@ -75,7 +75,8 @@ const VIEWS: { id: string; label: string; x: number; z: number; r: number; phi: 
   { id: "statue", label: "New Town · Statue in the park", x: 121.5, z: -98.5, r: 32, phi: 1.32, theta: 0.15 },
   { id: "museum", label: "New Town Museum (giant monument)", x: 215.5, z: -80, r: 160, phi: 1.1, theta: 0.6 },
   { id: "museumgate", label: "Museum west gate (from the school side)", x: 201.5, z: -122, r: 55, phi: 1.2, theta: -1.45 },
-  { id: "swiss", label: "Swiss quarter · chalet & arcades", x: 215.5, z: -185, r: 60, phi: 1.15, theta: 0.5 },
+  { id: "home", label: "Waris Palace (home)", x: 215.5, z: -192.5, r: 70, phi: 1.1, theta: -1.2 },
+  { id: "policestation", label: "New Town Police Station", x: 262.5, z: -98.5, r: 60, phi: 1.1, theta: -1.0 },
   { id: "cafes", label: "Heritage · Café row & phone boxes", x: 258, z: -75, r: 60, phi: 1.2, theta: -1.2 },
   { id: "campus", label: "VARWIX · Grabito · Ideociety", x: 300, z: -100, r: 190, phi: 1.05, theta: -0.9 },
   { id: "sports", label: "New Town · Sports park (live games)", x: 165, z: -100, r: 40, phi: 1.0, theta: 0.4 },
@@ -567,8 +568,6 @@ function HomePanel() {
       <div className="mb-2 flex flex-wrap gap-1">
         {(
           [
-            ["🚙 Car to portico", () => home.callCar()],
-            ["🛵 Order food", () => home.orderFood()],
             ["🚁 Heli tour", () => home.heliTrip()],
             [home.lightsOn ? "💡 Lights off" : "💡 Lights on", () => home.toggleLights()],
             [home.acOn ? "❄️ AC off" : "❄️ AC on", () => home.toggleAC()],
@@ -593,6 +592,11 @@ function HomePanel() {
         <span className="text-right text-ink">{st.people}</span>
         <span className="text-muted">Cameras</span>
         <span className="text-right text-success">{st.cameras} online · recording</span>
+        <span className="text-muted">Detection</span>
+        <span className="text-right text-ink">
+          {home.vision?.engine === "yolo" ? `YOLOv8n · ${home.vision.ms.toFixed(0)} ms` : "Scene tracker"} ·{" "}
+          {Object.values(home.detections).reduce((n, d) => n + d.length, 0)} objects
+        </span>
         <span className="text-muted">AC</span>
         <span className="text-right text-ink">{st.ac ? `${st.ac} °C` : "AC off"} · {st.power} kW</span>
         <span className="text-muted">Helicopter</span>

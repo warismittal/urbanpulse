@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { CAR_MODELS, CAR_PAINTS, CAR_RIMS, CAR_TRIMS, type Ride, type RideMode } from "@/lib/city3d/ride";
+import { CAR_MODELS, CAR_PAINTS, CAR_RIMS, CAR_TRIMS, WARDROBE, type Ride, type RideMode, type WardrobePick } from "@/lib/city3d/ride";
 import { useCity3D } from "@/components/city3d/CityView";
 import { cn } from "@/lib/utils";
 
@@ -79,6 +79,7 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
   const [garageOpen, setGarageOpen] = useState(false);
   const [placesOpen, setPlacesOpen] = useState(false);
   const [homeOpen, setHomeOpen] = useState(false);
+  const [wardrobeOpen, setWardrobeOpen] = useState(false);
 
   // Refresh the dashboard ten times a second while riding.
   useEffect(() => {
@@ -202,6 +203,9 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
                   {k === "hoodie" ? "🔴 Hoodie" : "💪 Gym"}
                 </button>
               ))}
+              <button onClick={() => setWardrobeOpen((o) => !o)} aria-expanded={wardrobeOpen} className={cn("rounded-full px-2.5 py-1 text-[13px] active:scale-95", wardrobeOpen ? "bg-white/25 font-semibold" : "text-white/75 hover:bg-white/10")}>
+                👕 Wardrobe
+              </button>
             </div>
           ) : null}
           {isWalk ? (
@@ -312,10 +316,11 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
               </span>
             </button>
           ))}
-          <p className="px-2.5 pb-1 pt-1.5 text-[11px] leading-snug text-white/55">Or walk: the museum's front steps face north, the west gate is opposite your palace gate.</p>
+          <p className="px-2.5 pb-1 pt-1.5 text-[11px] leading-snug text-white/55">Or walk: your palace is just south of the museum (cross the street north); the police station is east of the museum.</p>
         </div>
       ) : null}
-      {homeOpen && isWalk ? <HomeServices ride={ride} onClose={() => setHomeOpen(false)} /> : null}
+      {homeOpen && isWalk ? <HomeServices ride={ride} onClose={() => setHomeOpen(false)} onWardrobe={() => (setHomeOpen(false), setWardrobeOpen(true))} /> : null}
+      {wardrobeOpen && isWalk ? <Wardrobe ride={ride} onClose={() => setWardrobeOpen(false)} /> : null}
 
       {/* Speedometer. */}
       <div className="absolute bottom-6 left-1/2 -translate-x-1/2 md:bottom-8">
@@ -507,7 +512,7 @@ function Garage({ ride, onClose }: { ride: Ride; onClose: () => void }) {
 }
 
 /** Waris Palace services while you're walking: CCTV, gate, car, food, helicopter, lights, AC. */
-function HomeServices({ ride, onClose }: { ride: Ride; onClose: () => void }) {
+function HomeServices({ ride, onClose, onWardrobe }: { ride: Ride; onClose: () => void; onWardrobe: () => void }) {
   const home = ride.home;
   const boxes = useRef<(HTMLDivElement | null)[]>([]);
   const [, tick] = useState(0);
@@ -549,10 +554,34 @@ function HomeServices({ ride, onClose }: { ride: Ride; onClose: () => void }) {
           <div key={f.name} ref={(el) => void (boxes.current[i] = el)} className="overflow-hidden rounded-md bg-black" aria-label={f.name} />
         ))}
       </div>
-      <div className="mt-2 grid grid-cols-2 gap-1.5">
+      <div className="mt-1.5 rounded-lg bg-white/5 px-2 py-1.5 text-[10.5px] leading-snug text-white/65">
+        <div className="font-semibold text-white/80">
+          {home.vision?.engine === "yolo" ? `🧠 YOLOv8n (ONNX) · ${home.vision.ms.toFixed(0)} ms / frame` : "🧠 Detection: scene tracker (YOLO-style boxes)"}
+        </div>
+        {home.feeds.map((f) => {
+          const d = home.detections[f.name] ?? [];
+          const c: Record<string, number> = {};
+          for (const x of d) c[x.cls] = (c[x.cls] ?? 0) + 1;
+          const line = Object.entries(c).map(([k, n]) => `${n} ${k}${n > 1 ? "s" : ""}`).join(", ");
+          return (
+            <div key={f.name}>
+              {f.name.split(" · ")[0]}: {line || "clear"}
+            </div>
+          );
+        })}
+        {home.vision?.engine !== "yolo" && <div className="mt-0.5 text-white/45">Add public/models/yolov8n.onnx to run the real model on these pixels.</div>}
+      </div>
+      <div className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-white/55">Do something</div>
+      <div className="mt-1 grid grid-cols-2 gap-1.5">
+        <button className={btn} onClick={act(() => ride.homeAction("tv"))}>📺 Watch TV</button>
+        <button className={btn} onClick={act(() => ride.homeAction("shower"))}>🚿 Take a shower</button>
+        <button className={btn} onClick={act(() => ride.homeAction("read"))}>📰 Read the paper</button>
+        <button className={btn} onClick={act(() => ride.homeAction("sleep"))}>😴 Sleep</button>
+        <button className={cn(btn, "col-span-2")} onClick={act(() => (ride.homeAction("wardrobe"), onWardrobe()))}>👕 Walk-in wardrobe</button>
+      </div>
+      <div className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-white/55">House</div>
+      <div className="mt-1 grid grid-cols-2 gap-1.5">
         <button className={btn} onClick={act(() => home.openGate(12))}>🚪 Open gate</button>
-        <button className={btn} onClick={act(() => home.callCar())}>🚙 Car to portico</button>
-        <button className={btn} onClick={act(() => home.orderFood())}>🛵 Order food</button>
         <button className={btn} onClick={act(() => home.heliTrip())}>🚁 Helicopter tour</button>
         <button className={btn} onClick={act(() => home.toggleLights())}>{home.lightsOn ? "💡 Lights off" : "💡 Lights on"}</button>
         <button className={btn} onClick={act(() => home.toggleAC())}>{home.acOn ? "❄️ AC off" : "❄️ AC on"}</button>
@@ -585,6 +614,70 @@ function HomeServices({ ride, onClose }: { ride: Ride; onClose: () => void }) {
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/** The walk-in wardrobe: tops, bottoms, shoes, glasses, hair, beard. */
+function Wardrobe({ ride, onClose }: { ride: Ride; onClose: () => void }) {
+  const [, tick] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const p = ride.pick;
+  const wear = (change: Partial<WardrobePick>) => {
+    setBusy(true);
+    // Let the "dressing…" note paint before the figure is rebuilt.
+    window.setTimeout(() => {
+      ride.wear(change);
+      setBusy(false);
+      tick((x) => x + 1);
+    }, 30);
+  };
+  const row = (title: string, items: readonly { id: string; label: string; swatch: string }[], cur: string, key: "top" | "bottom" | "shoes") => (
+    <div className="mt-2">
+      <div className="text-[11px] font-semibold uppercase tracking-wide text-white/55">{title}</div>
+      <div className="mt-1 grid grid-cols-3 gap-1.5">
+        {items.map((it) => (
+          <button
+            key={it.id}
+            onClick={() => wear({ [key]: it.id } as Partial<WardrobePick>)}
+            aria-pressed={cur === it.id}
+            className={cn("flex items-center gap-1.5 rounded-xl px-2 py-1.5 text-left text-[11.5px] hover:bg-white/15 active:scale-95", cur === it.id ? "bg-white/25 font-semibold" : "bg-white/5")}
+          >
+            <span className="h-4 w-4 shrink-0 rounded-full border border-white/40" style={{ background: it.swatch }} />
+            <span className="leading-tight">{it.label}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+  const tog = (label: string, on: boolean, change: Partial<WardrobePick>) => (
+    <button onClick={() => wear(change)} aria-pressed={on} className={cn("rounded-xl px-2.5 py-1.5 text-[12px] active:scale-95", on ? "bg-white/25 font-semibold" : "bg-white/5 hover:bg-white/15")}>
+      {label}
+    </button>
+  );
+  return (
+    <div className={cn(dark, "absolute left-3 top-[150px] max-h-[calc(100vh-330px)] w-[min(94vw,380px)] overflow-auto p-3 md:left-5")}>
+      <div className="flex items-center justify-between">
+        <div>
+          <div className="text-[14px] font-semibold">👕 Walk-in wardrobe</div>
+          <div className="text-[11px] text-white/60">{busy ? "Dressing up…" : "Pick a top, bottoms and shoes — saved for next time"}</div>
+        </div>
+        <button className="rounded-full px-2 py-1 text-[13px] text-white/70 hover:bg-white/10" onClick={onClose} aria-label="Close">
+          ✕
+        </button>
+      </div>
+      {row("Tops", WARDROBE.tops, p.top, "top")}
+      {row("Bottoms", WARDROBE.bottoms, p.bottom, "bottom")}
+      {row("Shoes", WARDROBE.shoes, p.shoes, "shoes")}
+      <div className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-white/55">Style</div>
+      <div className="mt-1 flex flex-wrap gap-1.5">
+        {tog("👓 Glasses", p.glasses, { glasses: !p.glasses })}
+        {tog(p.curly ? "🌀 Curly hair" : "💇 Quiff", true, { curly: !p.curly })}
+        {tog("🧔 Beard", p.beard, { beard: !p.beard })}
+      </div>
+      <button className="mt-2 w-full rounded-xl bg-white/10 px-2.5 py-2 text-[12px] hover:bg-white/20" onClick={() => ride.homeAction("wardrobe")}>
+        📍 Go to the wardrobe room (bedroom, first floor)
+      </button>
     </div>
   );
 }

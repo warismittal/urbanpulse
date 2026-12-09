@@ -1348,6 +1348,11 @@ export class Traffic3D {
     this.remove(c);
   }
 
+  /** Take a car out of the simulation (the player has jumped in and driven off with it). */
+  take(c: Car3) {
+    if (this.cars.includes(c)) this.remove(c);
+  }
+
   private remove(c: Car3) {
     const q = this.queues[c.edge];
     const i = q.indexOf(c.id);

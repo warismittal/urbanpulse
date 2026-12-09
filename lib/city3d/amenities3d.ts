@@ -11,6 +11,7 @@ import { adBeauty, adCafe, adFood, adGym, adLatte } from "./scenery3d";
 import { buildVehicle, mergeParts } from "./vehicles";
 import { Avatar } from "./avatar3d";
 import { SportsGames } from "./sports3d";
+import { adArtWeek, adCleanAir, adLofi, adVarwix } from "./artads";
 
 /** Parts batched per city material name (built into palette-driven meshes by the district). */
 export class MatBatch {
@@ -1337,7 +1338,7 @@ export class Amenities {
 
   /** Roadside billboards and bus shelters (positions chosen by the district). */
   billboards(spots: { x: number; z: number; ry: number; front: string; back: string }[], shelters: { x: number; z: number; ry: number; ad: string }[]) {
-    const art: Record<string, Draw> = { sale: adMallSale, phone: adIdeociety, ev: adGrabito, ideociety: adIdeociety, grabito: adGrabito, juice: adJuice, school: adSchool, nursery: adNursery, food: adFood, cafe: adCafe };
+    const art: Record<string, Draw> = { sale: adMallSale, phone: adIdeociety, ev: adGrabito, ideociety: adIdeociety, grabito: adGrabito, juice: adJuice, school: adSchool, nursery: adNursery, food: adFood, cafe: adCafe, art: adArtWeek, varwix: adVarwix, lofi: adLofi, air: adCleanAir };
     for (const s of spots) this.unipole(s.x, s.z, s.ry, art[s.front], art[s.back]);
     const portrait: Record<string, [Draw, number, number]> = { gym: [adGym, 768, 1920], beauty: [adBeauty, 512, 1280], latte: [adLatte, 768, 1920] };
     const extra: Part[] = [];

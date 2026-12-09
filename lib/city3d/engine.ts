@@ -26,7 +26,7 @@ import {
 } from "postprocessing";
 import { ASSET_BASE, CENTER, ENV_MAP, FIELD, MODELS, PALETTES, type Palette, type PaletteId } from "./config";
 import { paletteAt } from "./daynight";
-import { FILM_FRAG, SKY_FRAG, SKY_VERT, SPLIT_TONE_FRAG, patchFoliage, waterPatch } from "./shaders";
+import { FILM_FRAG, FOLIAGE_WIND, SKY_FRAG, SKY_VERT, SPLIT_TONE_FRAG, WINDOW_NIGHT, patchFacade, patchFoliage, patchWindows, waterPatch } from "./shaders";
 
 export type Quality = "high" | "medium" | "low";
 
@@ -569,11 +569,17 @@ export class CityEngine {
         map.set(m.name, m);
         if (m.name === "m_water") this.patchWater(m, false);
         if (/^m_(tree|tree_dark|forest)$/.test(m.name)) patchFoliage(m);
+        if (/^m_facade_/.test(m.name)) patchFacade(m);
+        if (m.name === "m_glass") patchWindows(m);
       }
       if (mats.some((m) => m.name === "m_water")) mesh.castShadow = false;
       this.cityMeshes.push(mesh);
       if (mats.some((m) => m.name === "m_asphalt")) this.roadMeshes.push(mesh);
     });
+    // The model's street trees on Market Street were painted with the pink
+    // facade material; give them real foliage (greens, sunlit tops, wind).
+    const leaf = map.get("m_tree_dark") ?? map.get("m_tree");
+    if (leaf) for (const mesh of this.cityMeshes) if (mesh.name === "city_044_t2") mesh.material = leaf;
   }
 
   private patchWater(mat: THREE.MeshStandardMaterial, shore: boolean) {
@@ -995,7 +1001,7 @@ export class CityEngine {
     const glass = this.materials.get("m_glass");
     if (glass) {
       glass.emissive.set("#ffc47a");
-      glass.emissiveIntensity = n * 0.6;
+      glass.emissiveIntensity = n * 1.1;
     }
     const sm = this.stars.material as THREE.PointsMaterial;
     sm.opacity = Math.max(0, n * 1.1 - 0.1);
@@ -1040,6 +1046,8 @@ export class CityEngine {
     this.last = now;
     this.time += dt;
     this.waterUniforms.uTime.value += dt;
+    FOLIAGE_WIND.uWind.value += dt;
+    WINDOW_NIGHT.uWinT.value += dt;
     if (!this.cameraDriver) this.rig.update(dt);
     this.sky.position.copy(this.camera.position);
     this.stars.position.copy(this.camera.position);

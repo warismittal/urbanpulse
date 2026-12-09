@@ -40,6 +40,8 @@ export interface AvatarLook {
   outfit?: "bomber" | "hoodie" | "gym";
   hairStyle?: "quiff" | "curly";
   eyewear?: "aviator" | "round";
+  /** Colour of the zip / placket line down a jacket (defaults to dark brown). */
+  zip?: string;
 }
 
 /** Waris, from his photos. */
@@ -212,7 +214,7 @@ function heroSculpt(L: AvatarLook, defs: Record<string, JointDef>) {
         top: P(L.jacket, hoodie ? FLEECE : NYLON),
         trim: P(hoodie ? L.jacket : L.trim, RIB),
         tee: P(L.tee, COTTON),
-        zip: P("#2a1810", NYLON),
+        zip: P(L.zip ?? "#2a1810", L.zip ? COTTON : NYLON),
         jeans: P(L.jeans, L.outfit === "gym" ? COTTON : DENIM),
         belt: P("#141416", LEATHER),
         steel: P("#b9bcc0", STEEL),

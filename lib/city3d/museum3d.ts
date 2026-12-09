@@ -786,7 +786,31 @@ export class MuseumHall {
     ]);
   }
 
+  /** Interior materials that get the warm gallery lighting at night. */
+  private lit: THREE.MeshStandardMaterial[] | null = null;
+  private litNight = -1;
+
   update(dt: number, night: number) {
+    // Night: the galleries are lit from inside (a warm lift on every interior
+    // surface, strongest on the floor and walls), so the museum glows when the
+    // city is dark. Recomputed only when the night level changes.
+    if (!this.lit) {
+      const set = new Set<THREE.MeshStandardMaterial>();
+      this.group.traverse((o) => {
+        const mm = (o as THREE.Mesh).material;
+        for (const m of (Array.isArray(mm) ? mm : mm ? [mm] : []) as THREE.MeshStandardMaterial[]) if (m.isMeshStandardMaterial && m.emissive && m.emissive.getHex() === 0) set.add(m);
+      });
+      this.lit = [...set];
+      for (const m of this.lit) {
+        m.emissive.set("#ffdcae");
+        if (m.map) m.emissiveMap = m.map;
+        m.needsUpdate = true;
+      }
+    }
+    if (Math.abs(night - this.litNight) > 0.02) {
+      this.litNight = night;
+      for (const m of this.lit) m.emissiveIntensity = night * (m.metalness > 0.5 ? 0.1 : 0.28);
+    }
     this.oculus.color.setRGB(1, 0.95, 0.82).multiplyScalar(1.1 - night * 0.45);
     this.glow.color.setRGB(1, 0.96, 0.86).multiplyScalar(0.8 + night * 0.6);
     for (const v of this.visitors) {

@@ -34,6 +34,9 @@ export class NewTown {
   private lampMat = new THREE.MeshBasicMaterial({ color: "#ffe2a8", toneMapped: false });
   /** Basilica, Hall of Heroes, rotunda, town hall and clock tower, café streets, the park statue. */
   home!: Home;
+  /** The block for the New Town Police Station. */
+  homeRect!: { x0: number; x1: number; z0: number; z1: number };
+  policeRect!: { x0: number; x1: number; z0: number; z1: number };
   heritage!: Heritage;
   /** Mall, hotels, school, playway, nursery, sports park, billboards. */
   amenities: Amenities;
@@ -184,10 +187,10 @@ export class NewTown {
     );
     this.amenities.billboards(
       [
-        { x: x0 + 6.5, z: EW[0] - 14.5, ry: -Math.PI / 2 + 0.35, front: "sale", back: "food" },
-        { x: 120, z: z1 - 8, ry: Math.PI + 0.35, front: "juice", back: "cafe" },
-        { x: x1 - 3.5, z: -55, ry: -Math.PI / 2 - 0.35, front: "phone", back: "school" },
-        { x: x1 - 3.5, z: -146, ry: -Math.PI / 2 - 0.35, front: "nursery", back: "ev" },
+        { x: x0 + 6.5, z: EW[0] - 14.5, ry: -Math.PI / 2 + 0.35, front: "art", back: "food" },
+        { x: 120, z: z1 - 8, ry: Math.PI + 0.35, front: "lofi", back: "cafe" },
+        { x: x1 - 3.5, z: -55, ry: -Math.PI / 2 - 0.35, front: "varwix", back: "phone" },
+        { x: x1 - 3.5, z: -146, ry: -Math.PI / 2 - 0.35, front: "air", back: "ev" },
       ],
       [
         { x: 120, z: EW[0] - 6.8, ry: 0, ad: "gym" },
@@ -202,8 +205,11 @@ export class NewTown {
     this.heritage = new Heritage(B, { museum, swiss: R(8), cafes: R(15), square: R(14), shops: R(13), showroom: R(12), park: R(2), ideoClub: R(16), ideoTowers: R(17), grabito: R(18), varwix: R(19) });
     this.group.add(this.heritage.group);
     this.meshes.push(...this.heritage.meshes);
-    // Waris Palace on the old lantern-square block, facing the museum's west gate.
-    this.home = new Home(engine, R(14));
+    // Waris Palace on the old Swiss-quarter block (south of the museum); the police
+    // station on the old lantern-square block (see police3d, built by the city).
+    this.homeRect = R(8);
+    this.home = new Home(engine, this.homeRect);
+    this.policeRect = R(14);
     this.group.add(this.home.group);
     this.meshes.push(...this.home.meshes);
 
@@ -217,7 +223,7 @@ export class NewTown {
       this.meshes.push(mesh);
     }
     const treeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true });
-    patchFoliage(treeMat);
+    patchFoliage(treeMat, { base: 0.4 });
     const treeMesh = new THREE.Mesh(mergeParts(trees), treeMat);
     treeMesh.castShadow = true;
     this.group.add(treeMesh);
