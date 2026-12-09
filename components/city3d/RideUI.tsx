@@ -41,6 +41,7 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
         setMode(r!.mode);
         tick((x) => x + 1);
       };
+      r.friends.onChange = () => tick((x) => x + 1);
       setRide(r);
     });
     return () => {
@@ -77,6 +78,17 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
   }, [ride]);
 
   const [garageOpen, setGarageOpen] = useState(false);
+  const [friendsOpen, setFriendsOpen] = useState(false);
+  // An invite link (/?join=CODE) opens with a "join your friends" card.
+  const [invite, setInvite] = useState<string | null>(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("join")));
+  const joinInvite = () => {
+    if (!ride || !invite) return;
+    ride.start("walk");
+    void ride.friends.join(invite);
+    setInvite(null);
+    setFriendsOpen(true);
+    window.history.replaceState(null, "", window.location.pathname);
+  };
   const [placesOpen, setPlacesOpen] = useState(false);
   const [homeOpen, setHomeOpen] = useState(false);
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
@@ -109,6 +121,20 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
                 <span className="text-[11px] text-muted">{m.blurb}</span>
               </button>
             ))}
+          </div>
+        ) : null}
+        {invite ? (
+          <div className={cn(glass, "pointer-events-auto mb-2 flex w-[min(94vw,520px)] items-center gap-3 p-3")}>
+            <span className="text-[26px]">👥</span>
+            <span className="flex-1 text-[13px] text-ink">
+              <b>You&apos;re invited</b> to roam UrbanPulse with friends · room <b>{invite}</b>
+            </span>
+            <button className="rounded-full bg-emerald-600 px-4 py-2 text-[13px] font-semibold text-white active:scale-95" onClick={joinInvite}>
+              Join &amp; ride
+            </button>
+            <button className="text-[13px] text-muted" onClick={() => setInvite(null)} aria-label="Dismiss">
+              ✕
+            </button>
           </div>
         ) : null}
         <div className="flex justify-center">
@@ -186,6 +212,9 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
               </span>
             </>
           ) : null}
+          <button className={cn(dark, "px-3 py-2.5 text-[13px] font-semibold active:scale-95", (friendsOpen || ride.friends.active) && "bg-emerald-600/90")} onClick={() => setFriendsOpen((o) => !o)} aria-expanded={friendsOpen}>
+            👥 Friends{ride.friends.active ? ` · ${ride.friends.count}` : ""}
+          </button>
           {mode === "car" || isWalk ? (
             <button className={cn(dark, "px-3 py-2.5 text-[13px] font-semibold active:scale-95", garageOpen && "bg-white/25")} onClick={() => setGarageOpen((o) => !o)} aria-expanded={garageOpen}>
               🎨 My car
@@ -246,6 +275,16 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
               🏀 Shoot (Q)
             </button>
           ) : null}
+          {isWalk && !ride.nearby && ride.takeLabel ? (
+            <button className={cn(dark, "bg-sky-700/90 px-3 py-2.5 text-[13px] font-semibold active:scale-95")} onClick={() => ride.enterOrExit()}>
+              🚘 Jump into the {ride.takeLabel} (E)
+            </button>
+          ) : null}
+          {isWalk && ride.golfInfo ? (
+            <button className={cn(dark, "bg-green-700/90 px-3 py-2.5 text-[13px] font-semibold active:scale-95")} onClick={() => ride.golfPlay()}>
+              ⛳ {ride.golfInfo.addressing ? "Step away (Q)" : "Play your ball (Q)"}
+            </button>
+          ) : null}
           {isWalk && ride.nearby ? (
             <button className={cn(dark, "bg-emerald-600/90 px-3 py-2.5 text-[13px] font-semibold active:scale-95")} onClick={() => ride.enterOrExit()}>
               {ride.nearby === "car" ? "🚗 Get in (E)" : "🏍️ Get on (E)"}
@@ -299,6 +338,8 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
               ["museum", "🏛️", "Museum", "Lobby — walk the galleries"],
               ["dino", "🦖", "Dinosaur Hall", "T. rex under the great dome"],
               ["museumWest", "🚪", "Museum west gate", "Walk in through the open doors"],
+              ["golf", "⛳", "Golf links", "Hole 1 tee · Q to play"],
+              ["golfCart", "🛺", "Golf cart", "By the clubhouse · E to drive"],
             ] as const
           ).map(([id, icon, label, sub]) => (
             <button
@@ -321,6 +362,7 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
       ) : null}
       {homeOpen && isWalk ? <HomeServices ride={ride} onClose={() => setHomeOpen(false)} onWardrobe={() => (setHomeOpen(false), setWardrobeOpen(true))} /> : null}
       {wardrobeOpen && isWalk ? <Wardrobe ride={ride} onClose={() => setWardrobeOpen(false)} /> : null}
+      {friendsOpen ? <FriendsPanel ride={ride} onClose={() => setFriendsOpen(false)} /> : null}
 
       {/* Speedometer. */}
       <div className="absolute bottom-6 left-1/2 -translate-x-1/2 md:bottom-8">
@@ -363,8 +405,9 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
         </p>
       </div>
 
+      {isWalk && ride.golfInfo ? <GolfPad ride={ride} /> : null}
       {/* Touch controls (phones and tablets). */}
-      {isWalk ? (
+      {isWalk && !ride.golfInfo?.addressing ? (
         <div className="absolute bottom-40 left-1/2 flex -translate-x-1/2 gap-2 md:bottom-36">
           {([["wave", "👋"], ["dance", "💃"], ["sit", "🪑"], ["phone", "📱"]] as const).map(([e, icon]) => (
             <button key={e} aria-label={e} className={cn(dark, "grid h-11 w-11 place-items-center text-[20px] active:scale-95")} onClick={() => ride.act(e)}>
@@ -374,6 +417,160 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
         </div>
       ) : null}
       {!isTrain ? <TouchControls ride={ride} plane={isPlane} walk={isWalk} /> : null}
+    </div>
+  );
+}
+
+/** Friends mode: your name, create / join a room, the invite link, who's here, and chat. */
+function FriendsPanel({ ride, onClose }: { ride: Ride; onClose: () => void }) {
+  const f = ride.friends;
+  const [name, setName] = useState(f.name);
+  const [code, setCode] = useState("");
+  const [msg, setMsg] = useState("");
+  const [copied, setCopied] = useState(false);
+  const link = f.inviteLink();
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      /* clipboard blocked: the link is shown to copy by hand */
+    }
+  };
+  const share = () => {
+    const nav = navigator as Navigator & { share?: (d: { title: string; text: string; url: string }) => Promise<void> };
+    if (nav.share) void nav.share({ title: "UrbanPulse", text: `Come roam the city with me (room ${f.code})`, url: link }).catch(() => undefined);
+    else void copy();
+  };
+  const input = "w-full rounded-xl bg-white/10 px-2.5 py-2 text-[12.5px] text-white placeholder:text-white/40 outline-none focus:bg-white/15";
+  const b = "rounded-xl bg-white/10 px-3 py-2 text-[12.5px] font-semibold hover:bg-white/20 active:scale-95";
+  return (
+    <div className={cn(dark, "absolute right-3 top-[150px] max-h-[calc(100vh-330px)] w-[min(94vw,360px)] overflow-auto p-3 md:right-5")} onKeyDown={(e) => e.stopPropagation()}>
+      <div className="flex items-center justify-between">
+        <div>
+          <div className="text-[14px] font-semibold">👥 Ride with friends</div>
+          <div className="text-[11px] text-white/60">Invite friends with a link — everyone roams the same city together</div>
+        </div>
+        <button className="rounded-full px-2 py-1 text-[13px] text-white/70 hover:bg-white/10" onClick={onClose} aria-label="Close">
+          ✕
+        </button>
+      </div>
+      <label className="mt-2 block text-[11px] font-semibold uppercase tracking-wide text-white/55">Your name</label>
+      <div className="mt-1 flex gap-1.5">
+        <input className={input} value={name} maxLength={20} onChange={(e) => setName(e.target.value)} onBlur={() => f.setName(name)} placeholder="Your name" />
+        <button className={b} onClick={() => f.setName(name)}>
+          Save
+        </button>
+      </div>
+      {f.status === "off" || f.status === "error" ? (
+        <>
+          {f.status === "error" ? <div className="mt-2 rounded-lg bg-red-500/20 px-2 py-1.5 text-[11.5px] text-red-100">{f.error}</div> : null}
+          <button className={cn(b, "mt-3 w-full bg-emerald-600/90 py-2.5 text-[13px]")} onClick={() => (f.setName(name), void f.hostRoom())}>
+            ➕ Create a room &amp; invite friends
+          </button>
+          <div className="mt-2 flex gap-1.5">
+            <input className={input} value={code} onChange={(e) => setCode(e.target.value)} placeholder="Room code or invite link" />
+            <button className={b} onClick={() => (f.setName(name), void f.join(code))}>
+              Join
+            </button>
+          </div>
+        </>
+      ) : f.status === "connecting" ? (
+        <div className="mt-3 text-[12.5px] text-white/75">Connecting…</div>
+      ) : (
+        <>
+          <div className="mt-3 rounded-xl bg-white/5 p-2">
+            <div className="text-[11px] text-white/60">{f.status === "hosting" ? "Your room" : "Room"}</div>
+            <div className="text-[20px] font-bold tracking-[0.2em]">{f.code}</div>
+            <div className="mt-1 break-all text-[11px] text-white/60">{link}</div>
+            <div className="mt-2 flex gap-1.5">
+              <button className={b} onClick={copy}>
+                {copied ? "✓ Copied" : "🔗 Copy link"}
+              </button>
+              <button className={b} onClick={share}>
+                📤 Share
+              </button>
+              <button className={cn(b, "ml-auto bg-red-500/30")} onClick={() => f.leave()}>
+                Leave
+              </button>
+            </div>
+          </div>
+          <div className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-white/55">Here now · {f.count}</div>
+          <div className="mt-1 space-y-0.5 text-[12.5px]">
+            <div>
+              {ride.pick.body === "female" ? "👧" : "👦"} {f.name} <span className="text-white/50">(you{f.status === "hosting" ? ", host" : ""})</span>
+            </div>
+            {[...f.players.values()].map((p) => (
+              <div key={p.id}>
+                {p.look.body === "female" ? "👧" : "👦"} {p.name} <span className="text-white/50">· {p.mode === "walk" ? "on foot" : p.mode === "cart" ? "golf cart" : p.mode}</span>
+              </div>
+            ))}
+          </div>
+          <div className="mt-2 max-h-32 space-y-0.5 overflow-auto rounded-xl bg-white/5 p-2 text-[12px]">
+            {f.chat.slice(-12).map((c, i) => (
+              <div key={i} className={c.name ? "" : "text-white/50 italic"}>
+                {c.name ? <b className={c.me ? "text-emerald-300" : "text-sky-300"}>{c.name}: </b> : null}
+                {c.text}
+              </div>
+            ))}
+          </div>
+          <form
+            className="mt-1.5 flex gap-1.5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              f.say(msg);
+              setMsg("");
+            }}
+          >
+            <input className={input} value={msg} maxLength={140} onChange={(e) => setMsg(e.target.value)} placeholder="Say something…" />
+            <button className={b} type="submit">
+              Send
+            </button>
+          </form>
+        </>
+      )}
+      <div className="mt-2 text-[10.5px] leading-snug text-white/45">Peer-to-peer (WebRTC via PeerJS). Friends see each other move, drive and chat; traffic and the clock run on each device.</div>
+    </div>
+  );
+}
+
+/** Golf: scorecard, and while addressing the ball — aim, club, and a hold-to-swing button with the power meter. */
+function GolfPad({ ride }: { ride: Ride }) {
+  const g = ride.golfInfo;
+  if (!g) return null;
+  const t = ride.touch;
+  return (
+    <div className="pointer-events-none absolute bottom-40 left-1/2 flex w-[min(94vw,420px)] -translate-x-1/2 flex-col items-center gap-2 md:bottom-36">
+      <div className={cn(dark, "flex w-full items-center gap-3 px-3 py-2 text-[12px]")}>
+        <span className="font-semibold">⛳ Hole {g.hole} · par {g.par}</span>
+        <span className="text-white/70">{g.toPin.toFixed(0)} m to pin</span>
+        <span className="ml-auto flex gap-1.5">
+          {g.card.map((c) => (
+            <span key={c.n} className={cn("rounded-md px-1.5 py-0.5", c.n === g.hole ? "bg-white/25 font-semibold" : "bg-white/10")}>
+              {c.n}: {c.strokes || "–"}/{c.par}
+            </span>
+          ))}
+          <span className="rounded-md bg-white/10 px-1.5 py-0.5">Σ {g.total}{g.best !== null ? ` · best ${g.best}` : ""}</span>
+        </span>
+      </div>
+      {g.addressing ? (
+        <div className="flex w-full items-end justify-between gap-2">
+          <div className="flex gap-2">
+            <Hold label="◀" onDown={() => (t.steer = -1)} onUp={() => (t.steer = 0)} className="h-14 w-14" />
+            <Hold label="▶" onDown={() => (t.steer = 1)} onUp={() => (t.steer = 0)} className="h-14 w-14" />
+          </div>
+          <button className={cn(dark, "px-3 py-2.5 text-[12.5px] font-semibold active:scale-95")} onClick={() => ride.golfClubNext(1)}>
+            🏌️ {g.club} ↻
+          </button>
+          <div className="flex flex-col items-center gap-1">
+            <div className="h-2.5 w-24 overflow-hidden rounded-full bg-black/50">
+              <div className={cn("h-full", g.power > 0.9 ? "bg-red-500" : "bg-lime-400")} style={{ width: `${Math.round(g.power * 100)}%` }} />
+            </div>
+            <Hold label="Swing" onDown={() => ride.golfCharge(true)} onUp={() => ride.golfCharge(false)} className="h-16 w-16 bg-green-700/80 text-[13px] font-bold" />
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -632,7 +829,9 @@ function Wardrobe({ ride, onClose }: { ride: Ride; onClose: () => void }) {
       tick((x) => x + 1);
     }, 30);
   };
-  const row = (title: string, items: readonly { id: string; label: string; swatch: string }[], cur: string, key: "top" | "bottom" | "shoes") => (
+  const her = p.body === "female";
+  const herDress = her && WARDROBE.dresses.some((d) => d.id === p.herTop);
+  const row = (title: string, items: readonly { id: string; label: string; swatch: string }[], cur: string, key: "top" | "bottom" | "shoes" | "herTop" | "herBottom" | "herShoes") => (
     <div className="mt-2">
       <div className="text-[11px] font-semibold uppercase tracking-wide text-white/55">{title}</div>
       <div className="mt-1 grid grid-cols-3 gap-1.5">
@@ -666,14 +865,39 @@ function Wardrobe({ ride, onClose }: { ride: Ride; onClose: () => void }) {
           ✕
         </button>
       </div>
-      {row("Tops", WARDROBE.tops, p.top, "top")}
-      {row("Bottoms", WARDROBE.bottoms, p.bottom, "bottom")}
-      {row("Shoes", WARDROBE.shoes, p.shoes, "shoes")}
+      <div className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-white/55">Character</div>
+      <div className="mt-1 grid grid-cols-2 gap-1.5">
+        {tog("👦 Waris", p.body !== "female", { body: "male" })}
+        {tog("👧 Her", p.body === "female", { body: "female" })}
+      </div>
+      {her ? (
+        <>
+          {row("Dresses & frocks", WARDROBE.dresses, p.herTop, "herTop")}
+          {row("Tops", WARDROBE.tops, p.herTop, "herTop")}
+          {!herDress && row("Bottoms", WARDROBE.bottoms, p.herBottom, "herBottom")}
+          {row("Shoes", [...WARDROBE.flats, ...WARDROBE.shoes], p.herShoes, "herShoes")}
+        </>
+      ) : (
+        <>
+          {row("Tops", WARDROBE.tops, p.top, "top")}
+          {row("Bottoms", WARDROBE.bottoms, p.bottom, "bottom")}
+          {row("Shoes", WARDROBE.shoes, p.shoes, "shoes")}
+        </>
+      )}
       <div className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-white/55">Style</div>
       <div className="mt-1 flex flex-wrap gap-1.5">
         {tog("👓 Glasses", p.glasses, { glasses: !p.glasses })}
-        {tog(p.curly ? "🌀 Curly hair" : "💇 Quiff", true, { curly: !p.curly })}
-        {tog("🧔 Beard", p.beard, { beard: !p.beard })}
+        {p.body === "female" ? (
+          <>
+            {tog("💁‍♀️ Long hair", p.herHair !== "ponytail", { herHair: "long" })}
+            {tog("🎀 Ponytail", p.herHair === "ponytail", { herHair: "ponytail" })}
+          </>
+        ) : (
+          <>
+            {tog(p.curly ? "🌀 Curly hair" : "💇 Quiff", true, { curly: !p.curly })}
+            {tog("🧔 Beard", p.beard, { beard: !p.beard })}
+          </>
+        )}
       </div>
       <button className="mt-2 w-full rounded-xl bg-white/10 px-2.5 py-2 text-[12px] hover:bg-white/20" onClick={() => ride.homeAction("wardrobe")}>
         📍 Go to the wardrobe room (bedroom, first floor)

@@ -93,6 +93,59 @@ official).
 - A speedboat and a motorbike.
 - A pet dog or cat that follows you.
 
+### Play as Waris or as her
+
+Choose the character in 👕 **Wardrobe → Character**:
+
+- **👦 Waris**, with a quiff or curly hair and an optional beard.
+- **👧 Her**, with long hair or a ponytail and small gold hoops. She has a soft, slim build and a sweet, rounded face (apple cheeks, a small chin, fine arched brows, lashes and a slight smile).
+  - **Dresses & frocks:** rose frock with puff sleeves, yellow sundress, polka-dot frock, lilac skater dress, white summer dress, red evening dress, mint floral frock and a little black dress. Skirts flare and swing with her stride.
+  - **Ballet flats** in blush, black, gold or red, plus all the sneakers.
+  - Her outfit is saved separately from Waris's.
+
+Both characters walk, run, drive, fly, play golf and emote the same way. They share the same
+outfits, and the choice is saved.
+
+### Golf ⛳ (Waris Golf Links)
+
+**The course**
+- Three holes (par 3, 3 and 4) on a platform south of New Town. Walk in at the end of the avenue
+  beside the palace, or use 📍 **Go to → Golf links**.
+- Fairways, greens, bunkers, a pond, flags and a clubhouse.
+
+**The golf cart**
+- Parked by the clubhouse. Press **E** next to it to drive.
+
+**Playing a shot**
+- Press **Q** to walk to your ball and address it.
+- **A / D** aim, with a guide that shows where the ball will land.
+- **W / S** change club: driver, 7-iron, wedge or putter.
+- **Hold Space** to fill the power meter, and let go to swing.
+
+**What happens to the ball**
+- It flies with gravity and drag, and bounces and rolls differently on green, fairway, rough
+  and sand.
+- The pond and the sea cost a one-stroke penalty. Putts that are too fast lip out.
+- The scorecard tracks par and your best round. On phones, the golf pad has the same controls.
+
+### Ride with friends 👥
+
+**Start a room**
+- While riding, open 👥 **Friends**, set your name, and press **Create a room**.
+- Share the invite link (`/?join=CODE`). Whoever opens it gets a **Join & ride** card.
+
+**What everyone sees**
+- Each other's characters (his or hers, in your outfits) with name tags.
+- Friends in their car, scooter or golf cart. When someone flies, sails or rides the train, only
+  their name tag shows.
+- Chat appears as bubbles over people's heads.
+
+**How it works**
+- Peer-to-peer over WebRTC (PeerJS, loaded at runtime, using the free PeerJS signalling server).
+  The host relays everyone's position, so there is no backend.
+- Only players are shared. Traffic and the clock run on each device.
+- Some strict networks block peer-to-peer connections, because no TURN server is configured.
+
 ### Waris Palace (home)
 
 **The house**
@@ -138,7 +191,8 @@ official).
 | Switch vehicle | **B** |
 | Plane: throttle / climb / dive / bank | **W S** / **↑ Space** / **↓ X** / **A D** |
 | Emotes: wave, dance, sit, phone | **1 2 3 4** |
-| Pet trick · shoot hoops / kick | **G** · **Q** |
+| Pet trick · shoot hoops / play golf | **G** · **Q** |
+| Golf (addressing the ball): aim · club · swing | **A D** · **W S** · hold **Space** |
 | Mute | **M** |
 | Leave the ride | **Esc** |
 
@@ -219,6 +273,8 @@ lib/city3d/
   avatar3d.ts, sculpt3d.ts  sculpted character, poses, outfits
   home3d.ts                 Waris Palace: rooms, activities, services, CCTV
   vision.ts                 CCTV object detection (YOLOv8 ONNX or scene tracker) + tracking
+  golf3d.ts                 Waris Golf Links: course, golf cart, ball physics, scorecard
+  net.ts                    Friends mode: PeerJS rooms, invite links, remote players, chat
   district3d.ts             New Town layout, streets, trees, buildings
   heritage3d.ts, museum3d.ts  heritage quarter and the museum halls
   police3d.ts               New Town Police Station
@@ -240,6 +296,7 @@ lib/auth/, lib/store/       roles and access, alerts and complaints (localStorag
 - **three.js r186**, plus `postprocessing` for the colour grade
 - Procedural geometry and canvas textures throughout (no image assets for vehicles, signs or art)
 - Optional **onnxruntime-web** (loaded at runtime) for YOLOv8
+- **PeerJS** (loaded at runtime) for the friends mode
 
 ---
 

@@ -23,6 +23,8 @@ import { Avatar, WARIS_GYM, WARIS_HOODIE, prewarmHero, type AvatarLook, type Ava
 import { supercar } from "./supercar";
 import { Cockpit } from "./cockpit3d";
 import { CoachInterior } from "./coach3d";
+import { CLUBS, HOLES } from "./golf3d";
+import { Friends } from "./net";
 
 /** New Town Museum (see heritage3d / museum3d): body, doors and galleries. */
 const MUSEUM = { cx: 217.5, x0: 205.5, x1: 229.5, z0: -143, z1: -44.5, lobbyZ: -48.5, ancientZ: -56, dinoZ: -102.25, westX: 201.5, westZ: -122 };
@@ -492,7 +494,10 @@ export const WARDROBE = {
     { id: "kurta", label: "White kurta", swatch: "#f6f2e6", look: { outfit: "bomber", jacket: "#f6f2e6", trim: "#f6f2e6", tee: "#f6f2e6", zip: "#d4a548" } },
     { id: "blazer", label: "Navy blazer & shirt", swatch: "#1b2a4a", look: { outfit: "bomber", jacket: "#1b2a4a", trim: "#16223c", tee: "#f4f4f2", zip: "#f4f4f2" } },
     { id: "denim", label: "Denim jacket", swatch: "#4b6a8f", look: { outfit: "bomber", jacket: "#4b6a8f", trim: "#3c5676", tee: "#f4f1ea", zip: "#c9a24a" } },
-    { id: "gym", label: "Gym (shirtless)", swatch: "#e2b694", look: { outfit: "gym" } },
+    { id: "rose", label: "Rose hoodie", swatch: "#d9728a", look: { outfit: "hoodie", jacket: "#d9728a", trim: "#f7e6ea", tee: "#f7f1ea" } },
+    { id: "lavender", label: "Lavender sweatshirt", swatch: "#a993d6", look: { outfit: "bomber", jacket: "#a993d6", trim: "#9580c4", tee: "#a993d6", zip: "#a993d6" } },
+    { id: "kurti", label: "Teal kurti", swatch: "#1f8a8a", look: { outfit: "bomber", jacket: "#1f8a8a", trim: "#d9b24a", tee: "#1f8a8a", zip: "#d9b24a" } },
+    { id: "gym", label: "Gym (shirtless · sports top for her)", swatch: "#e2b694", look: { outfit: "gym" } },
   ],
   bottoms: [
     { id: "jeans-dark", label: "Dark jeans", swatch: "#17181c", look: { jeans: "#17181c" } },
@@ -508,9 +513,61 @@ export const WARDROBE = {
     { id: "brown", label: "Brown boots", swatch: "#6b3f22", look: { shoes: "#6b3f22", laces: "#3a2414", sole: "#241a12" } },
     { id: "red", label: "Red runners", swatch: "#c3262d", look: { shoes: "#c3262d", laces: "#ffffff", sole: "#f2f2f2" } },
   ],
+  /** Her frocks and dresses (jacket = fabric, trim = sash). hem: metres below the hips; flare: skirt spread. */
+  dresses: [
+    { id: "frock-rose", label: "Rose frock", swatch: "#e48aa0", look: { outfit: "dress", jacket: "#e48aa0", trim: "#fbe9ee", dress: { hem: 0.4, flare: 0.17, sleeve: "puff" } } },
+    { id: "sundress", label: "Yellow sundress", swatch: "#f3cf55", look: { outfit: "dress", jacket: "#f3cf55", trim: "#ffffff", dress: { hem: 0.44, flare: 0.15, sleeve: "strap" } } },
+    { id: "polka", label: "Polka-dot frock", swatch: "#24365f", look: { outfit: "dress", jacket: "#24365f", trim: "#f4f1ea", dress: { hem: 0.4, flare: 0.17, sleeve: "short", dots: "#f4f1ea" } } },
+    { id: "lilac", label: "Lilac skater dress", swatch: "#b9a3e3", look: { outfit: "dress", jacket: "#b9a3e3", trim: "#6f56a8", dress: { hem: 0.34, flare: 0.2, sleeve: "short" } } },
+    { id: "white-lace", label: "White summer dress", swatch: "#f6f3ec", look: { outfit: "dress", jacket: "#f6f3ec", trim: "#d9b24a", dress: { hem: 0.48, flare: 0.14, sleeve: "puff" } } },
+    { id: "red-gown", label: "Red evening dress", swatch: "#a5182c", look: { outfit: "dress", jacket: "#a5182c", trim: "#1a0b10", dress: { hem: 0.62, flare: 0.14, sleeve: "strap" } } },
+    { id: "mint", label: "Mint floral frock", swatch: "#9fd8c0", look: { outfit: "dress", jacket: "#9fd8c0", trim: "#ffffff", dress: { hem: 0.4, flare: 0.17, sleeve: "puff", dots: "#f7b6c8" } } },
+    { id: "black-dress", label: "Little black dress", swatch: "#17161b", look: { outfit: "dress", jacket: "#17161b", trim: "#17161b", dress: { hem: 0.36, flare: 0.1, sleeve: "strap" } } },
+  ],
+  /** Her shoes: ballet flats (plus all the sneakers). */
+  flats: [
+    { id: "flats-blush", label: "Blush flats", swatch: "#e9b9b5", look: { shoeStyle: "flats", shoes: "#e9b9b5", laces: "#f7e3e0", sole: "#c99a95" } },
+    { id: "flats-black", label: "Black flats", swatch: "#151418", look: { shoeStyle: "flats", shoes: "#151418", laces: "#151418", sole: "#2a2a2e" } },
+    { id: "flats-gold", label: "Gold flats", swatch: "#d4ab55", look: { shoeStyle: "flats", shoes: "#d4ab55", laces: "#f1dc9c", sole: "#9a7a35" } },
+    { id: "flats-red", label: "Red flats", swatch: "#c3262d", look: { shoeStyle: "flats", shoes: "#c3262d", laces: "#ffffff", sole: "#6e1418" } },
+  ],
 } as const;
-export type WardrobePick = { top: string; bottom: string; shoes: string; glasses: boolean; curly: boolean; beard: boolean };
-const DEFAULT_PICK: WardrobePick = { top: "hoodie-red", bottom: "jeans-dark", shoes: "black", glasses: true, curly: true, beard: true };
+export type WardrobePick = {
+  top: string;
+  bottom: string;
+  shoes: string;
+  glasses: boolean;
+  curly: boolean;
+  beard: boolean;
+  body: "male" | "female";
+  herHair: "long" | "ponytail";
+  /** Her own outfit (a dress id or any top id) and shoes — kept separately from his. */
+  herTop: string;
+  herBottom: string;
+  herShoes: string;
+};
+const DEFAULT_PICK: WardrobePick = {
+  top: "hoodie-red",
+  bottom: "jeans-dark",
+  shoes: "black",
+  glasses: true,
+  curly: true,
+  beard: true,
+  body: "male",
+  herHair: "long",
+  herTop: "frock-rose",
+  herBottom: "jeans-blue",
+  herShoes: "flats-blush",
+};
+/** Her base look (the girl character): same rig, moves and abilities as his. */
+const HER: Partial<AvatarLook> = { skin: "#e8bb9c", hair: "#24150e", body: "female", beardOn: false, earrings: true, eyewear: "round" };
+
+/** A car you can jump into that isn't yours (from traffic, or the golf cart). */
+type Loaner = { obj: THREE.Group; pos: THREE.Vector3; yaw: number; label: string; keep?: boolean; spec?: Partial<typeof ROAD.car>; seat?: [number, number, number] };
+/** The golf cart: slow, nimble, a low bench. */
+const CART_SPEC = { vmax: 7, boost: 9, accel: 3.4, lock: 0.75, half: 0.62, nose: 1.25, r: 1.4, wheelbase: 1.6, sound: 30 };
+/** Borrowed cars drive like ordinary cars, not your tuned supercar. */
+const LOAN_SPEC = { vmax: 24, boost: 31, accel: 4.6, lock: 0.55 };
 
 export class Ride {
   mode: RideMode | null = null;
@@ -577,15 +634,45 @@ export class Ride {
   canShoot = false;
   /** Nearby vehicle you could get into (for the HUD prompt). */
   nearby: "car" | "bike" | null = null;
+  /** Name of the car you could jump into right now (for the HUD button). */
+  get takeLabel() {
+    return this.mode === "walk" ? (this.nearTake?.label ?? null) : null;
+  }
   /** Any other car you can jump into: one in traffic, or one you left parked. */
-  private nearTake: { car?: Car3; loaner?: number; label: string } | null = null;
+  private nearTake: { car?: Car3; loaner?: number; label: string; spec?: Partial<typeof ROAD.car> } | null = null;
   /** Cars you've borrowed and parked somewhere (you can get back in). */
-  private loaners: { obj: THREE.Group; pos: THREE.Vector3; yaw: number; label: string }[] = [];
+  private loaners: Loaner[] = [];
   /** The borrowed car you're driving now (null in your own car). */
-  private loaner: { label: string } | null = null;
+  private loaner: Omit<Loaner, "obj" | "pos" | "yaw"> | null = null;
+  /** Golf: addressing the ball (aim, club, power meter), and when the camera may leave the ball. */
+  private golfAddr: { aim: number; club: number; power: number; dir: number; charging: boolean; w: boolean; s: boolean } | null = null;
+  private golfTouch = false;
+  private golfWalkAsk = -1e9;
+  private golfCamT = 0;
+  private golfClub: THREE.Object3D | null = null;
   onChange?: () => void;
 
+  /** Friends mode: rooms, invite links and everyone else's characters. */
+  friends: Friends;
+  /** What your character is doing (sent to friends). */
+  private netState = "idle";
+
   constructor(private engine: CityEngine, private life: CityLife, private traffic: Traffic3D) {
+    this.friends = new Friends(engine.scene);
+    this.friends.getState = () =>
+      this.mode
+        ? {
+            x: +this.pos.x.toFixed(2),
+            y: +this.pos.y.toFixed(2),
+            z: +this.pos.z.toFixed(2),
+            yaw: +this.yaw.toFixed(3),
+            mode: this.mode === "car" && this.obj === this.golf.cart ? "cart" : this.mode,
+            state: this.mode === "walk" ? this.netState : this.mode,
+            v: +this.v.toFixed(2),
+            paint: this.mode === "car" && !this.loaner ? this.car.paint : undefined,
+          }
+        : null;
+    engine.onFrame.add(this.netTick);
     // Sculpting your character takes about a second: do it early, while the city settles.
     if (typeof window !== "undefined") {
       const warm = () => {
@@ -639,6 +726,12 @@ export class Ride {
     this.engine.shadowFocus = this.pos;
     this.bindInput();
     this.spawn();
+    this.friends.setLook(this.heroLook());
+    // The golf cart at Waris Golf Links: walk up to it and press E.
+    if (!this.loaners.some((l) => l.obj === this.golf.cart) && this.obj !== this.golf.cart) {
+      const c = this.golf.cart;
+      this.loaners.push({ obj: c, pos: c.position.clone(), yaw: c.rotation.y, label: "golf cart", keep: true, spec: CART_SPEC, seat: [-0.25, -0.06, -0.1] });
+    }
     this.camPos.copy(this.pos).addScaledVector(this.forward(), -12).addScaledVector(UP, 5);
     this.camYaw = this.yaw;
     if (mode !== "walk") this.sound.start();
@@ -661,10 +754,13 @@ export class Ride {
     if (this.carriage) this.carriage.group.visible = false;
     for (const g of this.garage.values()) this.engine.scene.remove(g.obj);
     this.garage.clear();
-    for (const l of this.loaners) this.engine.scene.remove(l.obj);
+    for (const l of this.loaners) if (!l.keep) this.engine.scene.remove(l.obj);
     this.loaners = [];
     this.loaner = null;
     this.nearTake = null;
+    this.golfAddr = null;
+    this.golf.showAim(false);
+    this.golf.parkCart();
     this.emote = null;
     for (const w of this.wake) this.engine.scene.remove(w.m);
     this.wake = [];
@@ -711,8 +807,13 @@ export class Ride {
     this.onChange?.();
   }
 
+  private netTick = (dt: number) => this.friends.update(dt);
+
   dispose() {
     this.stop(false);
+    this.friends.leave(false);
+    this.friends.group.removeFromParent();
+    this.engine.onFrame.delete(this.netTick);
   }
 
   private applyView() {
@@ -726,6 +827,15 @@ export class Ride {
     if (!this.obj) return;
     if (this.avatar && this.avatar.root.parent === this.obj) this.avatar.root.removeFromParent();
     this.engine.scene.remove(this.obj);
+    if (this.life?.newtown?.golf && this.obj === this.golf.cart) {
+      // The golf cart goes back to its bay by the clubhouse (it belongs to the course).
+      this.obj.remove(...this.obj.children.filter((c) => c.name !== "golf_cart"));
+      this.golf.group.add(this.obj);
+      this.golf.parkCart();
+      this.obj = null;
+      this.loaner = null;
+      return;
+    }
     this.obj.traverse((o) => (o as THREE.Mesh).geometry?.dispose?.());
     this.obj = null;
     this.loaner = null;
@@ -734,7 +844,12 @@ export class Ride {
   /* ------------------------------------------------------------- input */
 
   private bindInput() {
+    const typing = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
+    };
     const down = (e: KeyboardEvent) => {
+      if (typing(e)) return; // typing a name or a chat message
       const k = e.key.toLowerCase();
       if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
       if (k === "escape") {
@@ -918,10 +1033,15 @@ export class Ride {
     a.root.removeFromParent();
     this.obj.add(a.root);
     a.root.rotation.set(0, 0, 0);
-    if (this.mode === "car") a.root.position.set(-0.4, 0.44 - 0.98, -0.42);
+    if (this.mode === "car" && this.loaner?.seat) a.root.position.set(...this.loaner.seat);
+    else if (this.mode === "car") a.root.position.set(-0.4, 0.44 - 0.98, -0.42);
     else a.root.position.set(0, -0.02, -0.16);
     a.hold(this.mode === "car" ? "drive" : "bike");
     a.headVisible = this.view !== "cockpit";
+  }
+
+  private get golf() {
+    return this.life.newtown.golf;
   }
 
   private ensureAvatar() {
@@ -949,6 +1069,23 @@ export class Ride {
     const bottom = WARDROBE.bottoms.find((t) => t.id === p.bottom) ?? WARDROBE.bottoms[0];
     const shoes = WARDROBE.shoes.find((t) => t.id === p.shoes) ?? WARDROBE.shoes[0];
     const gym = top.id === "gym";
+    if (p.body === "female") {
+      const hTop: { id: string; look: object } = [...WARDROBE.dresses, ...WARDROBE.tops].find((t) => t.id === p.herTop) ?? WARDROBE.dresses[0];
+      const hBottom = WARDROBE.bottoms.find((t) => t.id === p.herBottom) ?? WARDROBE.bottoms[1];
+      const hShoes: { look: object } = [...WARDROBE.flats, ...WARDROBE.shoes].find((t) => t.id === p.herShoes) ?? WARDROBE.flats[0];
+      const hGym = hTop.id === "gym";
+      return {
+        ...WARIS_HOODIE,
+        shoeStyle: "sneaker",
+        ...(hTop.look as Partial<AvatarLook>),
+        ...(hGym ? { outfit: "bomber", jacket: "#1d1d22", trim: "#c3262d", tee: "#1d1d22", zip: "#c3262d" } : {}),
+        ...(hBottom.look as Partial<AvatarLook>),
+        ...(hShoes.look as Partial<AvatarLook>),
+        ...HER,
+        glasses: hGym ? false : p.glasses,
+        hairStyle: p.herHair === "ponytail" || hGym ? "ponytail" : "long",
+      } as AvatarLook;
+    }
     return {
       ...(gym ? WARIS_GYM : WARIS_HOODIE),
       ...(top.look as Partial<AvatarLook>),
@@ -968,8 +1105,9 @@ export class Ride {
       /* storage unavailable */
     }
     this.rebuildAvatar();
-    const top = WARDROBE.tops.find((t) => t.id === this.pick.top);
-    this.hud.status = `Wearing: ${top?.label ?? "…"}`;
+    this.friends.setLook(this.heroLook());
+    const top = [...WARDROBE.dresses, ...WARDROBE.tops].find((t) => t.id === (this.pick.body === "female" ? this.pick.herTop : this.pick.top));
+    this.hud.status = change.body ? (change.body === "female" ? "Playing as her" : "Playing as Waris") : `Wearing: ${top?.label ?? "…"}`;
     this.onChange?.();
   }
   setLook(look: Outfit) {
@@ -1088,9 +1226,165 @@ export class Ride {
     this.onChange?.();
   }
 
+  /* ------------------------------------------------------------------ golf */
+
+  /** For the HUD and touch controls: are we on the course, addressing a ball, with what club / power. */
+  get golfInfo() {
+    if (this.mode !== "walk" || !this.golf.on(this.pos.x, this.pos.z)) return null;
+    const g = this.golf, A = this.golfAddr;
+    return {
+      hole: g.current.n,
+      par: g.current.par,
+      stroke: g.strokes[g.hole],
+      total: g.total,
+      toPin: g.distToPin(),
+      addressing: !!A,
+      club: A ? CLUBS[A.club].label : CLUBS[g.suggestClub()].label,
+      power: A?.power ?? 0,
+      charging: !!A?.charging,
+      state: g.state,
+      card: HOLES.map((h, i) => ({ n: h.n, par: h.par, strokes: g.strokes[i] })),
+      best: g.best,
+    };
+  }
+
+  /** Q on the golf course: walk to your ball / address it / tee up the next hole. */
+  golfPlay() {
+    const g = this.golf;
+    if (this.golfAddr) {
+      this.golfAddr = null;
+      g.showAim(false);
+      this.hud.status = "Stepped away from the ball · Q to address it again";
+      this.onChange?.();
+      return;
+    }
+    if (g.state === "flight" || g.state === "roll") {
+      this.hud.status = "Wait for the ball to stop…";
+      return;
+    }
+    if (g.state === "holed") g.nextHole();
+    const d = Math.hypot(g.bp.x - this.pos.x, g.bp.z - this.pos.z);
+    const now = performance.now();
+    if (d > 4 && now - this.golfWalkAsk > 3500) {
+      this.golfWalkAsk = now;
+      this.hud.status = `Your ball is ${Math.round(d)} m away — walk or take the cart there, or press Q again to walk over`;
+      this.onChange?.();
+      return;
+    }
+    this.golfAddress();
+  }
+
+  private golfAddress() {
+    const g = this.golf;
+    const aim = g.aimAtPin();
+    this.golfAddr = { aim, club: g.suggestClub(), power: 0, dir: 1, charging: false, w: false, s: false };
+    // Stand side-on, the ball just in front of the toes, the target on the left.
+    const face = aim - Math.PI / 2;
+    this.pos.set(g.bp.x - Math.sin(face) * 0.62, g.bp.y - 0.12, g.bp.z - Math.cos(face) * 0.62);
+    const p = this.index!.probe(this.pos.x, this.pos.z, this.pos.y + 1);
+    if (Number.isFinite(p.ground)) this.pos.y = p.ground;
+    this.yaw = this.moveYaw = face;
+    this.v = 0;
+    this.emote = null;
+    this.camYaw = aim;
+    this.look.yaw = 0;
+    this.look.pitch = Math.min(this.look.pitch, 0.1);
+    this.look.dist = Math.min(Math.max(this.look.dist, 4.5), 9);
+    // A club in his hands.
+    if (!this.golfClub) {
+      const club = new THREE.Group();
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.009, 0.95, 6), new THREE.MeshStandardMaterial({ color: "#c9ccd0", metalness: 0.9, roughness: 0.3 }));
+      shaft.position.y = -0.5;
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.04, 0.05), new THREE.MeshStandardMaterial({ color: "#2b2d31", metalness: 0.7, roughness: 0.35 }));
+      head.position.set(0.03, -0.98, 0);
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.22, 8), new THREE.MeshStandardMaterial({ color: "#1c1d20", roughness: 0.9 }));
+      grip.position.y = -0.08;
+      club.add(shaft, head, grip);
+      this.golfClub = club;
+    }
+    this.ensureAvatar().attach("handR", this.golfClub);
+    this.golfClub.visible = true;
+    this.onChange?.();
+  }
+
+  /** Touch: hold the swing button to fill the power meter, let go to hit. */
+  golfCharge(on: boolean) {
+    this.golfTouch = on;
+  }
+  /** Change club (W / S, or the club button). */
+  golfClubNext(step = 1) {
+    if (!this.golfAddr) return;
+    this.golfAddr.club = (this.golfAddr.club + step + CLUBS.length) % CLUBS.length;
+    this.onChange?.();
+  }
+
+  /** Addressing the ball: aim, pick a club, fill the meter, swing. Returns true while it owns the frame. */
+  private golfStep(dt: number, a: Avatar) {
+    const A = this.golfAddr;
+    if (!A) return false;
+    const g = this.golf;
+    const turn = THREE.MathUtils.clamp(this.key("d", "arrowright") - this.key("a", "arrowleft") + this.touch.steer, -1, 1);
+    A.aim -= turn * dt * (CLUBS[A.club].putt ? 0.35 : 0.7);
+    const w = this.keys.has("w") || this.keys.has("arrowup"), sk = this.keys.has("s") || this.keys.has("arrowdown");
+    if (w && !A.w) this.golfClubNext(-1);
+    if (sk && !A.s) this.golfClubNext(1);
+    A.w = w;
+    A.s = sk;
+    const hold = this.keys.has(" ") || this.golfTouch;
+    if (hold) {
+      if (!A.charging) {
+        A.charging = true;
+        A.power = 0;
+        A.dir = 1;
+      }
+      A.power += A.dir * dt / 1.15;
+      if (A.power >= 1) (A.power = 1), (A.dir = -1);
+      if (A.power <= 0) (A.power = 0), (A.dir = 1);
+    } else if (A.charging) {
+      // Swing!
+      g.hit(A.aim, Math.max(0.04, A.power), A.club);
+      this.actState = "swing";
+      this.actT = 0.9;
+      a.trigger("swing");
+      this.golfAddr = null;
+      this.golfCamT = 0;
+      this.hud.status = `${CLUBS[A.club].label} · ${Math.round(A.power * 100)}% power`;
+      window.setTimeout(() => {
+        if (this.golfClub && !this.golfAddr) this.golfClub.visible = false;
+      }, 900);
+      this.onChange?.();
+      return false;
+    }
+    // Stand at the ball and show where the shot goes.
+    const face = A.aim - Math.PI / 2;
+    this.pos.x = g.bp.x - Math.sin(face) * 0.62;
+    this.pos.z = g.bp.z - Math.cos(face) * 0.62;
+    this.yaw = this.moveYaw = face;
+    this.camYaw += wrap(A.aim - this.camYaw) * Math.min(1, dt * 6);
+    this.look.yaw *= Math.exp(-dt * 4);
+    g.showAim(true, A.aim, A.charging ? Math.max(0.04, A.power) : 0.8, A.club);
+    a.root.position.copy(this.pos);
+    a.root.rotation.set(0, this.yaw, 0);
+    a.update(dt, "idle", 0, 0);
+    const meter = "▮".repeat(Math.round(A.power * 10)).padEnd(10, "▯");
+    this.hud.status = `Hole ${g.current.n} · par ${g.current.par} · ${g.distToPin().toFixed(0)} m · stroke ${g.strokes[g.hole] + 1} · ${CLUBS[A.club].label} (W/S) · A/D aim · ${A.charging ? `${meter} ${Math.round(A.power * 100)}% — let go to swing` : "hold Space to swing"}`;
+    return true;
+  }
+
+  /** While the ball is in the air (and a moment after it stops) the camera watches it. */
+  private golfFocus(dt: number) {
+    const g = this.golf;
+    if (this.mode !== "walk" || this.golfAddr || !this.golf.on(this.pos.x, this.pos.z)) return null;
+    if (g.state === "flight" || g.state === "roll") this.golfCamT = 0;
+    else this.golfCamT += dt;
+    if (this.golfCamT > 2.2 || g.state === "holed" && this.golfCamT > 3) return null;
+    return new THREE.Vector3(g.bp.x, g.bp.y - 1.2, g.bp.z);
+  }
+
   /** Q on the basketball court: take a shot. */
   shoot() {
     if (this.mode !== "walk") return;
+    if (this.golf.on(this.pos.x, this.pos.z)) return this.golfPlay();
     const msg = this.life.newtown.amenities.games.shoot(this.pos.x, this.pos.z);
     if (!msg) {
       this.hud.status = "Walk onto the basketball court to shoot";
@@ -1115,10 +1409,12 @@ export class Ride {
   /** Jump into another car: one from traffic (it leaves the simulation) or one you parked. */
   private takeCar(t: { car?: Car3; loaner?: number; label: string }) {
     let obj: THREE.Group, pos: THREE.Vector3, yaw: number;
+    let extra: Omit<Loaner, "obj" | "pos" | "yaw"> = { label: t.label, spec: LOAN_SPEC };
     if (t.loaner !== undefined) {
       const l = this.loaners.splice(t.loaner, 1)[0];
       if (!l) return;
       ({ obj, pos, yaw } = l);
+      extra = { label: l.label, keep: l.keep, spec: l.spec, seat: l.seat };
     } else if (t.car) {
       const c = t.car;
       this.traffic.take(c);
@@ -1148,11 +1444,16 @@ export class Ride {
       this.engine.scene.add(obj);
     } else return;
     const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.022, 8, 28), new THREE.MeshStandardMaterial({ color: "#1d1e21", roughness: 0.6 }));
-    wheel.position.set(-0.4, 0.86, 0.2);
-    wheel.rotation.x = -0.45;
+    if (extra.seat) {
+      wheel.position.set(extra.seat[0], 1.22, 0.42);
+      wheel.rotation.x = -0.9;
+    } else {
+      wheel.position.set(-0.4, 0.86, 0.2);
+      wheel.rotation.x = -0.45;
+    }
     obj.add(wheel);
     this.mode = "car";
-    this.loaner = { label: t.label };
+    this.loaner = extra;
     this.obj = obj;
     this.spin = [];
     this.frontWheels = [];
@@ -1199,8 +1500,12 @@ export class Ride {
       const kind = this.mode;
       if (kind === "car" && this.loaner) {
         // Leave the borrowed car parked here; you can get back in later.
-        this.loaners.push({ obj: this.obj!, pos: this.pos.clone(), yaw: this.yaw, label: this.loaner.label });
-        if (this.loaners.length > 6) this.engine.scene.remove(this.loaners.shift()!.obj);
+        // Take the steering wheel we fitted back out (it's added again next time).
+        const o = this.obj!;
+        o.remove(...o.children.filter((c) => (c as THREE.Mesh).geometry?.type === "TorusGeometry"));
+        this.loaners.push({ obj: o, pos: this.pos.clone(), yaw: this.yaw, ...this.loaner });
+        const drop = this.loaners.findIndex((l) => !l.keep);
+        if (this.loaners.length > 6 && drop >= 0) this.engine.scene.remove(this.loaners.splice(drop, 1)[0].obj);
         this.loaner = null;
       } else this.garage.set(kind, { obj: this.obj!, pos: this.pos.clone(), yaw: this.yaw, spin: this.spin, front: this.frontWheels });
       const a = this.ensureAvatar();
@@ -1227,7 +1532,7 @@ export class Ride {
   }
 
   /** Walk mode: jump to a place — home (the palace hall) or the museum (its lobby). */
-  goTo(where: "home" | "museum" | "museumWest" | "dino" | "living" | "kitchen" | "security" | "upstairs" | "bedroom" | "gym") {
+  goTo(where: "home" | "museum" | "museumWest" | "dino" | "living" | "kitchen" | "security" | "upstairs" | "bedroom" | "gym" | "golf" | "golfCart") {
     if (this.mode !== "walk") this.start("walk");
     const s = this.home.spots();
     const M = MUSEUM;
@@ -1242,6 +1547,8 @@ export class Ride {
       upstairs: { ...s.upstairs, label: "Home · first floor landing — bedroom, bathroom, study, gym" },
       bedroom: { ...s.bedroom, label: "Home · master bedroom" },
       gym: { ...s.gym, label: "Home · home gym" },
+      golf: { x: HOLES[0].tee.x + 2.5, z: HOLES[0].tee.z + 2.5, yaw: Math.PI * 1.25, label: "⛳ Waris Golf Links · hole 1 tee — press Q to play" },
+      golfCart: { x: this.golf.cartHome.x - 2.2, z: this.golf.cartHome.z, yaw: Math.PI / 2, label: "The golf cart — press E to drive it" },
     }[where] as { x: number; z: number; yaw: number; y?: number; label: string };
     const idx = this.index!;
     this.pos.set(at.x, 0, at.z);
@@ -1486,7 +1793,7 @@ export class Ride {
 
   private drive(dt: number) {
     const idx = this.index!;
-    const spec = this.mode === "car" ? { ...ROAD.car, ...this.carModel } : ROAD.bike;
+    const spec = this.mode === "car" ? { ...ROAD.car, ...this.carModel, ...(this.loaner?.spec ?? {}) } : ROAD.bike;
     const thr = THREE.MathUtils.clamp(this.key("w", "arrowup") - this.key("s", "arrowdown") + this.touch.throttle, -1, 1);
     const st = THREE.MathUtils.clamp(this.key("d", "arrowright") - this.key("a", "arrowleft") + this.touch.steer, -1, 1);
     const boost = this.keys.has("shift");
@@ -1566,6 +1873,10 @@ export class Ride {
   private walk(dt: number) {
     const idx = this.index!;
     const a = this.ensureAvatar();
+    if (this.golfAddr && this.golfStep(dt, a)) {
+      this.pet?.update(dt, { x: this.pos.x, y: this.pos.y, z: this.pos.z, yaw: this.yaw, v: 0, state: "idle" }, this.index ?? undefined);
+      return;
+    }
     const fIn = THREE.MathUtils.clamp(this.key("w", "arrowup") - this.key("s", "arrowdown") + this.touch.throttle, -1, 1);
     const sIn = THREE.MathUtils.clamp(this.key("d", "arrowright") - this.key("a", "arrowleft") + this.touch.steer, -1, 1);
     if (this.homeSeat && (fIn !== 0 || sIn !== 0 || this.keys.has(" "))) this.leaveSeat();
@@ -1658,6 +1969,7 @@ export class Ride {
     this.canShoot = games.canShoot(this.pos.x, this.pos.z);
     this.actT -= dt;
     const state: AvatarState = this.actT > 0 ? this.actState : this.air ? "jump" : this.v > 3.2 ? "run" : this.v > 0.2 ? "walk" : (this.emote ?? "idle");
+    this.netState = this.homeSeat ? this.homeSeat.state : state;
     a.root.position.copy(this.pos);
     a.root.rotation.x = 0;
     a.root.rotation.y = this.yaw;
@@ -1714,8 +2026,12 @@ export class Ride {
     this.hud.gear = state === "run" ? (this.v > 6.5 ? "SPRINT" : "RUN") : state === "walk" ? "WALK" : state === "idle" && this.runMode ? "RUN MODE" : state.toUpperCase();
     this.nameClock -= dt;
     const gameLine = games.status(this.pos.x, this.pos.z);
-    if (this.nearby) this.hud.status = this.nearby === "car" ? `Press E to drive your ${this.carModel.label.toLowerCase()}` : "Press E to ride the bike";
+    const gi = this.golfInfo;
+    if (gi && this.golf.noteT > 0) this.hud.status = this.golf.note;
+    else if (this.nearby) this.hud.status = this.nearby === "car" ? `Press E to drive your ${this.carModel.label.toLowerCase()}` : "Press E to ride the bike";
     else if (this.nearTake) this.hud.status = `Press E to jump into the ${this.nearTake.label}`;
+    else if (gi && this.actT <= 0 && performance.now() - this.golfWalkAsk > 3500)
+      this.hud.status = gi.state === "flight" || gi.state === "roll" ? `Ball in play · ${gi.toPin.toFixed(0)} m from the pin` : `⛳ Waris Golf Links · hole ${gi.hole} (par ${gi.par}) · ${gi.toPin.toFixed(0)} m · round ${gi.total} · Q to play your ball`;
     else if (gameLine && this.actT <= 0) this.hud.status = gameLine;
     else if (this.nameClock <= 0 && this.actT <= 0) {
       this.nameClock = 0.5;
@@ -1756,16 +2072,18 @@ export class Ride {
       return;
     }
     const base = this.camYaw + this.look.yaw;
+    // Golf: follow the ball in flight.
+    const F = this.golfFocus(dt) ?? this.pos;
     // Orbit: drag to swing round and up (to a bird's-eye view), scroll / pinch / + − to zoom.
     // Indoors (the roof stays on), the camera keeps inside the room: walls pull it in.
     const indoors = this.home.inside(this.pos.x, this.pos.z);
     const dist = (indoors ? Math.min(this.look.dist, 5) : this.look.dist) + Math.min(1.5, this.v * 0.2);
     const elev = THREE.MathUtils.clamp(0.42 - this.look.pitch * 1.1, -0.12, indoors ? 0.7 : 1.45);
-    const head = this.pos.clone().addScaledVector(UP, 1.5);
+    const head = F.clone().addScaledVector(UP, 1.5);
     const want = new THREE.Vector3(
-      this.pos.x - Math.sin(base) * Math.cos(elev) * dist,
-      this.pos.y + 1.5 + Math.sin(elev) * dist,
-      this.pos.z - Math.cos(base) * Math.cos(elev) * dist,
+      F.x - Math.sin(base) * Math.cos(elev) * dist,
+      F.y + 1.5 + Math.sin(elev) * dist,
+      F.z - Math.cos(base) * Math.cos(elev) * dist,
     );
     // Pull in rather than end up inside a wall (only up close: zoomed out, you see over it).
     for (let k = 0; k < (this.look.dist < 9 || indoors ? 8 : 0); k++) {
@@ -1779,7 +2097,7 @@ export class Ride {
     this.camPos.lerp(want, 1 - Math.exp(-dt * 8));
     cam.position.copy(this.camPos);
     const ahead = Math.max(0, 1.2 - this.look.dist * 0.05);
-    cam.lookAt(this.pos.x + Math.sin(base) * ahead, this.pos.y + 1.2 + Math.min(0.25, 2 / this.look.dist), this.pos.z + Math.cos(base) * ahead);
+    cam.lookAt(F.x + Math.sin(base) * ahead, F.y + 1.2 + Math.min(0.25, 2 / this.look.dist), F.z + Math.cos(base) * ahead);
   }
 
   /** Name of the road under the vehicle (nearest link within a few metres). */

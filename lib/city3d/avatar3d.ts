@@ -37,8 +37,16 @@ export interface AvatarLook {
   glasses: boolean;
   beardOn: boolean;
   /** "bomber" (open jacket over a tee) or "hoodie". */
-  outfit?: "bomber" | "hoodie" | "gym";
-  hairStyle?: "quiff" | "curly";
+  outfit?: "bomber" | "hoodie" | "gym" | "dress";
+  /** Her dress / frock: hem (m below the hips), flare (m), sleeves, and an optional polka-dot colour. jacket = dress colour, trim = sash. */
+  dress?: { hem: number; flare: number; sleeve: "puff" | "short" | "strap"; dots?: string };
+  /** Sneakers (default) or ballet flats. */
+  shoeStyle?: "sneaker" | "flats";
+  hairStyle?: "quiff" | "curly" | "long" | "ponytail";
+  /** Body: his (default) or hers. */
+  body?: "male" | "female";
+  /** Her earrings (small gold hoops). */
+  earrings?: boolean;
   eyewear?: "aviator" | "round";
   /** Colour of the zip / placket line down a jacket (defaults to dark brown). */
   zip?: string;
@@ -201,18 +209,25 @@ function heroSculpt(L: AvatarLook, defs: Record<string, JointDef>) {
       return { c: [c.r * k, c.g * k, c.b * k], s: [s[0], s[1], s[2]] };
     };
     const hoodie = L.outfit === "hoodie";
+    const female = L.body === "female";
+    const dress = female && L.outfit === "dress" && L.dress ? L.dress : undefined;
+    const SATIN: Surf = [0.42, 0, 0.35];
     H = sculptHero(defs, {
       hoodie,
-      gym: L.outfit === "gym",
+      gym: L.outfit === "gym" && !female,
+      dress: dress ? { hem: dress.hem, flare: dress.flare, sleeve: dress.sleeve, dots: !!dress.dots } : undefined,
       curly: L.hairStyle === "curly",
-      beard: L.beardOn,
+      beard: L.beardOn && !female,
+      female,
+      long: L.hairStyle === "long" || L.hairStyle === "ponytail" ? L.hairStyle : undefined,
       pal: {
         skin: P(L.skin, SKIN),
-        lips: P("#a5655a", [0.38, 0, -1]),
+        lips: P(female ? "#b2545f" : "#a5655a", [female ? 0.3 : 0.38, 0, -1]),
         hair: P(L.hair, HAIR),
         beard: P(L.beard, HAIR),
-        top: P(L.jacket, hoodie ? FLEECE : NYLON),
-        trim: P(hoodie ? L.jacket : L.trim, RIB),
+        top: P(L.jacket, dress ? SATIN : hoodie ? FLEECE : NYLON),
+        trim: P(hoodie ? L.jacket : L.trim, dress ? SATIN : RIB),
+        dots: P(dress?.dots ?? "#ffffff", SATIN),
         tee: P(L.tee, COTTON),
         zip: P(L.zip ?? "#2a1810", L.zip ? COTTON : NYLON),
         jeans: P(L.jeans, L.outfit === "gym" ? COTTON : DENIM),
@@ -316,8 +331,9 @@ export class Avatar {
     if (!sculpt) add("hips", lathe([[0.194, 0.075], [0.198, 0.03], [0.19, 0.0]], 24), "#141416", LEATHER, 0, 0, 0, 1, 1, 0.86); // belt
     if (!sculpt) add("hips", new THREE.BoxGeometry(0.06, 0.042, 0.012), "#b9bcc0", STEEL, 0, 0.052, 0.165); // buckle
     if (!sculpt) for (const x of [-0.12, -0.05, 0.05, 0.12]) add("hips", new THREE.BoxGeometry(0.012, 0.05, 0.008), L.jeans, DENIM, x, 0.05, x * 0.2 + 0.158 - Math.abs(x) * 0.25);
-    if (L.outfit !== "gym") add("hips", new THREE.BoxGeometry(0.004, 0.11, 0.004), "#9b7a3a", COTTON, 0.018, -0.03, 0.155); // fly stitch
-    if (L.outfit !== "gym") for (const s of [-1, 1]) {
+    const jeansOn = L.outfit !== "gym" && L.outfit !== "dress";
+    if (jeansOn) add("hips", new THREE.BoxGeometry(0.004, 0.11, 0.004), "#9b7a3a", COTTON, 0.018, -0.03, 0.155); // fly stitch
+    if (jeansOn) for (const s of [-1, 1]) {
       add("hips", new THREE.TorusGeometry(0.06, 0.0035, 4, q(14), Math.PI / 2), "#9b7a3a", COTTON, s * 0.1, 0.02, 0.135, 1, 1, 1, 0, s > 0 ? Math.PI : -Math.PI / 2); // front pocket curve
       add("hips", new THREE.BoxGeometry(0.1, 0.11, 0.006), L.jeans, DENIM, s * 0.09, -0.04, -0.142, 1, 1, 1, 0.25); // back pocket
       add("hips", new THREE.BoxGeometry(0.1, 0.004, 0.008), "#9b7a3a", COTTON, s * 0.09, 0.012, -0.13, 1, 1, 1, 0.25);
@@ -333,31 +349,43 @@ export class Avatar {
       if (!sculpt) add("shin" + side, lathe([[0.074, -0.335], [0.076, -0.36], [0.074, -0.385]], 16), L.jeans, DENIM); // turned-up hem
       J("foot" + side, this.j["shin" + side], 0, -0.42, 0);
       const f = "foot" + side;
-      // Sneaker: shaped two-tone sole with toe spring, padded upper, tongue, criss-cross laces, heel tab.
-      const sole = new THREE.Shape();
-      sole.moveTo(-0.1, 0);
-      sole.lineTo(0.17, 0);
-      sole.quadraticCurveTo(0.215, 0.005, 0.205, 0.035);
-      sole.lineTo(-0.105, 0.035);
-      sole.quadraticCurveTo(-0.125, 0.018, -0.1, 0);
-      const sg = new THREE.ExtrudeGeometry(sole, { depth: 0.112, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 2, curveSegments: q(10) });
-      sg.translate(0, 0, -0.056);
-      sg.rotateY(-Math.PI / 2);
-      add(f, sg, L.sole, RUBBER, 0, -0.085, 0.04);
-      add(f, new THREE.BoxGeometry(0.118, 0.012, 0.3), "#e8e8e8", RUBBER, 0, -0.052, 0.045); // midsole stripe
-      add(f, sph(0.06, 16, 10), L.shoes, LEATHER, 0, -0.03, 0.15, 0.98, 0.62, 1.15); // toe box
-      add(f, new THREE.BoxGeometry(0.114, 0.075, 0.2), L.shoes, LEATHER, 0, -0.012, 0.01);
-      add(f, sph(0.058, 14, 10), L.shoes, LEATHER, 0, -0.005, -0.07, 1.0, 1.05, 0.85); // heel counter
-      add(f, new THREE.BoxGeometry(0.03, 0.05, 0.014), L.shoes, LEATHER, 0, 0.04, -0.12, 1, 1, 1, -0.2); // heel tab
-      add(f, new THREE.BoxGeometry(0.07, 0.016, 0.12), L.shoes, NYLON, 0, 0.03, 0.06, 1, 1, 1, -0.35); // tongue
-      for (let k = 0; k < 4; k++) {
-        const z = 0.1 - k * 0.028, y = 0.012 + k * 0.01;
-        for (const d of [-1, 1]) add(f, new THREE.BoxGeometry(0.062, 0.006, 0.006), L.laces, COTTON, 0, y, z, 1, 1, 1, -0.35, 0, d * 0.45);
+      if (L.shoeStyle === "flats") {
+        // Ballet flats: a slim sole, a low-cut satin upper over the toes, a little bow; the top of the foot shows.
+        add(f, new THREE.BoxGeometry(0.09, 0.012, 0.27), L.sole, RUBBER, 0, -0.08, 0.045);
+        add(f, sph(0.05, 16, 10), L.skin, SKIN, 0, -0.045, 0.06, 0.9, 0.55, 2.2); // instep
+        add(f, sph(0.052, 16, 10), L.shoes, LEATHER, 0, -0.055, 0.14, 0.95, 0.52, 1.15); // toe cap
+        add(f, sph(0.05, 14, 10), L.shoes, LEATHER, 0, -0.05, -0.06, 0.95, 0.6, 0.9); // heel cup
+        for (const d of [-1, 1]) add(f, new THREE.BoxGeometry(0.008, 0.035, 0.2), L.shoes, LEATHER, d * 0.046, -0.058, 0.04); // sides
+        for (const d of [-1, 1]) add(f, sph(0.012, 8, 6), L.laces, COTTON, d * 0.012, -0.03, 0.105, 1.2, 0.6, 0.8); // bow
+        add(f, sph(0.006, 6, 4), L.laces, COTTON, 0, -0.03, 0.106);
+      } else {
+        // Sneaker: shaped two-tone sole with toe spring, padded upper, tongue, criss-cross laces, heel tab.
+        const sole = new THREE.Shape();
+        sole.moveTo(-0.1, 0);
+        sole.lineTo(0.17, 0);
+        sole.quadraticCurveTo(0.215, 0.005, 0.205, 0.035);
+        sole.lineTo(-0.105, 0.035);
+        sole.quadraticCurveTo(-0.125, 0.018, -0.1, 0);
+        const sg = new THREE.ExtrudeGeometry(sole, { depth: 0.112, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 2, curveSegments: q(10) });
+        sg.translate(0, 0, -0.056);
+        sg.rotateY(-Math.PI / 2);
+        add(f, sg, L.sole, RUBBER, 0, -0.085, 0.04);
+        add(f, new THREE.BoxGeometry(0.118, 0.012, 0.3), "#e8e8e8", RUBBER, 0, -0.052, 0.045); // midsole stripe
+        add(f, sph(0.06, 16, 10), L.shoes, LEATHER, 0, -0.03, 0.15, 0.98, 0.62, 1.15); // toe box
+        add(f, new THREE.BoxGeometry(0.114, 0.075, 0.2), L.shoes, LEATHER, 0, -0.012, 0.01);
+        add(f, sph(0.058, 14, 10), L.shoes, LEATHER, 0, -0.005, -0.07, 1.0, 1.05, 0.85); // heel counter
+        add(f, new THREE.BoxGeometry(0.03, 0.05, 0.014), L.shoes, LEATHER, 0, 0.04, -0.12, 1, 1, 1, -0.2); // heel tab
+        add(f, new THREE.BoxGeometry(0.07, 0.016, 0.12), L.shoes, NYLON, 0, 0.03, 0.06, 1, 1, 1, -0.35); // tongue
+        for (let k = 0; k < 4; k++) {
+          const z = 0.1 - k * 0.028, y = 0.012 + k * 0.01;
+          for (const d of [-1, 1]) add(f, new THREE.BoxGeometry(0.062, 0.006, 0.006), L.laces, COTTON, 0, y, z, 1, 1, 1, -0.35, 0, d * 0.45);
+        }
+        add(f, new THREE.BoxGeometry(0.004, 0.03, 0.09), "#c9c9c9", LEATHER, s * 0.058, -0.02, 0.05, 1, 1, 1, 0.3); // side stripe
       }
-      add(f, new THREE.BoxGeometry(0.004, 0.03, 0.09), "#c9c9c9", LEATHER, s * 0.058, -0.02, 0.05, 1, 1, 1, 0.3); // side stripe
     }
 
-    const gym = L.outfit === "gym" && sculpt;
+    // Gym and dresses: the sculpted body is the whole garment (no jacket extras, no cuffs).
+    const gym = (L.outfit === "gym" || L.outfit === "dress") && sculpt;
     const bomber = L.outfit !== "hoodie" && !gym;
     if (gym) {
       J("spine", hips, 0, 0.08, 0);
@@ -440,8 +468,13 @@ export class Avatar {
       furNow = null;
     }
     furNow = { len: curly ? 0.016 : 0.013, key: "hair" };
+    const longHair = L.hairStyle === "long" || L.hairStyle === "ponytail";
     if (sculpt) {
       /* hair is part of the sculpted head */
+    } else if (longHair) {
+      add("head", new THREE.SphereGeometry(0.114, q(30), q(16), 0, Math.PI * 2, 0, Math.PI * 0.52), L.hair, HAIR, 0, 0.1, -0.012, 0.98, 0.86, 1.05);
+      if (L.hairStyle === "long") add("head", sph(0.09, 16, 12), L.hair, HAIR, 0, -0.01, -0.07, 1.0, 1.9, 0.55);
+      else add("head", new THREE.CapsuleGeometry(0.024, 0.16, 4, 8), L.hair, HAIR, 0, 0.06, -0.15, 1, 1, 1, 0.25);
     } else if (!curly) {
       // Hair: a cap plus clumps swept up and back.
       add("head", new THREE.SphereGeometry(0.112, q(30), q(14), 0, Math.PI * 2, 0, Math.PI * 0.48), L.hair, HAIR, 0, 0.1, -0.01, 0.97, 0.82, 1.05);
@@ -498,16 +531,19 @@ export class Avatar {
         add("head", sph(0.005, 6, 4), "#cfd2d6", STEEL, s * 0.016, 0.086, 0.118); // nose pads
       } else {
         // Real eyes: glossy whites, a brown iris, pupil and catchlight, and lids that blink.
-        const ex = s * 0.036, ey = 0.098, ez = 0.094;
+        const her = L.body === "female";
+        const ex = s * 0.036, ey = 0.098, ez = her && sculpt ? 0.088 : 0.094;
         add("head", sph(0.0128, 16, 12), "#efe9e1", EYEBALL, ex, ey, ez);
-        add("head", sph(0.0068, 14, 10), "#4b2a15", EYEBALL, ex, ey, ez + 0.0096, 1, 1, 0.5);
-        add("head", sph(0.0031, 10, 8), "#0b0705", EYEBALL, ex, ey, ez + 0.0118, 1, 1, 0.5);
+        // Hers: a slightly larger, warmer iris and pupil — a softer, sweeter gaze.
+        add("head", sph(her ? 0.0078 : 0.0068, 14, 10), her ? "#5a3219" : "#4b2a15", EYEBALL, ex, ey, ez + (her ? 0.0092 : 0.0096), 1, 1, 0.5);
+        add("head", sph(her ? 0.0037 : 0.0031, 10, 8), "#0b0705", EYEBALL, ex, ey, ez + (her ? 0.0116 : 0.0118), 1, 1, 0.5);
         add("head", sph(0.0013, 6, 4), "#ffffff", EYEBALL, ex - s * 0.002, ey + 0.0026, ez + 0.0128);
         J("lid" + side, head, ex, ey, ez);
         const lid = new THREE.SphereGeometry(0.0138, q(16), q(8), 0, Math.PI * 2, 0, Math.PI / 2);
         lid.rotateX(-1.45);
         add("lid" + side, lid, L.skin, SKIN);
-        add("lid" + side, new THREE.TorusGeometry(0.0128, sculpt ? 0.0007 : 0.0012, 4, q(16), Math.PI), "#1a120d", HAIR, 0, 0.001, 0.003, 1, 0.5, 1, -0.4); // lashes
+        add("lid" + side, new THREE.TorusGeometry(0.0128, her ? 0.0013 : sculpt ? 0.0007 : 0.0012, 4, q(16), Math.PI), "#1a120d", HAIR, 0, 0.001, 0.003, 1, 0.5, 1, -0.4); // lashes
+        if (her) add("lid" + side, new THREE.ConeGeometry(0.0016, 0.007, 4), "#1a120d", HAIR, s * 0.0125, 0.0035, 0.0045, 1, 1, 1, 0, 0, -s * 1.0); // a little flick at the outer corner
         if (eyewear === "round") {
           // Thin round black frames.
           add("head", new THREE.TorusGeometry(0.0245, 0.0015, 8, q(32)), "#1c1c1e", FRAME, ex, ey, 0.117, 1, 1, 1, 0, 0, s * 0.1);
@@ -520,10 +556,15 @@ export class Avatar {
       add("head", new THREE.BoxGeometry(0.02, 0.0028, 0.004), "#cfd2d6", STEEL, 0, 0.118, 0.114);
     } else if (eyewear === "round") add("head", new THREE.TorusGeometry(0.0095, 0.0015, 6, q(12), Math.PI), "#1c1c1e", FRAME, 0, 0.1, 0.119);
 
+    if (L.body === "female" && L.earrings !== false)
+      for (const s of [-1, 1]) add("head", new THREE.TorusGeometry(0.011, 0.0018, 6, q(18)), "#d8b24a", STEEL, s * 0.081, 0.054, -0.006, 1, 1, 1, 0, 0, Math.PI / 2); // small gold hoops
+
+    if (L.hairStyle === "ponytail") add("head", new THREE.TorusGeometry(0.02, 0.0065, 8, q(20)), "#c3262d", COTTON, 0, 0.145, -0.104, 1, 1, 1, 0.5); // scrunchie
+
     /* Arms: puffed bomber sleeves with ribbed cuffs, a zip pocket on the left sleeve, steel watch. */
     for (const s of [-1, 1]) {
       const side = s < 0 ? "L" : "R";
-      J("shoulder" + side, this.j.chest, s * 0.225, 0.2, -0.01);
+      J("shoulder" + side, this.j.chest, s * (L.body === "female" ? 0.2 : 0.225), L.body === "female" ? 0.195 : 0.2, -0.01);
       if (!sculpt) add("shoulder" + side, sph(0.084, 16, 12), L.jacket, NYLON, 0, -0.005, 0, 1.05, 0.95, 1);
       J("arm" + side, this.j["shoulder" + side], 0, 0, 0);
       if (!sculpt) limb("arm" + side, [[0.074, 0], [0.078, 0.08], [0.072, 0.2], [0.064, 0.3]], L.jacket, NYLON);
@@ -569,7 +610,7 @@ export class Avatar {
       if (name === "head") this.headMesh = m;
     }
     const FUR_OPTS: Record<string, FurOpts> = {
-      hair: { shells: 14, density: 1500, gravity: 0.12, thickness: 0.4, curl: L.hairStyle === "curly" ? 0.9 : 0.12 },
+      hair: { shells: 14, density: 1500, gravity: L.hairStyle === "long" || L.hairStyle === "ponytail" ? 0.3 : 0.12, thickness: 0.4, curl: L.hairStyle === "curly" ? 0.9 : 0.12 },
       beard: { shells: 10, density: 1900, gravity: 0.2, thickness: 0.38 },
     };
     for (const name in furParts)
@@ -635,7 +676,8 @@ export class Avatar {
       for (let v = 0; v < fur.length; v++) fur[v] = h.furKind![v] === kind ? h.fur![v] : 0;
       g.setAttribute("fur", new THREE.BufferAttribute(fur, 1));
       g.setIndex(tris);
-      const o: FurOpts = kind === 1 ? { shells: 14, density: 1500, gravity: 0.1, thickness: 0.42, curl: L.hairStyle === "curly" ? 0.9 : 0.1 } : { shells: 10, density: 2100, gravity: 0.25, thickness: 0.38, curl: 0.3 };
+      const long = L.hairStyle === "long" || L.hairStyle === "ponytail";
+      const o: FurOpts = kind === 1 ? { shells: 14, density: long ? 1900 : 1500, gravity: long ? 0.35 : 0.1, thickness: long ? 0.36 : 0.42, curl: L.hairStyle === "curly" ? 0.9 : long ? 0.04 : 0.1 } : { shells: 10, density: 2100, gravity: 0.25, thickness: 0.38, curl: 0.3 };
       this.j.head.add(furShells(g, o));
     }
   }
