@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useMemo, useRef, useState } from "react";
-import { Bell, Bus, Camera, Check, Construction, Droplets, Flame, Hospital, MapPin, Navigation, Phone, Shield, Star, Trash2, X } from "lucide-react";
+import Link from "next/link";
+import { Bell, Bus, Camera, Check, Construction, Droplets, Flame, Hospital, MapPin, MessageSquare, Navigation, Phone, Shield, Star, Trash2, X } from "lucide-react";
 import { CityMap, PoiMarker } from "@/components/map/CityMap";
 import { FlowChip, Panel, Segmented } from "@/components/common/kit";
 import { Tabs } from "@/components/ui/tabs";
@@ -39,9 +40,14 @@ export default function CitizenPage() {
             What a resident sees: report civic issues and track them to resolution, check traffic and air near home, find emergency services and buses, and receive alerts.
           </p>
         </div>
+        <span className="flex flex-wrap items-center gap-2">
+        <Link href="/queries" className="inline-flex items-center gap-2 rounded-control bg-primary px-3 py-2 text-[13px] font-medium text-on-primary hover:bg-primary-hover">
+          <MessageSquare className="h-4 w-4" /> Raise a query
+        </Link>
         <span className="inline-flex items-center gap-2 rounded-control border border-hair bg-surface px-3 py-2 text-[13px] text-muted">
           <MapPin className="h-4 w-4 text-primary" />
           Home: <span className="font-medium text-ink">{sectorLabel(sectorAt(home.x, home.y) ?? HOME)}</span>
+        </span>
         </span>
       </header>
       <Tabs<Tab>

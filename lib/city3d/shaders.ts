@@ -269,9 +269,8 @@ export const FILM_FRAG = /* glsl */ `
 `;
 
 /**
- * Foliage: every tree its own shade of green, from deep forest green to a
- * fresh light green, with a touch of sunlit yellow on the upward-facing
- * leaves. Applied to the city's tree materials (and New Town's trees). With
+ * Foliage: every tree its own shade of deep green, from shaded forest green to
+ * a muted olive, with a faint warm yellow on the sunlit, upward-facing leaves. Applied to the city's tree materials (and New Town's trees). With
  * vertex colours, only green-ish vertices are recoloured (trunks stay brown).
  */
 /** Shared wind clock for all foliage (advanced by the engine every frame). */
@@ -331,14 +330,18 @@ float folH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
     if (leaf) {
       float cell = folH(floor(vFolW.xz / 3.5));
       float fine = folH(floor(vFolW.xz * 1.6) + floor(vFolW.y * 1.6) * 7.0);
-      vec3 dark = vec3(0.035, 0.13, 0.035);
-      vec3 mid = vec3(0.09, 0.27, 0.06);
-      vec3 light = vec3(0.22, 0.43, 0.09);
-      vec3 g = mix(dark, mid, smoothstep(0.0, 0.55, cell));
-      g = mix(g, light, smoothstep(0.5, 1.0, cell) * 0.85);
-      g *= 0.82 + 0.32 * fine;
-      float top = smoothstep(0.3, 0.9, vFolUp);
-      g = mix(g, vec3(0.45, 0.52, 0.1), top * step(0.6, fine) * 0.5);
+      // Real foliage reads dark: deep green in the shade, a muted olive-green in the
+      // light, and only a faint warm yellow where leaves catch the sun (linear RGB).
+      vec3 dark = vec3(0.018, 0.055, 0.016);
+      vec3 mid = vec3(0.04, 0.11, 0.026);
+      vec3 olive = vec3(0.085, 0.15, 0.035);
+      vec3 g = mix(dark, mid, smoothstep(0.0, 0.6, cell));
+      g = mix(g, olive, smoothstep(0.55, 1.0, cell) * 0.7);
+      g *= 0.8 + 0.35 * fine;
+      // Inner, lower and downward-facing leaves sit in the crown's own shade.
+      float top = smoothstep(0.2, 0.95, vFolUp);
+      g *= mix(0.72, 1.0, smoothstep(-0.6, 0.4, vFolUp));
+      g = mix(g, vec3(0.2, 0.22, 0.05), top * step(0.55, fine) * 0.35);
       diffuseColor.rgb = g;
     }
   }`,

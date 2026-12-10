@@ -874,6 +874,8 @@ export class Ride {
       if (k === "b") return this.switchVehicle();
       if (k === "e" || k === "f") return this.enterOrExit();
       if (k === "q" && this.mode === "walk") return this.shoot();
+      if (k === "q" && this.mode === "car" && this.obj === this.golf.cart) return this.golfCartToBall();
+      if (k === "y" && this.mode === "walk" && this.golfInfo) return this.golfRideCart();
       if ((k === "enter" || k === "h") && this.mode === "walk" && this.golfInfo) return this.golfAuto();
       if (k === "t" && this.mode === "walk" && this.golfInfo) return this.golfCallCart();
       if (k === "p" && this.mode === "car") return this.repaint();
@@ -1243,6 +1245,11 @@ export class Ride {
 
   /* ------------------------------------------------------------------ golf */
 
+  /** Driving the golf cart (and whether it's driving itself to the ball). */
+  get golfCartInfo() {
+    if (this.mode !== "car" || !this.life?.newtown?.golf || this.obj !== this.golf.cart) return null;
+    return { auto: this.cartAuto, toBall: Math.hypot(this.golf.bp.x - this.pos.x, this.golf.bp.z - this.pos.z), onCourse: this.golf.on(this.pos.x, this.pos.z) };
+  }
   /** For the HUD and touch controls: are we on the course, addressing a ball, with what club / power. */
   get golfInfo() {
     if (this.mode !== "walk" || !this.golf.on(this.pos.x, this.pos.z)) return null;
@@ -1292,7 +1299,7 @@ export class Ride {
     if (!CLUBS[A.club].putt || g.distToPin() > 9) A.club = g.suggestClub();
     A.aim = g.aimAtPin();
     // A touch of human error, so even assisted shots aren't all identical.
-    const power = THREE.MathUtils.clamp(g.autoPower(A.aim, A.club) * (1 + (Math.random() - 0.5) * 0.06), 0.04, 1);
+    const power = THREE.MathUtils.clamp(g.autoPower(A.aim, A.club) * (1 + (Math.random() - 0.5) * 0.08), 0.03, 1);
     this.golfStartSwing(A.aim, power, A.club, 0.7);
   }
   /** Bring the golf cart to where you are on the course. */
@@ -1308,6 +1315,62 @@ export class Ride {
     L.yaw = this.yaw;
     this.hud.status = "🛺 Your golf cart is here — press E to drive it";
     this.onChange?.();
+  }
+  /** One tap: the cart comes to you, you get in, and it drives you to your ball. */
+  golfRideCart() {
+    const g = this.golf;
+    if (this.mode === "car" && this.obj === g.cart) return this.golfCartToBall();
+    if (this.mode !== "walk" || this.golfSwing) return;
+    this.golfAddr = null;
+    g.showAim(false);
+    this.golfCallCart();
+    const i = this.loaners.findIndex((l) => l.obj === g.cart);
+    if (i < 0) return;
+    this.takeCar({ loaner: i, label: "golf cart" });
+    this.golfCartToBall();
+  }
+  /** In the cart: drive yourself to the ball (any steering or pedal takes back control). */
+  golfCartToBall() {
+    const g = this.golf;
+    if (this.mode !== "car" || this.obj !== g.cart) return;
+    if (g.state === "holed") g.nextHole();
+    this.cartAuto = true;
+    this.cartAutoT = this.cartStuckT = 0;
+    this.hud.status = "🛺 Driving you to your ball… (steer or brake to take over)";
+    this.onChange?.();
+  }
+  /** Cart autopilot: drive to just short of the ball, then hop out and line up the shot. */
+  private cartAuto = false;
+  private cartAutoT = 0;
+  private cartStuckT = 0;
+  private cartAutoStep(dt: number): { thr: number; st: number } | null {
+    if (!this.cartAuto) return null;
+    const g = this.golf;
+    if (this.obj !== g.cart || this.mode !== "car") return ((this.cartAuto = false), null);
+    const dx = g.bp.x - this.pos.x, dz = g.bp.z - this.pos.z, d = Math.hypot(dx, dz);
+    this.cartAutoT += dt;
+    this.cartStuckT = Math.abs(this.v) < 0.3 ? this.cartStuckT + dt : 0;
+    // There, or blocked by a tree / the fence, or taking too long: stop and walk the rest.
+    const arrived = d < 3.4 && Math.abs(this.v) < 0.4;
+    const giveUp = this.cartAutoT > 25 || this.cartStuckT > 2.5;
+    if (arrived || giveUp) {
+      this.cartAuto = false;
+      this.cartAutoT = this.cartStuckT = 0;
+      this.v = 0;
+      this.enterOrExit();
+      if ((this.mode as RideMode) === "walk") this.golfPlay();
+      else this.hud.status = "🛺 At your ball — press E to get out, then Q to play";
+      this.onChange?.();
+      return { thr: 0, st: 0 };
+    }
+    if (d < 3.4) {
+      this.v *= Math.exp(-dt * 6);
+      return { thr: 0, st: 0 };
+    }
+    const want = Math.atan2(dx, dz), err = wrap(want - this.yaw);
+    const st = THREE.MathUtils.clamp(-err * 2.2, -1, 1);
+    const thr = Math.abs(err) > 1.2 ? 0.35 : d < 9 ? (this.v > 2.5 ? -0.4 : 0.35) : 1;
+    return { thr, st };
   }
   /** Walk straight over to your ball. */
   private golfGoToBall() {
@@ -1892,8 +1955,15 @@ export class Ride {
   private drive(dt: number) {
     const idx = this.index!;
     const spec = this.mode === "car" ? { ...ROAD.car, ...this.carModel, ...(this.loaner?.spec ?? {}) } : ROAD.bike;
-    const thr = THREE.MathUtils.clamp(this.key("w", "arrowup") - this.key("s", "arrowdown") + this.touch.throttle, -1, 1);
-    const st = THREE.MathUtils.clamp(this.key("d", "arrowright") - this.key("a", "arrowleft") + this.touch.steer, -1, 1);
+    let thr = THREE.MathUtils.clamp(this.key("w", "arrowup") - this.key("s", "arrowdown") + this.touch.throttle, -1, 1);
+    let st = THREE.MathUtils.clamp(this.key("d", "arrowright") - this.key("a", "arrowleft") + this.touch.steer, -1, 1);
+    if (this.cartAuto) {
+      if (thr !== 0 || st !== 0 || this.keys.has(" ")) this.cartAuto = false; // you took the wheel
+      else {
+        const ap = this.cartAutoStep(dt);
+        if (ap) ((thr = ap.thr), (st = ap.st));
+      }
+    }
     const boost = this.keys.has("shift");
     const handbrake = this.keys.has(" ");
     const vmax = boost ? spec.boost : spec.vmax;

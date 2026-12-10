@@ -10,6 +10,7 @@ import { SosButton } from "@/components/layout/sos";
 import { useAuth } from "@/lib/auth/auth-context";
 import { canOpen, roleInfo } from "@/lib/auth/roles";
 import { useCity, useNow } from "@/lib/store/city-store";
+import { inboxFor, useQueries } from "@/lib/store/queries";
 import { cn, formatAgo } from "@/lib/utils";
 
 const NAV_LINKS = [
@@ -20,6 +21,7 @@ const NAV_LINKS = [
   { href: "/surveillance", label: "Surveillance" },
   { href: "/environment", label: "Environment" },
   { href: "/citizen", label: "Citizen app" },
+  { href: "/queries", label: "Queries" },
 ];
 
 const SEV_DOT = { critical: "bg-danger", warning: "bg-warning", info: "bg-info" } as const;
@@ -28,6 +30,20 @@ export function Navbar() {
   const pathname = usePathname();
   const { user } = useAuth();
   const links = user ? NAV_LINKS.filter((l) => canOpen(user.role, l.href)) : [];
+  // Queries badge: new replies for a resident, unread queries in an officer's inbox.
+  const queries = useQueries();
+  const qBadge = !user ? 0 : user.role === "citizen" ? queries.filter((q) => q.by.email === user.email && !q.seenByCitizen).length : inboxFor(user.role, queries).filter((q) => !q.seenByOfficial).length;
+  const label = (l: { href: string; label: string }) =>
+    l.href === "/queries" && qBadge ? (
+      <>
+        {l.label}
+        <span className="ml-1.5 rounded-full bg-primary px-1.5 text-[11px] font-semibold leading-[18px] text-on-primary" aria-label={`${qBadge} new`}>
+          {qBadge}
+        </span>
+      </>
+    ) : (
+      l.label
+    );
   const [menuState, setMenuState] = useState<{ menu: "none" | "alerts" | "mobile"; path: string }>({ menu: "none", path: pathname });
   const menu = menuState.path === pathname ? menuState.menu : "none";
   const setMenu = (m: "none" | "alerts" | "mobile") => setMenuState({ menu: m, path: pathname });
@@ -70,7 +86,7 @@ export function Navbar() {
                   active ? "font-medium text-ink" : "text-muted hover:text-ink"
                 )}
               >
-                {link.label}
+                {label(link)}
                 {active ? <span className="absolute inset-x-3 -bottom-px h-0.5 bg-primary" aria-hidden="true" /> : null}
               </Link>
             );
@@ -119,7 +135,7 @@ export function Navbar() {
                 isActive(link.href) ? "bg-surface-raised font-medium text-ink" : "text-muted"
               )}
             >
-              {link.label}
+              {label(link)}
             </Link>
           ))}
         </nav>

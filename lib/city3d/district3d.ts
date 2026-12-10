@@ -294,7 +294,7 @@ export class NewTown {
     this.amenities.update(t, night);
     this.heritage.update(t, night, hour);
     this.home.update(t, night);
-    const dt = this.lastT < 0 ? 0 : Math.min(0.1, Math.max(0, t - this.lastT));
+    const dt = this.lastT < 0 ? 0 : Math.min(0.25, Math.max(0, t - this.lastT));
     this.lastT = t;
     this.golf.update(dt, t);
   }

@@ -120,7 +120,10 @@ outfits, and the choice is saved.
 
 **The golf cart**
 - Parked by the clubhouse. Press **E** next to it to drive.
-- Press **T** or tap 🛺 **Call the cart** to bring it to you anywhere on the course.
+- 🛺 **Ride the cart to my ball** (**Y**) brings the cart to you, puts you in it and drives you to
+  your ball, where you hop out ready to play. Steer or brake to take over.
+- In the cart, **Q** (🛺 **Drive me to my ball**) does the same from wherever you are.
+- Press **T** (📣 **Call the cart**) to bring it to you anywhere on the course.
 
 **Playing a shot**
 - **Q** walks you straight to your ball and addresses it.
@@ -132,6 +135,8 @@ outfits, and the choice is saved.
 
 **Assist (on by default)**
 - **Enter** or 🎯 **Auto shot** plays a full swing with the club and power picked for the pin.
+  Assist plays each candidate shot out in full (carry, bounces, roll, pond, fence) and picks
+  the one that finishes closest to the hole.
 - A white mark on the power meter shows the power that reaches the pin.
 - Turn Assist off on the golf pad to judge the power yourself.
 
@@ -152,9 +157,27 @@ outfits, and the choice is saved.
   (`/?join=CODE&at=golf`) that drops your friend on the first tee.
 - You see each other's ball (with a pink marker) and score on their name tags.
 
+### Queries 💬
+
+- **Residents** (Citizen accounts): **Queries → New query**.
+  - Pick a department, or let it be suggested from your words.
+  - Add a subject, details, where, an optional call-back number and a priority.
+  - Matching FAQ answers show while you type.
+  - Every query gets a reference (`QRY-1234`) and a reply deadline.
+  - Follow the conversation under **My queries**: reply, and rate the answer to close it.
+- **Officers** see their department's inbox; the Commissioner sees every department.
+  - Filter by status, department or search.
+  - Answer, mark in progress or close a query; the Commissioner can also forward it to another desk.
+  - Overdue queries are flagged.
+- The navbar shows a badge for new replies or unread queries. The Citizen app has a
+  **Raise a query** button.
+- Stored in this browser (like the rest of the demo). To see both sides, sign in as a citizen in
+  one tab and an officer in another.
+
 ### Sign in 👤
 
-- On a first visit you're asked for your name and who you play as (👦 Waris or 👧 Her).
+- In the city you play under your UrbanPulse account name. Tap the chip next to **Ride the
+  city** to change the name friends see or who you play as (👦 Waris or 👧 Her).
   Change it or sign out from the chip next to **Ride the city**.
 - The profile is saved on this device; there's no password or account server.
 - Your name is what friends see in rooms and on the golf course. You can also just look around

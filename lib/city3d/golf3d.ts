@@ -358,12 +358,27 @@ export class GolfLinks {
     // Trees round the edge and between the holes.
     let seed = 41;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    const greens = ["#2f6b2c", "#3f7f33", "#4f8f3a", "#5c9a3f", "#356f2e"];
+    // Deep, natural greens with a little olive-yellow (the foliage shader varies them further).
+    const greens = ["#24401c", "#2e4d22", "#3a5a26", "#46632a", "#55702f"];
+    const pick = (i: number) => greens[((i % greens.length) + greens.length) % greens.length];
     const tree = (x: number, z: number, s: number) => {
+      const conifer = rnd() < 0.45; // the forest side has plenty of pines
+      if (conifer) {
+        P.dark.push(tint(at(new THREE.CylinderGeometry(0.1 * s, 0.17 * s, 2.4 * s, 7), x, 1.2 * s, z), "#4a3424"));
+        for (let k = 0; k < 4; k++) {
+          const c = new THREE.ConeGeometry((1.55 - k * 0.32) * s, (1.9 - k * 0.2) * s, 9, 1);
+          c.rotateY(rnd() * 3);
+          P.trees.push(tint(at(c, x, (1.7 + k * 0.95) * s, z), pick(k + Math.floor(x * 3))));
+        }
+        return;
+      }
       P.dark.push(tint(at(new THREE.CylinderGeometry(0.14 * s, 0.2 * s, 2.2 * s, 7), x, 1.1 * s, z), "#5a3f2a"));
-      for (let k = 0; k < 5; k++) {
-        const a = k * 1.3 + x, rr = k ? 0.9 * s : 0;
-        P.trees.push(tint(at(new THREE.IcosahedronGeometry((k ? 1.0 : 1.4) * s, 1), x + Math.cos(a) * rr, (2.6 + (k ? 0.2 : 0.7)) * s, z + Math.sin(a) * rr), greens[(k + Math.floor(x)) % greens.length]));
+      for (const [bx, bz, a] of [[0.5, 0, 0.6], [-0.4, 0.4, 2.2], [0, -0.5, 4]]) P.dark.push(tint(at(new THREE.CylinderGeometry(0.05 * s, 0.08 * s, 1.1 * s, 5).rotateZ(bx * 0.9).rotateX(bz * 0.9), x + bx * 0.5 * s, 2.3 * s, z + bz * 0.5 * s), a > 3 ? "#4f3826" : "#5a3f2a"));
+      for (let k = 0; k < 6; k++) {
+        const a = k * 1.3 + x, rr = k ? 0.95 * s : 0;
+        const g = new THREE.IcosahedronGeometry((k ? 0.95 + rnd() * 0.25 : 1.4) * s, 1);
+        g.scale(1, 0.82, 1);
+        P.trees.push(tint(at(g, x + Math.cos(a) * rr, (2.7 + (k ? 0.15 + (k % 2) * 0.35 : 0.75)) * s, z + Math.sin(a) * rr), pick(k + Math.floor(x))));
       }
     };
     const clear = (x: number, z: number) => surfaceAt(x, z) === "rough" && Math.hypot(x - hx, z - hz) > 12 && Math.abs(x - LINKS.gate.x) > 4 && !(Math.abs(z - LINKS.east.z) < 4 && x > LINKS.gate.x) && !HOLES.some((h) => Math.hypot(x - h.tee.x, z - h.tee.z) < 8);
@@ -472,13 +487,20 @@ export class GolfLinks {
   on(x: number, z: number) {
     return x > LINKS.x0 && x < LINKS.x1 && z > LINKS.z0 && z < LINKS.z1;
   }
-  /** Best club for the shot from where the ball lies: the putter on and round the green, otherwise the shortest club that gets there. */
+  /** Best club for the shot from where the ball lies: the putter on and round the green, otherwise the club whose best shot finishes nearest the pin. */
   suggestClub() {
     const d = this.distToPin(), s = surfaceAt(this.bp.x, this.bp.z);
     if (s === "green" || s === "fringe" || d < 9) return 3;
     const yaw = this.aimAtPin();
-    for (const c of [2, 1, 0]) if (this.carry(yaw, 1, c) * 0.95 >= d * 0.88) return c;
-    return 0;
+    let best = 0, bestD = Infinity;
+    for (const c of [2, 1, 0]) {
+      // Short clubs first: a club that can get there is easier to control.
+      if (this.carry(yaw, 1, c) < d * 0.6) continue;
+      const r = this.bestShot(yaw, c);
+      if (r.miss < bestD - 0.5) ((bestD = r.miss), (best = c));
+      if (bestD < 4) break;
+    }
+    return bestD === Infinity ? 0 : best;
   }
   /** How far a shot carries (or, putting, rolls) on flat ground. */
   carry(yaw: number, power: number, club: number) {
@@ -486,21 +508,63 @@ export class GolfLinks {
     return Math.hypot(land.x - this.bp.x, land.z - this.bp.z);
   }
   /**
-   * Assist: the power that sends this club at the pin — a putt to stop just past
-   * the hole, a full shot to land short and release onto it.
+   * Play a shot out in full (flight, bounces, roll, the cup, the pond, the fence)
+   * without touching the real ball, and report where it ends up.
    */
-  autoPower(yaw: number, club: number) {
-    const d = this.distToPin();
-    const want = CLUBS[club].putt ? d + 0.35 : d * (club === 2 ? 0.93 : 0.86);
-    let lo = 0.04, hi = 1;
-    if (this.carry(yaw, hi, club) <= want) return 1;
-    for (let i = 0; i < 18; i++) {
-      const mid = (lo + hi) / 2;
-      if (this.carry(yaw, mid, club) < want) lo = mid;
-      else hi = mid;
-    }
-    return (lo + hi) / 2;
+  simulate(yaw: number, power: number, club: number) {
+    const save = { bp: this.bp.clone(), bv: this.bv.clone(), state: this.state, lipped: this.lipped, note: this.note, noteT: this.noteT };
+    this.dry = true;
+    this.dryEnd = "";
+    this.bv.copy(this.launch(yaw, power, club));
+    this.state = CLUBS[club].putt ? "roll" : "flight";
+    if (CLUBS[club].putt) this.bv.y = 0;
+    for (let i = 0; i < 4000 && (this.state === "flight" || this.state === "roll") && !this.dryEnd; i++) this.step(1 / 120);
+    const end = { x: this.bp.x, z: this.bp.z, result: this.dryEnd || "rest" };
+    this.bp.copy(save.bp);
+    this.bv.copy(save.bv);
+    this.state = save.state;
+    this.lipped = save.lipped;
+    this.note = save.note;
+    this.noteT = save.noteT;
+    this.dry = false;
+    return end;
   }
+  /** The power whose whole shot (with roll) finishes nearest the pin, and by how much it misses. */
+  bestShot(yaw: number, club: number) {
+    const cup = this.current.cup;
+    const score = (pw: number) => {
+      const r = this.simulate(yaw, pw, club);
+      if (r.result === "holed") return 0;
+      const m = Math.hypot(r.x - cup.x, r.z - cup.z);
+      return r.result === "penalty" ? m + 60 : m;
+    };
+    let bestP = 0.5, bestS = Infinity;
+    for (let i = 1; i <= 24; i++) {
+      const pw = i / 24, sc = score(pw);
+      if (sc < bestS) ((bestS = sc), (bestP = pw));
+    }
+    // Refine round the best sample.
+    let lo = Math.max(0.03, bestP - 1 / 24), hi = Math.min(1, bestP + 1 / 24);
+    for (let i = 0; i < 12; i++) {
+      const a = lo + (hi - lo) * 0.382, b = lo + (hi - lo) * 0.618;
+      if (score(a) < score(b)) hi = b;
+      else lo = a;
+    }
+    const p = (lo + hi) / 2, sp = score(p);
+    return sp <= bestS ? { power: p, miss: sp } : { power: bestP, miss: bestS };
+  }
+  /** Assist: the power that leaves this club's shot (with its run-out) closest to the pin. */
+  autoPower(yaw: number, club: number) {
+    const key = `${this.hole}|${this.bp.x.toFixed(2)}|${this.bp.z.toFixed(2)}|${yaw.toFixed(3)}|${club}`;
+    if (this.autoKey !== key) ((this.autoKey = key), (this.autoVal = this.bestShot(yaw, club).power));
+    return this.autoVal;
+  }
+  private autoKey = "";
+  private autoVal = 0.5;
+  /** Dry run (assist): no sounds, notes, strokes or penalties — just where the ball ends up. */
+  private dry = false;
+  private dryEnd = "";
+
   /** Straight-line yaw from the ball to the pin. */
   aimAtPin() {
     const c = this.current.cup;
@@ -576,11 +640,13 @@ export class GolfLinks {
   lastShot: { club: number; power: number; from: THREE.Vector3 } | null = null;
 
   private say(s: string, t = 3.5) {
+    if (this.dry) return;
     this.note = s;
     this.noteT = t;
   }
 
   private penalty(why: string) {
+    if (this.dry) return void (this.dryEnd = "penalty");
     this.strokes[this.hole]++;
     this.bp.copy(this.last);
     this.bv.set(0, 0, 0);
@@ -589,6 +655,7 @@ export class GolfLinks {
   }
 
   private holed() {
+    if (this.dry) return void (this.dryEnd = "holed");
     const s = this.strokes[this.hole], h = this.current, d = s - h.par;
     const name = s === 1 ? "HOLE IN ONE! 🎉" : d <= -2 ? "Eagle! 🦅" : d === -1 ? "Birdie! 🐦" : d === 0 ? "Par ✅" : d === 1 ? "Bogey" : d === 2 ? "Double bogey" : `${s} strokes`;
     this.state = "holed";
@@ -643,7 +710,8 @@ export class GolfLinks {
     this.noteT -= dt;
     if (this.state === "flight" || this.state === "roll") {
       const h = 1 / 120;
-      for (let s = 0; s < Math.min(12, Math.ceil(dt / h)) && (this.state === "flight" || this.state === "roll"); s++) this.step(h);
+      // Fixed 120 Hz steps; up to a quarter-second per frame, so even a slow device plays shots in real time.
+      for (let s = 0; s < Math.min(30, Math.ceil(dt / h)) && (this.state === "flight" || this.state === "roll"); s++) this.step(h);
       if (this.trailPts.length < 600) this.trailPts.push(this.bp.clone());
       this.trail.geometry.dispose();
       this.trail.geometry = new THREE.BufferGeometry().setFromPoints(this.trailPts);
@@ -673,7 +741,7 @@ export class GolfLinks {
     if (hit) {
       v.x *= 0.6;
       v.z *= 0.6;
-      golfSfx("fence", Math.min(1, v.length() / 10 + 0.2));
+      if (!this.dry) golfSfx("fence", Math.min(1, v.length() / 10 + 0.2));
       this.say("Off the fence!", 2);
     }
     return hit;
@@ -694,7 +762,7 @@ export class GolfLinks {
       }
       if (p.y <= Y0 + R && v.y < 0) {
         p.y = Y0 + R;
-        if (s === "water") return golfSfx("splash"), this.penalty("Splash! In the pond");
+        if (s === "water") return this.dry || golfSfx("splash"), this.penalty("Splash! In the pond");
         // A pin-high ball that lands right on the cup drops.
         if (Math.hypot(p.x - this.current.cup.x, p.z - this.current.cup.z) < 0.12 && v.length() < 9) return this.holed();
         const [e, f] = BOUNCE[s];

@@ -68,6 +68,7 @@ export function CommandPalette() {
       { label: "Surveillance camera wall", hint: "CV analytics", run: go("/surveillance"), path: "/surveillance" },
       { label: "Environment", hint: "AQI · noise · heat", run: go("/environment"), path: "/environment" },
       { label: "Citizen app", hint: "Report · track", run: go("/citizen"), path: "/citizen" },
+      { label: "Raise a query / queries inbox", hint: "Ask a department", run: go("/queries"), path: "/queries" },
       { label: "Set time: sunrise", hint: "3D", run: in3d({ type: "hour", value: 6.2 }), path: "/" },
       { label: "Set time: noon", hint: "3D", run: in3d({ type: "hour", value: 12 }), path: "/" },
       { label: "Set time: sunset", hint: "3D", run: in3d({ type: "hour", value: 18.1 }), path: "/" },

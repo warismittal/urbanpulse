@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { CAR_MODELS, CAR_PAINTS, CAR_RIMS, CAR_TRIMS, WARDROBE, type Ride, type RideMode, type WardrobePick } from "@/lib/city3d/ride";
 import { useCity3D } from "@/components/city3d/CityView";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/lib/auth/auth-context";
 
 const MODES: { id: RideMode; label: string; icon: string; blurb: string }[] = [
   { id: "walk", label: "Walk around", icon: "🚶", blurb: "Start at home · museum, hop in a car" },
@@ -95,16 +96,25 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
   // Player profile ("sign in"): your name and character, kept on this device and used everywhere (friends, wardrobe).
   const [profile, setProfile] = useState<Profile | null>(() => loadProfile());
   const [signInOpen, setSignInOpen] = useState(false);
+  const { user } = useAuth();
   useEffect(() => {
-    // First visit: ask who's playing (unless they already skipped it this session).
+    // Signed in to UrbanPulse: play under that name straight away (no extra card).
+    if (loadProfile()) return;
+    if (user) {
+      const p: Profile = { name: user.name.slice(0, 20), body: "male", since: Date.now() };
+      saveProfile(p);
+      setProfile(p);
+      return;
+    }
+    // Otherwise (first visit without an account) ask who's playing, unless they skipped it this session.
     let skipped = false;
     try {
       skipped = sessionStorage.getItem("urbanpulse:guest") === "1";
     } catch {
       /* storage unavailable */
     }
-    if (!loadProfile() && !skipped) setSignInOpen(true);
-  }, []);
+    if (!skipped) setSignInOpen(true);
+  }, [user]);
   useEffect(() => {
     if (!ride || !profile) return;
     if (ride.friends.name !== profile.name) ride.friends.setName(profile.name);
@@ -186,11 +196,11 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
           <button
             onClick={() => setSignInOpen(true)}
             className={cn(glass, "flex items-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-semibold text-ink active:scale-95")}
-            aria-label={profile ? `Signed in as ${profile.name}. Change profile` : "Sign in"}
+            aria-label={profile ? `Playing as ${profile.name}. Change name or character` : "Sign in"}
           >
             <span aria-hidden>{profile ? (profile.body === "female" ? "👧" : "👦") : "👤"}</span> {profile ? profile.name : "Sign in"}
           </button>
-          {profile ? (
+          {profile && !user ? (
             <button onClick={signOut} className="pointer-events-auto rounded-full px-2 py-2 text-[12px] text-muted hover:underline">
               Sign out
             </button>
@@ -465,6 +475,20 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
       </div>
 
       {isWalk && ride.golfInfo ? <GolfPad ride={ride} /> : null}
+      {ride.golfCartInfo ? (
+        <div className="pointer-events-none absolute bottom-40 left-1/2 flex -translate-x-1/2 flex-wrap justify-center gap-2 md:bottom-36" role="region" aria-label="Golf cart">
+          {ride.golfCartInfo.auto ? (
+            <span className={cn(dark, "px-3 py-2 text-[13px] font-semibold")} aria-live="polite">🛺 Driving to your ball · {ride.golfCartInfo.toBall.toFixed(0)} m</span>
+          ) : (
+            <button className={cn(dark, "min-h-11 bg-sky-700/90 px-3 py-2 text-[13px] font-semibold active:scale-95")} onClick={() => ride.golfCartToBall()}>
+              🛺 Drive me to my ball (Q)
+            </button>
+          )}
+          <button className={cn(dark, "min-h-11 px-3 py-2 text-[13px] font-semibold active:scale-95")} onClick={() => ride.enterOrExit()}>
+            🚶 Get out (E)
+          </button>
+        </div>
+      ) : null}
       {/* Touch controls (phones and tablets). */}
       {isWalk && !ride.golfInfo ? (
         <div className="absolute bottom-40 left-1/2 flex -translate-x-1/2 gap-2 md:bottom-36">
@@ -683,8 +707,11 @@ function GolfPad({ ride }: { ride: Ride }) {
               🎯 Auto shot (Enter)
             </button>
           ) : null}
+          <button className={cn(btn, "bg-sky-700/90")} onClick={() => ride.golfRideCart()}>
+            🛺 Ride the cart to my ball (Y)
+          </button>
           <button className={btn} onClick={() => ride.golfCallCart()}>
-            🛺 Call the cart (T)
+            📣 Call the cart (T)
           </button>
           <button className={btn} onClick={() => void invite()}>
             👥 Invite a friend
@@ -1102,10 +1129,10 @@ function SignIn({ initial, invite, golf, onSignIn, onGuest }: { initial: Profile
     <div className="pointer-events-auto fixed inset-0 z-50 grid place-items-center bg-black/45 p-4 backdrop-blur-sm" onKeyDown={(e) => (e.stopPropagation(), e.key === "Escape" && onGuest())}>
       <form role="dialog" aria-modal="true" aria-labelledby="signin-title" onSubmit={submit} className={cn(glass, "w-[min(94vw,420px)] p-5 text-ink")}>
         <div id="signin-title" className="text-[20px] font-bold">
-          Welcome to UrbanPulse 🌆
+          {initial ? "Your player" : "Welcome to UrbanPulse 🌆"}
         </div>
         <p className="mt-1 text-[13px] text-muted">
-          {invite ? <>Sign in to join your friend&apos;s room <b>{invite}</b>{golf ? " on the golf course" : ""}.</> : "Sign in to play — drive, fly, explore the city and play golf with friends."}
+          {invite ? <>Sign in to join your friend&apos;s room <b>{invite}</b>{golf ? " on the golf course" : ""}.</> : initial ? "The name friends see when you ride or play golf together, and who you play as." : "Sign in to play — drive, fly, explore the city and play golf with friends."}
         </p>
         <label htmlFor="signin-name" className="mt-4 block text-[12px] font-semibold uppercase tracking-wide text-muted">
           Your name
@@ -1129,7 +1156,7 @@ function SignIn({ initial, invite, golf, onSignIn, onGuest }: { initial: Profile
           {initial ? "Save & continue" : "Enter the city"}
         </button>
         <button type="button" onClick={onGuest} className="mt-2 w-full rounded-full px-4 py-2 text-[13px] text-muted hover:underline">
-          Just look around as a guest
+          {initial ? "Cancel" : "Just look around as a guest"}
         </button>
         <p className="mt-2 text-center text-[11px] text-muted">Your profile is saved on this device only — no password needed.</p>
       </form>
