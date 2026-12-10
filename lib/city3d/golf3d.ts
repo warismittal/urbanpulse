@@ -1,23 +1,30 @@
 /**
- * Waris Golf Links: a three-hole course on its own reclaimed platform south of
- * New Town (entered from the end of the avenue at x = 239), with a clubhouse,
- * a golf cart, and a ball you can actually play.
+ * Waris Golf Links: a three-hole course on its own reclaimed platform off the
+ * west coast, right beside the forest — fenced all round, with a main gate at
+ * the end of a causeway from Forest Road and a wicket gate and footbridge on
+ * the forest side — with a clubhouse, a golf cart, and a ball you can play.
  *
  *   Hole 1  par 3  ~55 m  bunker short-left of the green
  *   Hole 2  par 3  ~45 m  over the pond
  *   Hole 3  par 4  ~77 m  two bunkers guarding the green
  *
  * The ball flies with gravity and air drag, bounces and rolls differently on
- * green, fringe, fairway, rough and sand, splashes into the pond (one-stroke
- * penalty, dropped where it went in) and drops into the cup when it arrives
- * slowly enough (faster putts lip out).
+ * green, fringe, fairway, rough and sand, rebounds off the fence, splashes into
+ * the pond (one-stroke penalty, dropped where it went in) and drops into the cup
+ * when it arrives slowly enough (faster putts lip out). Assist works out the
+ * club and power for a shot at the pin, for one-button play.
  */
 import * as THREE from "three";
 import { at, canvasTexture, tint, type Part } from "./parts";
 import { mergeParts } from "./vehicles";
 import { patchFoliage } from "./shaders";
 
-export const LINKS = { x0: 150, x1: 300, z0: -298, z1: -212, gate: { x: 239, z: -212 } };
+/**
+ * The course sits on its own reclaimed platform off the west coast, right beside
+ * the forest (a footbridge from the forest edge to the east gate) and reached by
+ * car along a causeway from the end of Forest Road to the main (north) gate.
+ */
+export const LINKS = { x0: -402, x1: -252, z0: -146, z1: -60, gate: { x: -313, z: -60 }, east: { z: -80 }, road: { z: -27.5, x0: -244 } };
 
 export type Surface = "green" | "fringe" | "fairway" | "rough" | "bunker" | "water" | "out";
 export interface Hole {
@@ -32,9 +39,9 @@ export interface Hole {
 }
 
 export const HOLES: Hole[] = [
-  { n: 1, par: 3, tee: { x: 232, z: -222 }, green: { x: 178, z: -233, r: 7 }, cup: { x: 177, z: -234 }, fairway: 6, bunkers: [{ x: 188, z: -226, r: 3 }, { x: 172, z: -241, r: 2.4 }], ponds: [] },
-  { n: 2, par: 3, tee: { x: 168, z: -250 }, green: { x: 197, z: -284, r: 6.5 }, cup: { x: 198, z: -285 }, fairway: 5, bunkers: [{ x: 205, z: -279, r: 2.5 }], ponds: [{ x: 183, z: -267, r: 6 }] },
-  { n: 3, par: 4, tee: { x: 214, z: -288 }, green: { x: 285, z: -258, r: 7.5 }, cup: { x: 286, z: -257 }, fairway: 7, bunkers: [{ x: 262, z: -275, r: 3.2 }, { x: 291, z: -249, r: 2.6 }], ponds: [] },
+  { n: 1, par: 3, tee: { x: -320, z: -70 }, green: { x: -374, z: -81, r: 7 }, cup: { x: -375, z: -82 }, fairway: 6, bunkers: [{ x: -364, z: -74, r: 3 }, { x: -380, z: -89, r: 2.4 }], ponds: [] },
+  { n: 2, par: 3, tee: { x: -384, z: -98 }, green: { x: -355, z: -132, r: 6.5 }, cup: { x: -354, z: -133 }, fairway: 5, bunkers: [{ x: -347, z: -127, r: 2.5 }], ponds: [{ x: -369, z: -115, r: 6 }] },
+  { n: 3, par: 4, tee: { x: -338, z: -136 }, green: { x: -267, z: -106, r: 7.5 }, cup: { x: -266, z: -105 }, fairway: 7, bunkers: [{ x: -290, z: -123, r: 3.2 }, { x: -261, z: -97, r: 2.6 }], ponds: [] },
 ];
 
 export const CLUBS = [
@@ -71,13 +78,59 @@ export function surfaceAt(x: number, z: number): Surface {
 
 export type BallState = "rest" | "flight" | "roll" | "holed";
 
+/** Little synthesised sounds: the strike, a putt, the ball dropping in the cup, a splash. */
+let actx: AudioContext | null = null;
+export function golfSfx(kind: "drive" | "iron" | "putt" | "cup" | "splash" | "fence", vol = 1) {
+  if (typeof window === "undefined") return;
+  try {
+    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AC) return;
+    actx ??= new AC();
+    const c = actx, t = c.currentTime;
+    if (c.state === "suspended") void c.resume();
+    const out = c.createGain();
+    out.connect(c.destination);
+    // A burst of filtered noise (the click of the strike / the splash) plus a short tone (the ring).
+    const noise = (dur: number, f: number, q: number, g: number) => {
+      const b = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+      const src = c.createBufferSource(), bp = c.createBiquadFilter(), gn = c.createGain();
+      src.buffer = b;
+      bp.type = "bandpass";
+      bp.frequency.value = f;
+      bp.Q.value = q;
+      gn.gain.value = g * vol;
+      src.connect(bp).connect(gn).connect(out);
+      src.start(t);
+    };
+    const tone = (f: number, dur: number, g: number, type: OscillatorType = "sine") => {
+      const o = c.createOscillator(), gn = c.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f, t);
+      gn.gain.setValueAtTime(g * vol, t);
+      gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(gn).connect(out);
+      o.start(t);
+      o.stop(t + dur + 0.02);
+    };
+    if (kind === "drive") (noise(0.09, 2600, 1.2, 0.9), tone(1450, 0.12, 0.12, "triangle"));
+    else if (kind === "iron") (noise(0.07, 3400, 1.6, 0.7), tone(2100, 0.09, 0.1, "triangle"));
+    else if (kind === "putt") (noise(0.04, 1800, 2, 0.35), tone(900, 0.06, 0.05));
+    else if (kind === "cup") (tone(620, 0.08, 0.25, "triangle"), window.setTimeout(() => golfSfx("putt", 0.5), 90));
+    else if (kind === "fence") (noise(0.12, 900, 0.8, 0.4), tone(330, 0.2, 0.08, "square"));
+    else noise(0.5, 700, 0.5, 0.8);
+  } catch {
+    /* audio unavailable */
+  }
+}
+
 export class GolfLinks {
   group = new THREE.Group();
   /** Walkable / solid meshes (for the ride's ground index). */
   meshes: THREE.Mesh[] = [];
   /** The golf cart (parked by the clubhouse; the ride drives it). */
   cart: THREE.Group;
-  cartHome = { x: 247.5, z: -219, yaw: Math.PI };
+  cartHome = { x: -304.5, z: -67, yaw: Math.PI };
   ball = new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 12), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.35, emissive: "#ffffff", emissiveIntensity: 0.15 }));
   /** Ball state and the round. */
   bp = new THREE.Vector3(HOLES[0].tee.x, Y0 + R, HOLES[0].tee.z);
@@ -97,10 +150,12 @@ export class GolfLinks {
   private aimRing: THREE.Mesh;
   best: number | null = null;
   private lipped = false;
+  private colliders: Part[] = [];
+  private lampSpots: THREE.Vector3[] = [];
 
   constructor() {
     const g = this.group;
-    const P: Record<string, Part[]> = { ground: [], green: [], sand: [], water: [], house: [], trim: [], trees: [], dark: [] };
+    const P: Record<string, Part[]> = { ground: [], green: [], sand: [], water: [], path: [], road: [], house: [], trim: [], fence: [], trees: [], dark: [] };
     const box = (k: string, w: number, h: number, d: number, x: number, y: number, z: number, c: string, ry = 0) => {
       const b = new THREE.BoxGeometry(w, h, d);
       if (ry) b.rotateY(ry);
@@ -162,16 +217,113 @@ export class GolfLinks {
       this.flags.push(pen);
     }
     // Cart path from the gate down the east side.
-    for (let z = z1 - 1; z > z0 + 8; z -= 3) box("trim", 2.4, 0.03, 3.02, LINKS.gate.x + (z < -250 ? 12 : 0), 0.065, z, "#cfc8b8");
-    box("trim", 14, 0.03, 2.4, LINKS.gate.x + 6, 0.065, -250, "#cfc8b8");
-    // Perimeter railing (open to New Town on the north side).
-    const post = (x: number, z: number) => box("trim", 0.08, 1.1, 0.08, x, 0.6, z, "#ffffff");
-    for (let x = x0 + 0.3; x <= x1 - 0.3; x += 2.5) post(x, z0 + 0.3);
-    for (let z = z0 + 0.3; z <= z1 - 0.5; z += 2.5) (post(x0 + 0.3, z), post(x1 - 0.3, z));
-    box("trim", x1 - x0 - 0.6, 0.08, 0.08, cx, 1.15, z0 + 0.3, "#ffffff");
-    for (const x of [x0 + 0.3, x1 - 0.3]) box("trim", 0.08, 0.08, z1 - z0 - 0.6, x, 1.15, cz, "#ffffff");
+    for (let z = z1 - 1; z > z0 + 8; z -= 3) box("path", 2.4, 0.03, 3.02, LINKS.gate.x + (z < -98 ? 12 : 0), 0.065, z, "#cfc8b8");
+    box("path", 14, 0.03, 2.4, LINKS.gate.x + 6, 0.065, -98, "#cfc8b8");
+    // A path in from the east wicket gate to the clubhouse.
+    box("path", x1 - 1 - (LINKS.gate.x + 14), 0.03, 2.4, (x1 - 1 + LINKS.gate.x + 14) / 2, 0.065, LINKS.east.z, "#cfc8b8");
+    // A proper fence all round: dark-green posts every 2.5 m, top and mid rails and
+    // chain-link panels 2.2 m high, with a wide main gate (north, from the causeway)
+    // and a wicket gate on the east side, where a footbridge crosses to the forest.
+    const FH = 2.2;
+    const gaps = { n: [LINKS.gate.x - 4, LINKS.gate.x + 4] as [number, number], e: [LINKS.east.z - 1.6, LINKS.east.z + 1.6] as [number, number] };
+    const links: Part[] = [];
+    const run = (ax: number, az: number, bx: number, bz: number) => {
+      const len = Math.hypot(bx - ax, bz - az);
+      if (len < 0.3) return;
+      const ry = -Math.atan2(bz - az, bx - ax);
+      const n = Math.max(1, Math.round(len / 2.5));
+      for (let i = 0; i <= n; i++) box("fence", 0.09, FH + 0.1, 0.09, ax + ((bx - ax) * i) / n, (FH + 0.1) / 2, az + ((bz - az) * i) / n, "#1f3d2a");
+      for (const y of [FH, FH * 0.5, 0.12]) box("fence", len, 0.05, 0.05, (ax + bx) / 2, y, (az + bz) / 2, "#1f3d2a", ry);
+      const pl = new THREE.PlaneGeometry(len, FH - 0.1);
+      pl.rotateY(ry);
+      links.push(at(pl, (ax + bx) / 2, FH / 2 + 0.02, (az + bz) / 2));
+      // Collision: an invisible wall the ride can't walk or drive through.
+      const c = new THREE.BoxGeometry(len + 0.4, FH, 0.7);
+      c.rotateY(ry);
+      this.colliders.push(at(c, (ax + bx) / 2, FH / 2, (az + bz) / 2));
+    };
+    const e = 0.3;
+    run(x0 + e, z0 + e, x1 - e, z0 + e); // south
+    run(x0 + e, z0 + e, x0 + e, z1 - e); // west
+    run(x0 + e, z1 - e, gaps.n[0], z1 - e); // north, west of the gate
+    run(gaps.n[1], z1 - e, x1 - e, z1 - e); // north, east of the gate
+    run(x1 - e, z1 - e, x1 - e, gaps.e[1]); // east, north of the wicket
+    run(x1 - e, gaps.e[0], x1 - e, z0 + e); // east, south of the wicket
+    {
+      const tex = canvasTexture(64, 64, (c, w, h) => {
+        c.clearRect(0, 0, w, h);
+        c.strokeStyle = "rgba(40,70,48,0.95)";
+        c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(0, 0), c.lineTo(w, h), c.moveTo(w, 0), c.lineTo(0, h);
+        c.stroke();
+      });
+      if (tex) {
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(1, 1);
+      }
+      const geo = mergeParts(links.map((g) => tint(g, "#ffffff")));
+      // Repeat the diamond every ~12 cm along the run and up the panel.
+      const uv = geo.getAttribute("uv") as THREE.BufferAttribute | undefined;
+      const pos = geo.getAttribute("position") as THREE.BufferAttribute;
+      if (uv) for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getX(i) + pos.getZ(i)) / 0.12, pos.getY(i) / 0.12);
+      const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex ?? null, color: tex ? "#ffffff" : "#2f5d3a", transparent: true, opacity: tex ? 1 : 0.25, alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.7, metalness: 0.3 }));
+      mesh.name = "golf_fence_mesh";
+      g.add(mesh);
+    }
+    // East wicket gate (open), with a little arch, and the footbridge to the forest.
+    for (const s of [-1, 1]) box("fence", 0.16, 2.9, 0.16, x1 - e, 1.45, LINKS.east.z + s * 1.7, "#f4f4f2");
+    box("dark", 0.3, 0.3, 3.8, x1 - e, 2.95, LINKS.east.z, "#2f5d3a");
+    box("path", 15.5, 0.3, 3, x1 + 7.3, -0.1, LINKS.east.z, "#a9875f"); // deck
+    for (const s of [-1, 1]) {
+      box("fence", 15.5, 0.06, 0.06, x1 + 7.3, 1.0, LINKS.east.z + s * 1.45, "#7a5a3a");
+      for (let k = 0; k <= 6; k++) box("fence", 0.1, 1.0, 0.1, x1 + 0.3 + k * 2.4, 0.5, LINKS.east.z + s * 1.45, "#7a5a3a");
+    }
+    for (let k = 0; k < 3; k++) box("dark", 0.35, 8, 0.35, x1 + 3 + k * 4.5, -4, LINKS.east.z, "#5e4a36"); // piles
+    // The causeway: from the end of Forest Road west over the water, then south to the main gate.
+    {
+      const R = LINKS.road, W = 12;
+      const xa = R.x0 + 4, xb = LINKS.gate.x - W / 2;
+      box("road", xa - xb, 0.9, W, (xa + xb) / 2, -0.5, R.z, "#3b3d42");
+      box("road", W, 0.9, R.z - z1 + W / 2, LINKS.gate.x, -0.5, (R.z + W / 2 + z1) / 2, "#3b3d42");
+      for (const s of [-1, 1]) box("path", xa - xb, 0.02, 2.2, (xa + xb) / 2, -0.04, R.z + s * (W / 2 - 1.1), "#c9c3b5");
+      for (const s of [-1, 1]) box("path", 2.2, 0.02, R.z - z1 + W / 2, LINKS.gate.x + s * (W / 2 - 1.1), -0.04, (R.z + W / 2 + z1) / 2, "#c9c3b5");
+      for (let x = xa - 3; x > xb + W; x -= 6) box("path", 3, 0.02, 0.18, x, -0.035, R.z, "#f2f2ee"); // centre dashes
+      // Railings on the outside edges and lamps every 15 m.
+      const rail = (ax: number, az: number, bx: number, bz: number) => {
+        const len = Math.hypot(bx - ax, bz - az), ry = -Math.atan2(bz - az, bx - ax);
+        box("fence", len, 0.07, 0.07, (ax + bx) / 2, 1.05, (az + bz) / 2, "#ffffff", ry);
+        for (let k = 0; k <= len; k += 2.5) box("fence", 0.07, 1.05, 0.07, ax + ((bx - ax) * k) / len, 0.5, az + ((bz - az) * k) / len, "#ffffff");
+        const c = new THREE.BoxGeometry(len, 1.6, 0.5);
+        c.rotateY(ry);
+        this.colliders.push(at(c, (ax + bx) / 2, 0.8, (az + bz) / 2));
+      };
+      rail(xa, R.z + W / 2 - 0.2, xb + 0.2, R.z + W / 2 - 0.2);
+      rail(xa, R.z - W / 2 + 0.2, xb + W, R.z - W / 2 + 0.2);
+      rail(xb + 0.2, R.z + W / 2 - 0.2, xb + 0.2, z1 + 0.4);
+      rail(xb + W - 0.2, R.z - W / 2 + 0.2, xb + W - 0.2, z1 + 0.4);
+      for (let x = xa - 6; x > xb + W + 1; x -= 15) {
+        box("fence", 0.12, 5, 0.12, x, 2.5, R.z - W / 2 + 0.3, "#2b2d31");
+        box("fence", 0.9, 0.12, 0.12, x, 5, R.z - W / 2 + 0.7, "#2b2d31");
+        this.lampSpots.push(new THREE.Vector3(x, 4.85, R.z - W / 2 + 1.1));
+      }
+      // Sign at the Forest Road end.
+      const tex = canvasTexture(512, 160, (c, w, h) => {
+        c.fillStyle = "#1f3d2a";
+        c.fillRect(0, 0, w, h);
+        c.fillStyle = "#f3efe6";
+        c.font = "700 54px 'Playfair Display', Georgia, serif";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.fillText("⛳ Waris Golf Links →", w / 2, h / 2 + 2);
+      });
+      const sg = new THREE.Mesh(new THREE.PlaneGeometry(4, 1.25), new THREE.MeshStandardMaterial({ map: tex ?? null, color: tex ? "#ffffff" : "#1f3d2a", side: THREE.DoubleSide, roughness: 0.6 }));
+      sg.position.set(xa - 1, 2.6, R.z - W / 2 - 0.4);
+      g.add(sg);
+      for (const s of [-1, 1]) box("fence", 0.12, 3.2, 0.12, xa - 1 + s * 1.9, 1.6, R.z - W / 2 - 0.45, "#2b2d31");
+    }
     // Clubhouse: a white pavilion with a green roof, veranda and sign.
-    const hx = 258, hz = -223;
+    const hx = -294, hz = -71;
     box("house", 13, 3.6, 7.5, hx, 1.85, hz, "#f3efe6");
     box("trim", 13.6, 0.3, 8.1, hx, 3.75, hz, "#e2ddd2");
     {
@@ -180,7 +332,7 @@ export class GolfLinks {
       roof.scale(1.08, 1, 0.66);
       P.dark.push(tint(at(roof, hx, 5.1, hz), "#2f5d3a"));
     }
-    for (let k = 0; k < 4; k++) box("trim", 2.2, 1.5, 0.06, hx - 4.6 + k * 3.05, 2.1, hz + 3.78, "#9fc3d6"); // windows (north side, facing New Town)
+    for (let k = 0; k < 4; k++) box("trim", 2.2, 1.5, 0.06, hx - 4.6 + k * 3.05, 2.1, hz + 3.78, "#9fc3d6"); // windows (north side, facing the causeway)
     box("trim", 1.6, 2.4, 0.06, hx - 6.53, 1.3, hz, "#6b3a1f", Math.PI / 2); // door (west, towards the gate)
     box("house", 3.2, 0.12, 8.6, hx - 8.2, 2.9, hz, "#e2ddd2"); // veranda roof
     for (const z of [hz - 4, hz + 4]) box("trim", 0.14, 2.8, 0.14, hx - 9.6, 1.45, z, "#ffffff");
@@ -214,7 +366,7 @@ export class GolfLinks {
         P.trees.push(tint(at(new THREE.IcosahedronGeometry((k ? 1.0 : 1.4) * s, 1), x + Math.cos(a) * rr, (2.6 + (k ? 0.2 : 0.7)) * s, z + Math.sin(a) * rr), greens[(k + Math.floor(x)) % greens.length]));
       }
     };
-    const clear = (x: number, z: number) => surfaceAt(x, z) === "rough" && Math.hypot(x - hx, z - hz) > 12 && Math.abs(x - LINKS.gate.x) > 4 && !HOLES.some((h) => Math.hypot(x - h.tee.x, z - h.tee.z) < 8);
+    const clear = (x: number, z: number) => surfaceAt(x, z) === "rough" && Math.hypot(x - hx, z - hz) > 12 && Math.abs(x - LINKS.gate.x) > 4 && !(Math.abs(z - LINKS.east.z) < 4 && x > LINKS.gate.x) && !HOLES.some((h) => Math.hypot(x - h.tee.x, z - h.tee.z) < 8);
     for (let x = x0 + 4; x < x1 - 3; x += 7 + rnd() * 5) {
       if (clear(x, z0 + 4)) tree(x, z0 + 4 + rnd() * 3, 0.9 + rnd() * 0.5);
     }
@@ -233,8 +385,11 @@ export class GolfLinks {
       green: mat(0.75),
       sand: mat(1),
       water: mat(0.08, { metalness: 0.2 }),
+      path: mat(0.9),
+      road: mat(0.85),
       house: mat(0.8),
       trim: mat(0.6),
+      fence: mat(0.55, { metalness: 0.2 }),
       dark: mat(0.8),
       trees: (() => {
         const m = mat(0.9, { flatShading: true });
@@ -245,12 +400,29 @@ export class GolfLinks {
     for (const k in P) {
       if (!P[k].length) continue;
       const m = new THREE.Mesh(mergeParts(P[k]), mats[k]);
-      m.name = k === "trees" ? "leaf" : "golf_" + k;
+      // Names the ride understands: lawn, greens, paths and the causeway are ground (drivable);
+      // sand is ground too; the pond is water; the rest is solid.
+      m.name = k === "trees" ? "leaf" : ({ ground: "golf_grass", green: "golf_grass_green", sand: "golf_sand", water: "golf_water", path: "golf_pavement", road: "golf_asphalt" } as Record<string, string>)[k] ?? "golf_" + k;
       (mats[k] as THREE.MeshStandardMaterial).name = m.name;
       m.receiveShadow = true;
-      m.castShadow = k !== "ground" && k !== "green" && k !== "sand" && k !== "water";
+      m.castShadow = !["ground", "green", "sand", "water", "path", "road"].includes(k);
       g.add(m);
       if (k !== "trees") this.meshes.push(m);
+    }
+    // Invisible fence colliders (walk and drive).
+    if (this.colliders.length) {
+      const c = new THREE.Mesh(mergeParts(this.colliders.map((q) => tint(q, "#000000"))), new THREE.MeshBasicMaterial({ name: "golf_fence" }));
+      c.name = "golf_fence";
+      c.visible = false;
+      g.add(c);
+      this.meshes.push(c);
+    }
+    // Causeway lamps (glow at night).
+    if (this.lampSpots.length) {
+      const lamps = new THREE.InstancedMesh(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshBasicMaterial({ color: "#ffe2a8", toneMapped: false }), this.lampSpots.length);
+      const m4 = new THREE.Matrix4();
+      this.lampSpots.forEach((v, i) => lamps.setMatrixAt(i, m4.makeTranslation(v.x, v.y, v.z)));
+      g.add(lamps);
     }
     // The cart.
     this.cart = golfCart();
@@ -300,13 +472,34 @@ export class GolfLinks {
   on(x: number, z: number) {
     return x > LINKS.x0 && x < LINKS.x1 && z > LINKS.z0 && z < LINKS.z1;
   }
-  /** Best club for the shot from where the ball lies. */
+  /** Best club for the shot from where the ball lies: the putter on and round the green, otherwise the shortest club that gets there. */
   suggestClub() {
     const d = this.distToPin(), s = surfaceAt(this.bp.x, this.bp.z);
     if (s === "green" || s === "fringe" || d < 9) return 3;
-    if (d > 46) return 0;
-    if (d > 24) return 1;
-    return 2;
+    const yaw = this.aimAtPin();
+    for (const c of [2, 1, 0]) if (this.carry(yaw, 1, c) * 0.95 >= d * 0.88) return c;
+    return 0;
+  }
+  /** How far a shot carries (or, putting, rolls) on flat ground. */
+  carry(yaw: number, power: number, club: number) {
+    const { land } = this.predict(yaw, power, club);
+    return Math.hypot(land.x - this.bp.x, land.z - this.bp.z);
+  }
+  /**
+   * Assist: the power that sends this club at the pin — a putt to stop just past
+   * the hole, a full shot to land short and release onto it.
+   */
+  autoPower(yaw: number, club: number) {
+    const d = this.distToPin();
+    const want = CLUBS[club].putt ? d + 0.35 : d * (club === 2 ? 0.93 : 0.86);
+    let lo = 0.04, hi = 1;
+    if (this.carry(yaw, hi, club) <= want) return 1;
+    for (let i = 0; i < 18; i++) {
+      const mid = (lo + hi) / 2;
+      if (this.carry(yaw, mid, club) < want) lo = mid;
+      else hi = mid;
+    }
+    return (lo + hi) / 2;
   }
   /** Straight-line yaw from the ball to the pin. */
   aimAtPin() {
@@ -374,8 +567,13 @@ export class GolfLinks {
     if (C.putt) this.bv.y = 0;
     this.strokes[this.hole]++;
     this.trailPts = [this.bp.clone()];
+    (this.trail.material as THREE.LineBasicMaterial).opacity = 0.75;
     this.showAim(false);
+    this.lastShot = { club, power, from: this.bp.clone() };
+    golfSfx(C.putt ? "putt" : club === 0 ? "drive" : "iron", 0.4 + power * 0.6);
   }
+  /** The shot in progress (for the "carry" read-out). */
+  lastShot: { club: number; power: number; from: THREE.Vector3 } | null = null;
 
   private say(s: string, t = 3.5) {
     this.note = s;
@@ -394,6 +592,7 @@ export class GolfLinks {
     const s = this.strokes[this.hole], h = this.current, d = s - h.par;
     const name = s === 1 ? "HOLE IN ONE! 🎉" : d <= -2 ? "Eagle! 🦅" : d === -1 ? "Birdie! 🐦" : d === 0 ? "Par ✅" : d === 1 ? "Bogey" : d === 2 ? "Double bogey" : `${s} strokes`;
     this.state = "holed";
+    golfSfx("cup");
     this.bv.set(0, 0, 0);
     this.bp.set(h.cup.x, Y0 - 0.06, h.cup.z);
     const last = this.hole === HOLES.length - 1;
@@ -463,12 +662,31 @@ export class GolfLinks {
     this.ball.visible = this.state !== "holed";
   }
 
+  /** The fence: a ball that reaches it below the top rail rebounds back in. */
+  private fence(prevX: number, prevZ: number) {
+    const p = this.bp, v = this.bv, { x0, x1, z0, z1 } = LINKS, m = 0.45;
+    const inGate = (Math.abs(p.x - LINKS.gate.x) < 4 && p.z > z1 - 1) || (Math.abs(p.z - LINKS.east.z) < 1.6 && p.x > x1 - 1);
+    if (p.y > 2.25 || inGate) return false;
+    let hit = false;
+    if (p.x < x0 + m || p.x > x1 - m) ((v.x = -v.x * 0.35), (p.x = prevX), (hit = true));
+    if (p.z < z0 + m || p.z > z1 - m) ((v.z = -v.z * 0.35), (p.z = prevZ), (hit = true));
+    if (hit) {
+      v.x *= 0.6;
+      v.z *= 0.6;
+      golfSfx("fence", Math.min(1, v.length() / 10 + 0.2));
+      this.say("Off the fence!", 2);
+    }
+    return hit;
+  }
+
   private step(h: number) {
     const p = this.bp, v = this.bv;
+    const px = p.x, pz = p.z;
     if (this.state === "flight") {
       v.y -= G * h;
       v.multiplyScalar(1 - DRAG * v.length() * h);
       p.addScaledVector(v, h);
+      this.fence(px, pz);
       const s = surfaceAt(p.x, p.z);
       if (s === "out") {
         if (p.y < -0.6) return this.penalty("Out of bounds — into the sea");
@@ -476,7 +694,7 @@ export class GolfLinks {
       }
       if (p.y <= Y0 + R && v.y < 0) {
         p.y = Y0 + R;
-        if (s === "water") return this.penalty("Splash! In the pond");
+        if (s === "water") return golfSfx("splash"), this.penalty("Splash! In the pond");
         // A pin-high ball that lands right on the cup drops.
         if (Math.hypot(p.x - this.current.cup.x, p.z - this.current.cup.z) < 0.12 && v.length() < 9) return this.holed();
         const [e, f] = BOUNCE[s];
@@ -524,6 +742,7 @@ export class GolfLinks {
     p.x += v.x * h;
     p.z += v.z * h;
     p.y = Y0 + R;
+    this.fence(px, pz);
   }
 }
 

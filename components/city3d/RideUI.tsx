@@ -81,14 +81,57 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
   const [friendsOpen, setFriendsOpen] = useState(false);
   // An invite link (/?join=CODE) opens with a "join your friends" card.
   const [invite, setInvite] = useState<string | null>(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("join")));
+  const inviteAt = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("at");
   const joinInvite = () => {
     if (!ride || !invite) return;
     ride.start("walk");
     void ride.friends.join(invite);
+    // A golf invite drops you on the first tee.
+    if (inviteAt === "golf") window.setTimeout(() => ride.goTo("golf"), 400);
     setInvite(null);
     setFriendsOpen(true);
     window.history.replaceState(null, "", window.location.pathname);
   };
+  // Player profile ("sign in"): your name and character, kept on this device and used everywhere (friends, wardrobe).
+  const [profile, setProfile] = useState<Profile | null>(() => loadProfile());
+  const [signInOpen, setSignInOpen] = useState(false);
+  useEffect(() => {
+    // First visit: ask who's playing (unless they already skipped it this session).
+    let skipped = false;
+    try {
+      skipped = sessionStorage.getItem("urbanpulse:guest") === "1";
+    } catch {
+      /* storage unavailable */
+    }
+    if (!loadProfile() && !skipped) setSignInOpen(true);
+  }, []);
+  useEffect(() => {
+    if (!ride || !profile) return;
+    if (ride.friends.name !== profile.name) ride.friends.setName(profile.name);
+  }, [ride, profile]);
+  const signIn = (p: Profile) => {
+    saveProfile(p);
+    setProfile(p);
+    setSignInOpen(false);
+    if (ride) {
+      ride.friends.setName(p.name);
+      if (ride.pick.body !== p.body) ride.wear({ body: p.body });
+    }
+  };
+  const signOut = () => {
+    saveProfile(null);
+    setProfile(null);
+    setSignInOpen(true);
+  };
+  const asGuest = () => {
+    try {
+      sessionStorage.setItem("urbanpulse:guest", "1");
+    } catch {
+      /* storage unavailable */
+    }
+    setSignInOpen(false);
+  };
+  const signInCard = signInOpen ? <SignIn initial={profile} invite={invite} golf={inviteAt === "golf"} onSignIn={signIn} onGuest={asGuest} /> : null;
   const [placesOpen, setPlacesOpen] = useState(false);
   const [homeOpen, setHomeOpen] = useState(false);
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
@@ -104,6 +147,8 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
 
   if (!mode) {
     return (
+      <>
+      {signInCard}
       <div className="pointer-events-none fixed bottom-[104px] left-1/2 z-20 -translate-x-1/2 md:bottom-6">
         {open ? (
           <div className={cn(glass, "mb-2 grid w-[min(94vw,760px)] grid-cols-2 gap-2 p-2 md:grid-cols-6")}>
@@ -127,7 +172,7 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
           <div className={cn(glass, "pointer-events-auto mb-2 flex w-[min(94vw,520px)] items-center gap-3 p-3")}>
             <span className="text-[26px]">👥</span>
             <span className="flex-1 text-[13px] text-ink">
-              <b>You&apos;re invited</b> to roam UrbanPulse with friends · room <b>{invite}</b>
+              <b>You&apos;re invited</b> {inviteAt === "golf" ? "to play golf at Waris Golf Links" : "to roam UrbanPulse with friends"} · room <b>{invite}</b>
             </span>
             <button className="rounded-full bg-emerald-600 px-4 py-2 text-[13px] font-semibold text-white active:scale-95" onClick={joinInvite}>
               Join &amp; ride
@@ -137,7 +182,19 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
             </button>
           </div>
         ) : null}
-        <div className="flex justify-center">
+        <div className="flex items-center justify-center gap-2">
+          <button
+            onClick={() => setSignInOpen(true)}
+            className={cn(glass, "flex items-center gap-1.5 rounded-full px-3 py-2 text-[13px] font-semibold text-ink active:scale-95")}
+            aria-label={profile ? `Signed in as ${profile.name}. Change profile` : "Sign in"}
+          >
+            <span aria-hidden>{profile ? (profile.body === "female" ? "👧" : "👦") : "👤"}</span> {profile ? profile.name : "Sign in"}
+          </button>
+          {profile ? (
+            <button onClick={signOut} className="pointer-events-auto rounded-full px-2 py-2 text-[12px] text-muted hover:underline">
+              Sign out
+            </button>
+          ) : null}
           <button
             onClick={() => setOpen(!open)}
             aria-expanded={open}
@@ -147,6 +204,7 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
           </button>
         </div>
       </div>
+      </>
     );
   }
 
@@ -159,6 +217,7 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
   const trainWindow = isTrain && ride.view === "window";
   return (
     <div className="pointer-events-none fixed inset-0 z-30 select-none">
+      {signInCard}
       {/* Train window seat: the carriage's frame, curtains and sill around the view. */}
       {trainWindow ? (
         <div aria-hidden className="pointer-events-none absolute inset-0">
@@ -282,7 +341,7 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
           ) : null}
           {isWalk && ride.golfInfo ? (
             <button className={cn(dark, "bg-green-700/90 px-3 py-2.5 text-[13px] font-semibold active:scale-95")} onClick={() => ride.golfPlay()}>
-              ⛳ {ride.golfInfo.addressing ? "Step away (Q)" : "Play your ball (Q)"}
+              ⛳ {ride.golfInfo.addressing ? "Step away (Q)" : ride.golfInfo.toBall > 4 ? "Go to my ball (Q)" : "Play your ball (Q)"}
             </button>
           ) : null}
           {isWalk && ride.nearby ? (
@@ -407,7 +466,7 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
 
       {isWalk && ride.golfInfo ? <GolfPad ride={ride} /> : null}
       {/* Touch controls (phones and tablets). */}
-      {isWalk && !ride.golfInfo?.addressing ? (
+      {isWalk && !ride.golfInfo ? (
         <div className="absolute bottom-40 left-1/2 flex -translate-x-1/2 gap-2 md:bottom-36">
           {([["wave", "👋"], ["dance", "💃"], ["sit", "🪑"], ["phone", "📱"]] as const).map(([e, icon]) => (
             <button key={e} aria-label={e} className={cn(dark, "grid h-11 w-11 place-items-center text-[20px] active:scale-95")} onClick={() => ride.act(e)}>
@@ -491,6 +550,18 @@ function FriendsPanel({ ride, onClose }: { ride: Ride; onClose: () => void }) {
               <button className={b} onClick={share}>
                 📤 Share
               </button>
+              <button
+                className={b}
+                title="A link that drops your friend on the first tee"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(f.inviteLink("golf")).then(() => {
+                    setCopied(true);
+                    window.setTimeout(() => setCopied(false), 1800);
+                  });
+                }}
+              >
+                ⛳ Golf invite
+              </button>
               <button className={cn(b, "ml-auto bg-red-500/30")} onClick={() => f.leave()}>
                 Leave
               </button>
@@ -503,7 +574,7 @@ function FriendsPanel({ ride, onClose }: { ride: Ride; onClose: () => void }) {
             </div>
             {[...f.players.values()].map((p) => (
               <div key={p.id}>
-                {p.look.body === "female" ? "👧" : "👦"} {p.name} <span className="text-white/50">· {p.mode === "walk" ? "on foot" : p.mode === "cart" ? "golf cart" : p.mode}</span>
+                {p.look.body === "female" ? "👧" : "👦"} {p.name} <span className="text-white/50">· {p.mode === "walk" ? "on foot" : p.mode === "cart" ? "golf cart" : p.mode}{p.golf ? ` · ⛳ ${p.golf}` : ""}</span>
               </div>
             ))}
           </div>
@@ -535,16 +606,39 @@ function FriendsPanel({ ride, onClose }: { ride: Ride; onClose: () => void }) {
   );
 }
 
-/** Golf: scorecard, and while addressing the ball — aim, club, and a hold-to-swing button with the power meter. */
+/**
+ * Golf: scorecard and status, big buttons for everything (play / go to the ball,
+ * auto shot, call the cart, invite a friend, assist on/off), and while addressing
+ * the ball — aim, club and a hold-to-swing button with the power meter (with
+ * assist, a mark shows the power that reaches the pin).
+ */
 function GolfPad({ ride }: { ride: Ride }) {
   const g = ride.golfInfo;
+  const [invited, setInvited] = useState("");
   if (!g) return null;
   const t = ride.touch;
+  const btn = cn(dark, "min-h-11 px-3 py-2 text-[13px] font-semibold active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white");
+  const inPlay = g.state === "flight" || g.state === "roll";
+  const invite = async () => {
+    const f = ride.friends;
+    if (!f.active) await f.hostRoom();
+    const link = f.inviteLink("golf");
+    if (!link) return setInvited("Couldn't open a room — try again");
+    const nav = navigator as Navigator & { share?: (d: { title: string; text: string; url: string }) => Promise<void> };
+    try {
+      const canShare = typeof nav.share === "function";
+      if (canShare) await nav.share!({ title: "Golf at UrbanPulse", text: `Play a round with me at Waris Golf Links (room ${f.code})`, url: link });
+      else await navigator.clipboard.writeText(link);
+      setInvited(canShare ? "Invite sent" : "Invite link copied — send it to a friend");
+    } catch {
+      setInvited(link);
+    }
+  };
   return (
-    <div className="pointer-events-none absolute bottom-40 left-1/2 flex w-[min(94vw,420px)] -translate-x-1/2 flex-col items-center gap-2 md:bottom-36">
-      <div className={cn(dark, "flex w-full items-center gap-3 px-3 py-2 text-[12px]")}>
+    <div className="pointer-events-none absolute bottom-40 left-1/2 flex w-[min(96vw,480px)] -translate-x-1/2 flex-col items-center gap-2 md:bottom-36" role="region" aria-label="Golf controls">
+      <div className={cn(dark, "flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-[12.5px]")} aria-live="polite">
         <span className="font-semibold">⛳ Hole {g.hole} · par {g.par}</span>
-        <span className="text-white/70">{g.toPin.toFixed(0)} m to pin</span>
+        <span className="text-white/75">{g.toPin.toFixed(0)} m to the pin</span>
         <span className="ml-auto flex gap-1.5">
           {g.card.map((c) => (
             <span key={c.n} className={cn("rounded-md px-1.5 py-0.5", c.n === g.hole ? "bg-white/25 font-semibold" : "bg-white/10")}>
@@ -553,29 +647,59 @@ function GolfPad({ ride }: { ride: Ride }) {
           ))}
           <span className="rounded-md bg-white/10 px-1.5 py-0.5">Σ {g.total}{g.best !== null ? ` · best ${g.best}` : ""}</span>
         </span>
+        {g.note ? <span className="w-full text-[13px] font-semibold text-lime-200">{g.note}</span> : null}
       </div>
       {g.addressing ? (
         <div className="flex w-full items-end justify-between gap-2">
           <div className="flex gap-2">
-            <Hold label="◀" onDown={() => (t.steer = -1)} onUp={() => (t.steer = 0)} className="h-14 w-14" />
-            <Hold label="▶" onDown={() => (t.steer = 1)} onUp={() => (t.steer = 0)} className="h-14 w-14" />
+            <Hold label="◀" aria="Aim left" onDown={() => (t.steer = -1)} onUp={() => (t.steer = 0)} className="h-14 w-14" />
+            <Hold label="▶" aria="Aim right" onDown={() => (t.steer = 1)} onUp={() => (t.steer = 0)} className="h-14 w-14" />
           </div>
-          <button className={cn(dark, "px-3 py-2.5 text-[12.5px] font-semibold active:scale-95")} onClick={() => ride.golfClubNext(1)}>
-            🏌️ {g.club} ↻
-          </button>
+          <div className="flex flex-col items-center gap-1.5">
+            <button className={btn} onClick={() => ride.golfClubNext(1)} aria-label={`Club: ${g.club}. Change club`}>
+              🏌️ {g.club} ↻
+            </button>
+            {g.assist ? (
+              <button className={cn(btn, "bg-amber-500/90 text-black")} onClick={() => ride.golfAuto()}>
+                🎯 Auto shot (Enter)
+              </button>
+            ) : null}
+          </div>
           <div className="flex flex-col items-center gap-1">
-            <div className="h-2.5 w-24 overflow-hidden rounded-full bg-black/50">
+            <div className="relative h-3 w-28 overflow-hidden rounded-full bg-black/55" role="meter" aria-label="Swing power" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(g.power * 100)}>
               <div className={cn("h-full", g.power > 0.9 ? "bg-red-500" : "bg-lime-400")} style={{ width: `${Math.round(g.power * 100)}%` }} />
+              {g.ideal !== null ? <div className="absolute inset-y-0 w-1 bg-white shadow" style={{ left: `calc(${Math.round(g.ideal * 100)}% - 2px)` }} title="Power for the pin" /> : null}
             </div>
-            <Hold label="Swing" onDown={() => ride.golfCharge(true)} onUp={() => ride.golfCharge(false)} className="h-16 w-16 bg-green-700/80 text-[13px] font-bold" />
+            <Hold label="Swing" aria="Hold to swing, let go to hit" onDown={() => ride.golfCharge(true)} onUp={() => ride.golfCharge(false)} className="h-16 w-16 bg-green-700/85 text-[13px] font-bold" />
           </div>
         </div>
-      ) : null}
+      ) : (
+        <div className="pointer-events-auto flex w-full flex-wrap justify-center gap-2">
+          <button className={cn(btn, "bg-green-700/90")} disabled={inPlay || g.swinging} onClick={() => ride.golfPlay()}>
+            ⛳ {g.toBall > 4 ? "Go to my ball" : "Address the ball"} (Q)
+          </button>
+          {g.assist ? (
+            <button className={cn(btn, "bg-amber-500/90 text-black")} disabled={inPlay || g.swinging} onClick={() => ride.golfAuto()}>
+              🎯 Auto shot (Enter)
+            </button>
+          ) : null}
+          <button className={btn} onClick={() => ride.golfCallCart()}>
+            🛺 Call the cart (T)
+          </button>
+          <button className={btn} onClick={() => void invite()}>
+            👥 Invite a friend
+          </button>
+          <button className={btn} aria-pressed={g.assist} onClick={() => ride.setGolfAssist(!g.assist)}>
+            {g.assist ? "🟢 Assist on" : "⚪ Assist off"}
+          </button>
+        </div>
+      )}
+      {invited ? <div className={cn(dark, "max-w-full break-all px-3 py-1.5 text-[11.5px]")}>{invited}</div> : null}
     </div>
   );
 }
 
-function Hold({ label, onDown, onUp, className }: { label: string; onDown: () => void; onUp: () => void; className?: string }) {
+function Hold({ label, aria, onDown, onUp, className }: { label: string; aria?: string; onDown: () => void; onUp: () => void; className?: string }) {
   const active = useRef(false);
   const up = () => {
     if (!active.current) return;
@@ -584,7 +708,23 @@ function Hold({ label, onDown, onUp, className }: { label: string; onDown: () =>
   };
   return (
     <button
-      aria-label={label}
+      aria-label={aria ?? label}
+      onKeyDown={(e) => {
+        // Keyboard users: hold Space/Enter on the focused button like a finger.
+        if ((e.key === " " || e.key === "Enter") && !active.current) {
+          e.preventDefault();
+          e.stopPropagation();
+          active.current = true;
+          onDown();
+        }
+      }}
+      onKeyUp={(e) => {
+        if (e.key === " " || e.key === "Enter") {
+          e.preventDefault();
+          e.stopPropagation();
+          up();
+        }
+      }}
       onPointerDown={(e) => {
         e.preventDefault();
         (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
@@ -902,6 +1042,97 @@ function Wardrobe({ ride, onClose }: { ride: Ride; onClose: () => void }) {
       <button className="mt-2 w-full rounded-xl bg-white/10 px-2.5 py-2 text-[12px] hover:bg-white/20" onClick={() => ride.homeAction("wardrobe")}>
         📍 Go to the wardrobe room (bedroom, first floor)
       </button>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------ sign in */
+
+export type Profile = { name: string; body: "male" | "female"; since: number };
+const PROFILE_KEY = "urbanpulse:profile";
+function loadProfile(): Profile | null {
+  try {
+    const p = JSON.parse(localStorage.getItem(PROFILE_KEY) || "null");
+    if (p && typeof p.name === "string" && p.name.trim()) return { name: p.name.slice(0, 20), body: p.body === "female" ? "female" : "male", since: Number(p.since) || Date.now() };
+  } catch {
+    /* storage unavailable */
+  }
+  return null;
+}
+function saveProfile(p: Profile | null) {
+  try {
+    if (p) localStorage.setItem(PROFILE_KEY, JSON.stringify(p));
+    else localStorage.removeItem(PROFILE_KEY);
+    if (p) localStorage.setItem("urbanpulse:name", p.name);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+/**
+ * Sign in: pick a name and who you play as. It's a player profile saved on this
+ * device (no password, no account server); your name shows to friends you ride
+ * or play golf with.
+ */
+function SignIn({ initial, invite, golf, onSignIn, onGuest }: { initial: Profile | null; invite: string | null; golf: boolean; onSignIn: (p: Profile) => void; onGuest: () => void }) {
+  const [name, setName] = useState(initial?.name ?? "");
+  const [body, setBody] = useState<"male" | "female">(initial?.body ?? "male");
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  const ok = name.trim().length >= 2;
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (ok) onSignIn({ name: name.trim().slice(0, 20), body, since: initial?.since ?? Date.now() });
+  };
+  const pick = (b: "male" | "female", label: string, icon: string) => (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={body === b}
+      onClick={() => setBody(b)}
+      className={cn("flex flex-1 flex-col items-center gap-1 rounded-2xl border-2 px-3 py-3 text-[13px] font-semibold transition-colors", body === b ? "border-emerald-500 bg-emerald-500/10" : "border-black/10 hover:bg-black/5 dark:border-white/15 dark:hover:bg-white/10")}
+    >
+      <span className="text-[34px] leading-none" aria-hidden>
+        {icon}
+      </span>
+      {label}
+    </button>
+  );
+  return (
+    <div className="pointer-events-auto fixed inset-0 z-50 grid place-items-center bg-black/45 p-4 backdrop-blur-sm" onKeyDown={(e) => (e.stopPropagation(), e.key === "Escape" && onGuest())}>
+      <form role="dialog" aria-modal="true" aria-labelledby="signin-title" onSubmit={submit} className={cn(glass, "w-[min(94vw,420px)] p-5 text-ink")}>
+        <div id="signin-title" className="text-[20px] font-bold">
+          Welcome to UrbanPulse 🌆
+        </div>
+        <p className="mt-1 text-[13px] text-muted">
+          {invite ? <>Sign in to join your friend&apos;s room <b>{invite}</b>{golf ? " on the golf course" : ""}.</> : "Sign in to play — drive, fly, explore the city and play golf with friends."}
+        </p>
+        <label htmlFor="signin-name" className="mt-4 block text-[12px] font-semibold uppercase tracking-wide text-muted">
+          Your name
+        </label>
+        <input
+          id="signin-name"
+          ref={ref}
+          value={name}
+          maxLength={20}
+          autoComplete="nickname"
+          onChange={(e) => setName(e.target.value)}
+          placeholder="e.g. Waris"
+          className="mt-1 w-full rounded-xl border border-black/10 bg-white/80 px-3 py-2.5 text-[15px] outline-none focus:border-emerald-500 dark:border-white/15 dark:bg-white/10"
+        />
+        <div className="mt-3 text-[12px] font-semibold uppercase tracking-wide text-muted">Play as</div>
+        <div className="mt-1 flex gap-2" role="radiogroup" aria-label="Character">
+          {pick("male", "Waris", "👦")}
+          {pick("female", "Her", "👧")}
+        </div>
+        <button type="submit" disabled={!ok} className="mt-4 w-full rounded-full bg-emerald-600 px-4 py-3 text-[15px] font-semibold text-white shadow-pop transition-opacity disabled:opacity-40 active:scale-[0.99]">
+          {initial ? "Save & continue" : "Enter the city"}
+        </button>
+        <button type="button" onClick={onGuest} className="mt-2 w-full rounded-full px-4 py-2 text-[13px] text-muted hover:underline">
+          Just look around as a guest
+        </button>
+        <p className="mt-2 text-center text-[11px] text-muted">Your profile is saved on this device only — no password needed.</p>
+      </form>
     </div>
   );
 }

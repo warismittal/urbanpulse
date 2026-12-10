@@ -302,7 +302,7 @@ export const PLACES: Place[] = [
   { id: "museumgate", name: "Museum West Gate", kind: "landmark", x: 201.1, z: -122, height: 24 },
   { id: "home", name: "Waris Palace", kind: "landmark", x: 215.5, z: -192.5, height: 22 },
   { id: "policestation", name: "New Town Police Station", kind: "police", x: 262.5, z: -98.5, height: 16 },
-  { id: "golf", name: "Waris Golf Links", kind: "park", x: 225, z: -255, height: 6 },
+  { id: "golf", name: "Waris Golf Links", kind: "park", x: -327, z: -103, height: 6 },
   { id: "cafes", name: "Café Row", kind: "landmark", x: 265, z: -51, height: 10 },
   { id: "veloce", name: "Veloce Motors", kind: "shopping", x: 262.5, z: -190.5, height: 7 },
   { id: "varwix", name: "VARWIX", kind: "landmark", x: 313, z: -51, height: 34 },

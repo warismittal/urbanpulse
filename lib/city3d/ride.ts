@@ -647,6 +647,16 @@ export class Ride {
   /** Golf: addressing the ball (aim, club, power meter), and when the camera may leave the ball. */
   private golfAddr: { aim: number; club: number; power: number; dir: number; charging: boolean; w: boolean; s: boolean } | null = null;
   private golfTouch = false;
+  /** A swing in progress: an optional auto backswing (assist), then the downswing; the ball is struck at impact. */
+  private golfSwing: { t: number; back: number; aim: number; power: number; club: number; struck: boolean } | null = null;
+  /** Assist: one-button shots (club and power picked for the pin) and a target mark on the power meter. */
+  golfAssist = (() => {
+    try {
+      return localStorage.getItem("urbanpulse:golf-assist") !== "off";
+    } catch {
+      return true;
+    }
+  })();
   private golfWalkAsk = -1e9;
   private golfCamT = 0;
   private golfClub: THREE.Object3D | null = null;
@@ -670,6 +680,9 @@ export class Ride {
             state: this.mode === "walk" ? this.netState : this.mode,
             v: +this.v.toFixed(2),
             paint: this.mode === "car" && !this.loaner ? this.car.paint : undefined,
+            ...(this.golf.on(this.pos.x, this.pos.z) && this.golf.total > 0
+              ? { ball: [+this.golf.bp.x.toFixed(2), +this.golf.bp.y.toFixed(2), +this.golf.bp.z.toFixed(2)] as [number, number, number], golf: `hole ${this.golf.current.n} · ${this.golf.total} shots` }
+              : {}),
           }
         : null;
     engine.onFrame.add(this.netTick);
@@ -861,6 +874,8 @@ export class Ride {
       if (k === "b") return this.switchVehicle();
       if (k === "e" || k === "f") return this.enterOrExit();
       if (k === "q" && this.mode === "walk") return this.shoot();
+      if ((k === "enter" || k === "h") && this.mode === "walk" && this.golfInfo) return this.golfAuto();
+      if (k === "t" && this.mode === "walk" && this.golfInfo) return this.golfCallCart();
       if (k === "p" && this.mode === "car") return this.repaint();
       if (k === "r" && this.mode === "walk") return this.toggleRun();
       if (k === "g" && this.mode === "walk" && this.pet) return this.pet.trick();
@@ -1245,7 +1260,103 @@ export class Ride {
       state: g.state,
       card: HOLES.map((h, i) => ({ n: h.n, par: h.par, strokes: g.strokes[i] })),
       best: g.best,
+      assist: this.golfAssist,
+      /** Assist's power for this club and aim (where the meter's target mark goes). */
+      ideal: A && this.golfAssist ? g.autoPower(A.aim, A.club) : null,
+      toBall: Math.hypot(g.bp.x - this.pos.x, g.bp.z - this.pos.z),
+      swinging: !!this.golfSwing,
+      note: g.noteT > 0 ? g.note : "",
     };
+  }
+  setGolfAssist(on: boolean) {
+    this.golfAssist = on;
+    try {
+      localStorage.setItem("urbanpulse:golf-assist", on ? "on" : "off");
+    } catch {
+      /* storage unavailable */
+    }
+    this.hud.status = on ? "Assist on — the club and power are picked for you (Enter / 🎯 Auto shot)" : "Assist off — judge the power yourself";
+    this.onChange?.();
+  }
+  /** Assist: address the ball if needed, then a full swing with the club and power for the pin. */
+  golfAuto() {
+    const g = this.golf;
+    if (this.golfSwing || g.state === "flight" || g.state === "roll") return;
+    if (!this.golfAddr) {
+      if (g.state === "holed") g.nextHole();
+      this.golfGoToBall();
+      this.golfAddress();
+    }
+    const A = this.golfAddr;
+    if (!A) return;
+    if (!CLUBS[A.club].putt || g.distToPin() > 9) A.club = g.suggestClub();
+    A.aim = g.aimAtPin();
+    // A touch of human error, so even assisted shots aren't all identical.
+    const power = THREE.MathUtils.clamp(g.autoPower(A.aim, A.club) * (1 + (Math.random() - 0.5) * 0.06), 0.04, 1);
+    this.golfStartSwing(A.aim, power, A.club, 0.7);
+  }
+  /** Bring the golf cart to where you are on the course. */
+  golfCallCart() {
+    const g = this.golf, L = this.loaners.find((l) => l.obj === g.cart);
+    if (!L || this.obj === g.cart) return;
+    const side = this.yaw + Math.PI / 2;
+    const x = this.pos.x + Math.sin(side) * 2.6, z = this.pos.z + Math.cos(side) * 2.6;
+    if (!g.on(x, z)) return;
+    g.cart.position.set(x, 0.07, z);
+    g.cart.rotation.set(0, this.yaw, 0);
+    L.pos.copy(g.cart.position);
+    L.yaw = this.yaw;
+    this.hud.status = "🛺 Your golf cart is here — press E to drive it";
+    this.onChange?.();
+  }
+  /** Walk straight over to your ball. */
+  private golfGoToBall() {
+    const g = this.golf;
+    const d = Math.hypot(g.bp.x - this.pos.x, g.bp.z - this.pos.z);
+    if (d < 1.5) return;
+    this.pos.set(g.bp.x - 1.2, this.pos.y, g.bp.z - 1.2);
+  }
+  private golfStartSwing(aim: number, power: number, club: number, back: number) {
+    this.golfSwing = { t: 0, back, aim, power, club, struck: false };
+    this.golfAddr = null;
+    this.golfCamT = 0;
+    const a = this.ensureAvatar();
+    if (back <= 0) {
+      a.golfB = Math.max(0.25, power);
+      a.trigger("golfhit");
+    }
+    this.hud.status = `${CLUBS[club].label} · ${Math.round(power * 100)}% power`;
+    this.onChange?.();
+  }
+  /** The swing: (auto backswing), downswing, strike at impact, follow-through. Owns the frame while it runs. */
+  private golfSwingStep(dt: number, a: Avatar) {
+    const S = this.golfSwing!;
+    const g = this.golf;
+    const prev = S.t;
+    S.t += dt;
+    const top = Math.max(0.25, S.power);
+    if (S.t < S.back) {
+      const k = S.t / S.back;
+      a.golfB = top * k * k * (3 - 2 * k);
+      a.update(dt, "golfaddr", 0, 0);
+    } else {
+      if (prev < S.back || (S.back === 0 && prev === 0)) {
+        a.golfB = top;
+        if (S.back > 0) a.trigger("golfhit");
+      }
+      a.update(dt, "golfhit", 0, 0);
+      if (!S.struck && S.t >= S.back + 0.14) {
+        S.struck = true;
+        g.hit(S.aim, S.power, S.club);
+      }
+    }
+    a.root.position.copy(this.pos);
+    a.root.rotation.set(0, this.yaw, 0);
+    this.netState = "golfhit";
+    if (S.t > S.back + 1.2) {
+      this.golfSwing = null;
+      if (this.golfClub) this.golfClub.visible = false;
+    }
   }
 
   /** Q on the golf course: walk to your ball / address it / tee up the next hole. */
@@ -1262,15 +1373,9 @@ export class Ride {
       this.hud.status = "Wait for the ball to stop…";
       return;
     }
+    if (this.golfSwing) return;
     if (g.state === "holed") g.nextHole();
-    const d = Math.hypot(g.bp.x - this.pos.x, g.bp.z - this.pos.z);
-    const now = performance.now();
-    if (d > 4 && now - this.golfWalkAsk > 3500) {
-      this.golfWalkAsk = now;
-      this.hud.status = `Your ball is ${Math.round(d)} m away — walk or take the cart there, or press Q again to walk over`;
-      this.onChange?.();
-      return;
-    }
+    this.golfGoToBall();
     this.golfAddress();
   }
 
@@ -1280,7 +1385,7 @@ export class Ride {
     this.golfAddr = { aim, club: g.suggestClub(), power: 0, dir: 1, charging: false, w: false, s: false };
     // Stand side-on, the ball just in front of the toes, the target on the left.
     const face = aim - Math.PI / 2;
-    this.pos.set(g.bp.x - Math.sin(face) * 0.62, g.bp.y - 0.12, g.bp.z - Math.cos(face) * 0.62);
+    this.pos.set(g.bp.x - Math.sin(face) * 0.52, g.bp.y - 0.12, g.bp.z - Math.cos(face) * 0.52);
     const p = this.index!.probe(this.pos.x, this.pos.z, this.pos.y + 1);
     if (Number.isFinite(p.ground)) this.pos.y = p.ground;
     this.yaw = this.moveYaw = face;
@@ -1341,33 +1446,26 @@ export class Ride {
       if (A.power >= 1) (A.power = 1), (A.dir = -1);
       if (A.power <= 0) (A.power = 0), (A.dir = 1);
     } else if (A.charging) {
-      // Swing!
-      g.hit(A.aim, Math.max(0.04, A.power), A.club);
-      this.actState = "swing";
-      this.actT = 0.9;
-      a.trigger("swing");
-      this.golfAddr = null;
-      this.golfCamT = 0;
-      this.hud.status = `${CLUBS[A.club].label} · ${Math.round(A.power * 100)}% power`;
-      window.setTimeout(() => {
-        if (this.golfClub && !this.golfAddr) this.golfClub.visible = false;
-      }, 900);
-      this.onChange?.();
-      return false;
+      // Swing! Down from wherever the backswing got to; the ball goes at impact.
+      this.golfStartSwing(A.aim, Math.max(0.04, A.power), A.club, 0);
+      return true;
     }
     // Stand at the ball and show where the shot goes.
     const face = A.aim - Math.PI / 2;
-    this.pos.x = g.bp.x - Math.sin(face) * 0.62;
-    this.pos.z = g.bp.z - Math.cos(face) * 0.62;
+    this.pos.x = g.bp.x - Math.sin(face) * 0.52;
+    this.pos.z = g.bp.z - Math.cos(face) * 0.52;
     this.yaw = this.moveYaw = face;
     this.camYaw += wrap(A.aim - this.camYaw) * Math.min(1, dt * 6);
     this.look.yaw *= Math.exp(-dt * 4);
     g.showAim(true, A.aim, A.charging ? Math.max(0.04, A.power) : 0.8, A.club);
     a.root.position.copy(this.pos);
     a.root.rotation.set(0, this.yaw, 0);
-    a.update(dt, "idle", 0, 0);
+    // The backswing follows the meter: the fuller it is, the further you take the club back.
+    a.golfB = A.charging ? Math.max(0.05, A.power) : 0;
+    a.update(dt, "golfaddr", 0, 0);
+    this.netState = "golfaddr";
     const meter = "▮".repeat(Math.round(A.power * 10)).padEnd(10, "▯");
-    this.hud.status = `Hole ${g.current.n} · par ${g.current.par} · ${g.distToPin().toFixed(0)} m · stroke ${g.strokes[g.hole] + 1} · ${CLUBS[A.club].label} (W/S) · A/D aim · ${A.charging ? `${meter} ${Math.round(A.power * 100)}% — let go to swing` : "hold Space to swing"}`;
+    this.hud.status = `Hole ${g.current.n} · par ${g.current.par} · ${g.distToPin().toFixed(0)} m · stroke ${g.strokes[g.hole] + 1} · ${CLUBS[A.club].label} (W/S) · A/D aim · ${A.charging ? `${meter} ${Math.round(A.power * 100)}% — let go to swing` : this.golfAssist ? "hold Space to swing · Enter = auto shot" : "hold Space to swing"}`;
     return true;
   }
 
@@ -1873,6 +1971,11 @@ export class Ride {
   private walk(dt: number) {
     const idx = this.index!;
     const a = this.ensureAvatar();
+    if (this.golfSwing) {
+      this.golfSwingStep(dt, a);
+      this.pet?.update(dt, { x: this.pos.x, y: this.pos.y, z: this.pos.z, yaw: this.yaw, v: 0, state: "idle" }, this.index ?? undefined);
+      return;
+    }
     if (this.golfAddr && this.golfStep(dt, a)) {
       this.pet?.update(dt, { x: this.pos.x, y: this.pos.y, z: this.pos.z, yaw: this.yaw, v: 0, state: "idle" }, this.index ?? undefined);
       return;
@@ -2031,7 +2134,7 @@ export class Ride {
     else if (this.nearby) this.hud.status = this.nearby === "car" ? `Press E to drive your ${this.carModel.label.toLowerCase()}` : "Press E to ride the bike";
     else if (this.nearTake) this.hud.status = `Press E to jump into the ${this.nearTake.label}`;
     else if (gi && this.actT <= 0 && performance.now() - this.golfWalkAsk > 3500)
-      this.hud.status = gi.state === "flight" || gi.state === "roll" ? `Ball in play · ${gi.toPin.toFixed(0)} m from the pin` : `⛳ Waris Golf Links · hole ${gi.hole} (par ${gi.par}) · ${gi.toPin.toFixed(0)} m · round ${gi.total} · Q to play your ball`;
+      this.hud.status = gi.state === "flight" || gi.state === "roll" ? `Ball in play · ${gi.toPin.toFixed(0)} m from the pin` : `⛳ Waris Golf Links · hole ${gi.hole} (par ${gi.par}) · ${gi.toPin.toFixed(0)} m · round ${gi.total} · Q to play your ball${gi.assist ? " · Enter auto shot" : ""} · T call the cart`;
     else if (gameLine && this.actT <= 0) this.hud.status = gameLine;
     else if (this.nameClock <= 0 && this.actT <= 0) {
       this.nameClock = 0.5;

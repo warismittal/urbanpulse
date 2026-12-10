@@ -14,7 +14,7 @@ import { Amenities, type LampSpot, MatBatch } from "./amenities3d";
 import { Heritage, lanternLamp } from "./heritage3d";
 import { at, tint, type Part } from "./parts";
 import { buildVehicle, mergeParts } from "./vehicles";
-import { GolfLinks, LINKS } from "./golf3d";
+import { GolfLinks } from "./golf3d";
 
 export const NEWTOWN = { x0: 78, x1: 330, z0: -212, z1: -8, causeway: { x0: 43, z: -27.5 } };
 const EW = [-27.5, -75, -122, -169]; // east–west street centrelines (z)
@@ -37,7 +37,7 @@ export class NewTown {
   home!: Home;
   /** The block for the New Town Police Station. */
   homeRect!: { x0: number; x1: number; z0: number; z1: number };
-  /** Waris Golf Links (south of New Town). */
+  /** Waris Golf Links (off the west coast, beside the forest; built here so it shares New Town's collision and update loop). */
   golf!: GolfLinks;
   policeRect!: { x0: number; x1: number; z0: number; z1: number };
   heritage!: Heritage;
@@ -73,9 +73,7 @@ export class NewTown {
       B.add("m_white_trim", tint(at(g, (ax + bx) / 2, 1.15, (az + bz) / 2), "#fff"));
       for (let k = 0; k <= len; k += 2.5) B.box("m_white_trim", 0.08, 1.1, 0.08, ax + ((bx - ax) * k) / len, 0.6, az + ((bz - az) * k) / len);
     };
-    // South promenade: open at the end of the avenue (x = 239) into Waris Golf Links.
-    rail(x0 + 0.3, z0 + 0.3, LINKS.gate.x - 4.2, z0 + 0.3);
-    rail(LINKS.gate.x + 4.2, z0 + 0.3, x1 - 0.3, z0 + 0.3);
+    rail(x0 + 0.3, z0 + 0.3, x1 - 0.3, z0 + 0.3);
     rail(x1 - 0.3, z0 + 0.3, x1 - 0.3, z1 - 0.3);
     rail(x1 - 0.3, z1 - 0.3, x0 + 0.3, z1 - 0.3);
     rail(x0 + 0.3, z1 - 0.3, x0 + 0.3, NEWTOWN.causeway.z + 8);
@@ -217,7 +215,7 @@ export class NewTown {
     this.policeRect = R(14);
     this.group.add(this.home.group);
     this.meshes.push(...this.home.meshes);
-    // Waris Golf Links on its own platform south of the promenade.
+    // Waris Golf Links: its own platform off the west coast, beside the forest.
     this.golf = new GolfLinks();
     this.group.add(this.golf.group);
     this.meshes.push(...this.golf.meshes);

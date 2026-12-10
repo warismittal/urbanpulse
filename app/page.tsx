@@ -77,7 +77,7 @@ const VIEWS: { id: string; label: string; x: number; z: number; r: number; phi: 
   { id: "museumgate", label: "Museum west gate (from the school side)", x: 201.5, z: -122, r: 55, phi: 1.2, theta: -1.45 },
   { id: "home", label: "Waris Palace (home)", x: 215.5, z: -192.5, r: 70, phi: 1.1, theta: -1.2 },
   { id: "policestation", label: "New Town Police Station", x: 262.5, z: -98.5, r: 60, phi: 1.1, theta: -1.0 },
-  { id: "golf", label: "Waris Golf Links", x: 225, z: -255, r: 120, phi: 0.95, theta: -0.6 },
+  { id: "golf", label: "Waris Golf Links", x: -320, z: -95, r: 150, phi: 0.9, theta: 0.9 },
   { id: "cafes", label: "Heritage · Café row & phone boxes", x: 258, z: -75, r: 60, phi: 1.2, theta: -1.2 },
   { id: "campus", label: "VARWIX · Grabito · Ideociety", x: 300, z: -100, r: 190, phi: 1.05, theta: -0.9 },
   { id: "sports", label: "New Town · Sports park (live games)", x: 165, z: -100, r: 40, phi: 1.0, theta: 0.4 },

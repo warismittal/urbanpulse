@@ -48,6 +48,9 @@ export interface NetState {
   state: string;
   v: number;
   paint?: string;
+  /** On the golf course: where your ball is, and your round so far (e.g. "Hole 2 · 3 shots"). */
+  ball?: [number, number, number];
+  golf?: string;
 }
 type Msg =
   | { t: "hello"; id: string; name: string; look: Partial<AvatarLook> }
@@ -93,6 +96,10 @@ class Remote {
   lastSeen = 0;
   private yaw = 0;
   private lookKey = "";
+  /** Their golf ball (white, with a coloured marker so you can tell it from yours). */
+  private ball: THREE.Group | null = null;
+  golf = "";
+  private lastState = "";
 
   constructor(public id: string, public name: string, public look: Partial<AvatarLook>) {
     if (typeof document !== "undefined") {
@@ -131,7 +138,7 @@ class Remote {
     if (!g || !this.tagTex) return;
     g.clearRect(0, 0, 512, 192);
     const icon = this.mode === "plane" ? "✈️ " : this.mode === "boat" ? "🚤 " : this.mode === "train" ? "🚂 " : this.look.body === "female" ? "👧 " : "👦 ";
-    const label = icon + this.name;
+    const label = icon + this.name + (this.golf ? ` · ⛳ ${this.golf}` : "");
     g.font = "700 46px Inter, Arial, sans-serif";
     const w = Math.min(500, g.measureText(label).width + 40);
     const y0 = this.bubble ? 0 : 96;
@@ -234,6 +241,32 @@ class Remote {
       this.avatar.update(dt, (b.state || "idle") as AvatarState, b.v, turn);
     }
     this.tag.position.set(0, this.mode === "car" || this.mode === "cart" ? 2.7 : 2.25, 0);
+    // A fresh swing restarts their golf animation.
+    if (this.avatar && b.state !== this.lastState) {
+      if (b.state === "golfhit") ((this.avatar.golfB = 0.9), this.avatar.trigger("golfhit"));
+      if (b.state === "golfaddr") this.avatar.golfB = 0;
+      this.lastState = b.state;
+    }
+    if ((b.golf ?? "") !== this.golf) {
+      this.golf = b.golf ?? "";
+      this.drawTag();
+    }
+    if (b.ball) {
+      if (!this.ball) {
+        this.ball = new THREE.Group();
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.07, 14, 10), new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.35, emissive: "#ffffff", emissiveIntensity: 0.15 }));
+        const mark = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.25, 4), new THREE.MeshBasicMaterial({ color: "#ff7ad9" }));
+        mark.rotation.x = Math.PI;
+        mark.position.y = 0.55;
+        mark.name = "mark";
+        this.ball.add(m, mark);
+        this.root.add(this.ball);
+      }
+      this.ball.visible = true;
+      this.ball.position.set(b.ball[0] - x, b.ball[1] - y, b.ball[2] - z);
+      const mk = this.ball.getObjectByName("mark");
+      if (mk) mk.position.y = 0.5 + Math.sin(now / 250) * 0.06;
+    } else if (this.ball) this.ball.visible = false;
     if (this.bubbleT > 0) {
       this.bubbleT -= dt;
       if (this.bubbleT <= 0) {
@@ -295,9 +328,10 @@ export class Friends {
   get count() {
     return this.players.size + (this.active ? 1 : 0);
   }
-  inviteLink() {
+  /** The invite link; `at: "golf"` drops your friend straight onto the first tee. */
+  inviteLink(at?: "golf") {
     if (!this.code || typeof location === "undefined") return "";
-    return `${location.origin}/?join=${this.code}`;
+    return `${location.origin}/?join=${this.code}${at ? `&at=${at}` : ""}`;
   }
   setName(n: string) {
     this.name = n.trim().slice(0, 20) || this.name;
@@ -334,13 +368,18 @@ export class Friends {
       const code = Array.from({ length: 6 }, () => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 31)]).join("");
       const peer = new Peer(PREFIX + code, ICE);
       this.peer = peer;
-      peer.on("open", () => {
-        this.code = code;
-        this.status = "hosting";
-        this.sys(`Room ${code} is open — share the invite link`);
-      });
-      peer.on("error", (e: never) => this.fail(e));
       peer.on("connection", (c: never) => this.accept(c as Conn));
+      // Resolves once the room is open (so the invite link is ready), or on failure.
+      await new Promise<void>((res) => {
+        peer.on("open", () => {
+          this.code = code;
+          this.status = "hosting";
+          this.sys(`Room ${code} is open — share the invite link`);
+          res();
+        });
+        peer.on("error", (e: never) => (this.fail(e), res()));
+        window.setTimeout(res, 12000);
+      });
     } catch (e) {
       this.fail(e);
     }
@@ -348,7 +387,7 @@ export class Friends {
 
   /** Join a friend's room by code. */
   async join(code: string) {
-    code = code.trim().toUpperCase().replace(/^.*JOIN=/i, "");
+    code = code.trim().toUpperCase().replace(/^.*JOIN=/i, "").replace(/[&#].*$/, "");
     if (!code) return;
     this.leave(false);
     this.status = "connecting";

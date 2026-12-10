@@ -109,24 +109,56 @@ outfits, and the choice is saved.
 ### Golf ⛳ (Waris Golf Links)
 
 **The course**
-- Three holes (par 3, 3 and 4) on a platform south of New Town. Walk in at the end of the avenue
-  beside the palace, or use 📍 **Go to → Golf links**.
+- Three holes (par 3, 3 and 4) on a platform off the west coast, right beside the forest.
+- Fenced all round: a 2.2 m chain-link fence on green posts. You can't walk or drive through it,
+  and low shots rebound off it.
+- **Getting there:**
+  - By car or on foot: the causeway from the end of Forest Road to the main gate.
+  - From the forest: the footbridge to the east wicket gate.
+  - Or use 📍 **Go to → Golf links**.
 - Fairways, greens, bunkers, a pond, flags and a clubhouse.
 
 **The golf cart**
 - Parked by the clubhouse. Press **E** next to it to drive.
+- Press **T** or tap 🛺 **Call the cart** to bring it to you anywhere on the course.
 
 **Playing a shot**
-- Press **Q** to walk to your ball and address it.
+- **Q** walks you straight to your ball and addresses it.
 - **A / D** aim, with a guide that shows where the ball will land.
 - **W / S** change club: driver, 7-iron, wedge or putter.
-- **Hold Space** to fill the power meter, and let go to swing.
+- **Hold Space** to swing. The backswing follows the power meter; let go and the downswing
+  strikes the ball at impact, then follows through.
+- Each strike has its own sound, and there is a sound for the cup and for the pond.
+
+**Assist (on by default)**
+- **Enter** or 🎯 **Auto shot** plays a full swing with the club and power picked for the pin.
+- A white mark on the power meter shows the power that reaches the pin.
+- Turn Assist off on the golf pad to judge the power yourself.
+
+**Accessibility**
+- Every action has a big on-screen button as well as a key.
+- The golf pad works with a keyboard: hold Space or Enter on the Swing button.
+- The score and shot results are announced to screen readers.
 
 **What happens to the ball**
 - It flies with gravity and drag, and bounces and rolls differently on green, fairway, rough
   and sand.
-- The pond and the sea cost a one-stroke penalty. Putts that are too fast lip out.
-- The scorecard tracks par and your best round. On phones, the golf pad has the same controls.
+- It rebounds off the fence. Over the fence or into the pond is a one-stroke penalty. Putts that
+  are too fast lip out.
+- The scorecard tracks par and your best round.
+
+**Golf with friends**
+- 👥 **Invite a friend** on the golf pad, or ⛳ **Golf invite** in the Friends panel, makes a link
+  (`/?join=CODE&at=golf`) that drops your friend on the first tee.
+- You see each other's ball (with a pink marker) and score on their name tags.
+
+### Sign in 👤
+
+- On a first visit you're asked for your name and who you play as (👦 Waris or 👧 Her).
+  Change it or sign out from the chip next to **Ride the city**.
+- The profile is saved on this device; there's no password or account server.
+- Your name is what friends see in rooms and on the golf course. You can also just look around
+  as a guest.
 
 ### Ride with friends 👥
 
@@ -193,6 +225,7 @@ outfits, and the choice is saved.
 | Emotes: wave, dance, sit, phone | **1 2 3 4** |
 | Pet trick · shoot hoops / play golf | **G** · **Q** |
 | Golf (addressing the ball): aim · club · swing | **A D** · **W S** · hold **Space** |
+| Golf: auto shot (Assist) · call the cart | **Enter** · **T** |
 | Mute | **M** |
 | Leave the ride | **Esc** |
 

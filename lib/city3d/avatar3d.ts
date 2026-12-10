@@ -21,7 +21,7 @@ import { furShells, mergeAttrs, setFur, type FurOpts } from "./fur3d";
 import { BIND_POSE, BODY_BONES, sculptHero, type JointDef, type Paint, type Part } from "./sculpt3d";
 import { mergeParts } from "./vehicles";
 
-export type AvatarState = "idle" | "walk" | "run" | "jump" | "wave" | "dance" | "sit" | "drive" | "bike" | "pockets" | "phone" | "shoot" | "swing" | "kick" | "cook" | "eat" | "sleep" | "shower" | "read" | "sitphone" | "type";
+export type AvatarState = "idle" | "walk" | "run" | "jump" | "wave" | "dance" | "sit" | "drive" | "bike" | "pockets" | "phone" | "shoot" | "swing" | "kick" | "golfaddr" | "golfhit" | "cook" | "eat" | "sleep" | "shower" | "read" | "sitphone" | "type";
 
 export interface AvatarLook {
   skin: string;
@@ -245,6 +245,41 @@ export function prewarmHero(look: Partial<AvatarLook> = {}) {
   new Avatar({ detail: "hero", look });
 }
 
+/* ------------------------------------------------------------ golf swing */
+
+const mixPose = (A: Pose, B: Pose, k: number): Pose => {
+  const o: Pose = {};
+  for (const n of new Set([...Object.keys(A), ...Object.keys(B)])) {
+    const a = A[n] ?? [0, 0, 0], b = B[n] ?? [0, 0, 0];
+    o[n] = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+  }
+  return o;
+};
+/** Key poses of a full golf swing (joint rotations, radians). */
+const GOLF: Record<"address" | "top" | "impact" | "finish", Pose> = {
+  address: {
+    hips: [0.12, 0, 0], spine: [0.3, 0, 0], chest: [0.12, 0, 0], neck: [0.1, 0, 0], head: [0.35, 0, 0],
+    shoulderL: [0, 0, 0], shoulderR: [0, 0, 0],
+    armL: [-0.42, -0.24, 0.39], foreL: [-0.18, 0, 0], armR: [-0.42, 0.1, -0.35], foreR: [-0.3, 0, 0],
+    thighL: [-0.28, 0, -0.1], shinL: [0.36, 0, 0], thighR: [-0.28, 0, 0.1], shinR: [0.36, 0, 0], footL: [-0.08, 0, 0], footR: [-0.08, 0, 0],
+  },
+  top: {
+    hips: [0.1, -0.45, 0], spine: [0.26, -0.85, 0], chest: [0.1, -0.25, 0], neck: [0.1, 0.45, 0], head: [0.3, 0.5, 0],
+    armL: [-1.39, 0.03, 0.02], foreL: [-1.78, 0, 0], armR: [-2.16, -0.56, -0.69], foreR: [-0.91, 0, 0],
+    thighL: [-0.26, 0, -0.1], shinL: [0.34, 0, 0], thighR: [-0.22, 0, 0.08], shinR: [0.42, 0, 0], footL: [-0.08, 0, 0], footR: [-0.1, 0, 0],
+  },
+  impact: {
+    hips: [0.12, 0.35, 0], spine: [0.3, 0.12, 0], chest: [0.12, 0.05, 0], neck: [0.1, -0.1, 0], head: [0.35, -0.15, 0],
+    armL: [-0.69, 0.27, 0.3], foreL: [-0.27, 0, 0], armR: [-0.5, 0.38, -0.42], foreR: [-0.16, 0, 0],
+    thighL: [-0.22, 0, -0.1], shinL: [0.42, 0, 0], thighR: [-0.3, 0, 0.1], shinR: [0.28, 0, 0], footL: [0.15, 0, 0], footR: [-0.08, 0, 0],
+  },
+  finish: {
+    hips: [0, 0.75, 0], spine: [0.05, 0.95, 0], chest: [0, 0.25, 0], neck: [0, -0.3, 0], head: [0.05, -0.4, 0],
+    armL: [-1.87, 0.16, 0.93], foreL: [-0.78, 0, 0], armR: [-1.37, 0.14, 0], foreR: [-1.94, 0, 0],
+    thighL: [0.12, 0, -0.02], shinL: [0.5, 0, 0], thighR: [-0.08, 0, 0.1], shinR: [0.08, 0, 0], footL: [0.6, 0, 0], footR: [0, 0, 0],
+  },
+};
+
 /* ----------------------------------------------------------- the figure */
 
 export class Avatar {
@@ -256,6 +291,8 @@ export class Avatar {
   private t = 0;
   private act = 0;
   private hipY = 0.97;
+  /** Golf: how far into the backswing (0 at address, 1 at the top) — set while addressing the ball; at the hit, the downswing starts from here. */
+  golfB = 0;
   private speed = 0;
   private turn = 0;
   private lean = 0;
@@ -728,7 +765,7 @@ export class Avatar {
     }
     this.blinkV = Math.max(0, this.blinkV - dt * 6.5);
     this.look += (THREE.MathUtils.clamp(this.lookYaw, -1, 1) - this.look) * Math.min(1, dt * 8);
-    this.apply(this.target(state), 1 - Math.exp(-dt * (state === "walk" || state === "run" ? 14 : 9)));
+    this.apply(this.target(state), 1 - Math.exp(-dt * (state === "golfhit" ? 30 : state === "golfaddr" ? 16 : state === "walk" || state === "run" ? 14 : 9)));
   }
 
   private apply(p: Pose, k: number) {
@@ -1088,6 +1125,22 @@ export class Avatar {
         p.thighR = [0.2, 0, -0.1];
         p.shinL = [0.4, 0, 0];
         p.shinR = [0.3, 0, 0];
+        break;
+      }
+      case "golfaddr":
+      case "golfhit": {
+        // A golf swing, side-on to the target (which is on the figure's +x side):
+        // address (bent knees, hinged at the hips, hands together low), turn back to the
+        // top, then down through impact into a high, balanced finish facing the target.
+        const ease = (x: number) => x * x * (3 - 2 * x);
+        let q: Pose;
+        if (state === "golfaddr") q = mixPose(GOLF.address, GOLF.top, ease(Math.min(1, this.golfB)));
+        else {
+          const from = mixPose(GOLF.address, GOLF.top, ease(Math.min(1, this.golfB)));
+          q = a < 0.14 ? mixPose(from, GOLF.impact, a / 0.14) : mixPose(GOLF.impact, GOLF.finish, ease(Math.min(1, (a - 0.14) / 0.42)));
+        }
+        Object.assign(p, q);
+        p.__hip = [0, this.hipY - 0.06, -0.02];
         break;
       }
       case "kick": {
