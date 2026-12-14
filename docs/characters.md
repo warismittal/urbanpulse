@@ -32,20 +32,56 @@ sculptHero(defs, {
   hoodie, gym, curly, beard,
   female?: boolean,                       // her body and face
   long?: "long" | "ponytail",             // her hair
-  dress?: { hem, flare, sleeve: "puff" | "short" | "strap", dots },
-  pal: { skin, lips, hair, beard, top, trim, tee, zip, jeans, belt, steel, nail, dots? },
+  dress?: { hem, flare, sleeve: "puff" | "short" | "strap" | "long", dots },
+  pullover?, pattern?: "stripes" | "eyelet" | "floral", offShoulder?, crop?, wide?, boots?,
+  openShirt?, wavy?, stubble?, bangs?,
+  pal: { skin, lips, hair, beard, top, trim, tee, zip, jeans, belt, steel, nail, dots?, jacket?, boot? },
 });
 ```
 
 **Her body:**
-- narrower shoulders and back, a cinched waist and fuller hips;
-- slimmer arms and smooth bare legs (under a dress);
+- soft, narrow shoulders, a slim ribcage, a small waist, and full, rounded hips and seat;
+- a natural bust (a gentle upper slope, fuller below, set slightly apart) that shapes every
+  garment, with a soft valley under a dress;
+- collarbones that show with an open neckline;
+- slimmer arms (no muscle bulk) and smooth bare legs under a dress;
 - a slim neck set back for a clean jawline.
 
 **Her face:**
-- a soft heart shape: apple cheeks, a short lower face and a small rounded chin;
-- fine arched brows, eyes set into the face, a slight smile and a rosy blush;
-- in the avatar layer: larger warm irises and thicker lashes with a flick.
+- a soft oval: high cheekbones, apple cheeks, a clean jawline tapering to a small, softly pointed
+  chin;
+- a slim nose with a refined, slightly upturned tip and small nostrils;
+- full lips with a cupid's bow, a philtrum and soft corners;
+- finer ears with a lobe;
+- in the avatar layer: larger warm irises, long upper lashes fanning out, a lower lash line and a
+  flick at the outer corner.
+
+**Her hair:** long with soft waves, optional **curtain bangs** (a layer on the forehead parted in a
+soft inverted V, sweeping to the cheekbones), or a ponytail. Accessories: hoops or **jhumkas**
+(gold bell, pink beads, pearl fringe), a bindi, a tortoiseshell claw clip, a fine gold necklace
+with a star, and small rectangular sunglasses.
+
+**His build:** broad pecs with a clear lower edge. Bare (gym) or in an open shirt you also see a
+six-pack in four rows, the linea alba, obliques and the V at the hips, serratus, traps, lats and
+collarbones; bare arms get bigger deltoids, biceps, triceps and forearms.
+
+**His face:** lean and angular — a square jaw with defined angles and corners, a strong chin, high
+cheekbones, a straight nose with a firm tip, firmer lips, and a philtrum.
+
+**His hair and beard:** natural **waves** (volume on top, locks falling over the forehead, over the
+ears and to the nape), curls or a quiff; a full beard or close **stubble** (dark hair over skin, so
+it reads as shadow). A silver chain and a hoop earring are optional.
+
+**Tops and trousers:**
+- `pullover`: a plain knit or blouse with a soft scoop neck.
+- `pattern`: stripes ring the sleeves (measured along the arm), eyelet cut-work flowers, or
+  scattered flowers with leaves, all in `pal.dots`.
+- `offShoulder`: the neckline runs low across the shoulders, lower on the left, with a folded edge.
+- `crop`: a cropped jacket (`pal.jacket`, leather) over the shoulders and sleeves, open at the
+  front, ending under the bust, with a lapel edge and hem band.
+- `wide`: wide-leg trousers flaring to the floor (worn under a dress for the anarkali).
+- `boots`: knee boots painted below the knee; `avatar3d` adds a boot foot with a block heel.
+- `openShirt`: a thin shirt open in a deep V to the navel, placket edges a shade darker.
 
 **Dresses:**
 - **Bodice:** one fabric from the bodice to the hem, with a scoop neckline (or straps) and a sash

@@ -1195,11 +1195,22 @@ function Wardrobe({ ride, onClose }: { ride: Ride; onClose: () => void }) {
           <>
             {tog("💁‍♀️ Long hair", p.herHair !== "ponytail", { herHair: "long" })}
             {tog("🎀 Ponytail", p.herHair === "ponytail", { herHair: "ponytail" })}
+            {tog("✨ Curtain bangs", p.herBangs !== false, { herBangs: p.herBangs === false })}
+            {tog("🪷 Jhumkas", p.herEarrings === "jhumka", { herEarrings: p.herEarrings === "jhumka" ? "hoops" : "jhumka" })}
+            {tog("🔴 Bindi", !!p.bindi, { bindi: !p.bindi })}
+            {tog("🐢 Claw clip", !!p.clip, { clip: !p.clip })}
+            {tog("🕶️ Sunglasses", !!p.sunnies, { sunnies: !p.sunnies })}
+            {tog("📿 Necklace", !!p.chain, { chain: !p.chain })}
           </>
         ) : (
           <>
-            {tog(p.curly ? "🌀 Curly hair" : "💇 Quiff", true, { curly: !p.curly })}
+            {tog("🌊 Wavy hair", (p.hisHair ?? "") === "wavy", { hisHair: "wavy" })}
+            {tog("🌀 Curls", p.hisHair === "curly" || (!p.hisHair && p.curly), { hisHair: "curly", curly: true })}
+            {tog("💇 Quiff", p.hisHair === "quiff" || (!p.hisHair && !p.curly), { hisHair: "quiff", curly: false })}
             {tog("🧔 Beard", p.beard, { beard: !p.beard })}
+            {p.beard ? tog(p.stubble ? "Stubble" : "Full beard", true, { stubble: !p.stubble }) : null}
+            {tog("⛓️ Chain", p.chain !== false, { chain: p.chain === false })}
+            {tog("💍 Hoop earring", !!p.hoop, { hoop: !p.hoop })}
           </>
         )}
       </div>

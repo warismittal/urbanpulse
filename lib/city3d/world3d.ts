@@ -19,6 +19,7 @@ import { mergeParts } from "./vehicles";
 import { at, GEAR, glowMat, type Part, person, softTexture, tint, vmat } from "./parts";
 import { Scenery } from "./scenery3d";
 import { NewTown } from "./district3d";
+import { FallingLeaves, Potholes, weatherMetals } from "./wear3d";
 
 const cyl3 = (rt: number, rb: number, h: number, x: number, y: number, z: number, c: string, seg = 12) => tint(at(new THREE.CylinderGeometry(rt, rb, h, seg), x, y, z), c);
 const box3 = (w: number, h: number, d: number, x: number, y: number, z: number, c: string) => tint(at(new THREE.BoxGeometry(w, h, d), x, y, z), c);
@@ -1717,33 +1718,182 @@ class Boats {
 
 /* ================================================================= birds */
 
+/**
+ * Birds with real shape and flight: a body, head, beak and fanned tail, and wings with an
+ * inner and outer panel that bend on the downstroke (animated on the GPU per bird). Several
+ * kinds: pigeons and mynas flocking over the streets, green parakeets in fast little groups,
+ * white egrets flapping slowly low over the water, and black kites soaring high on thermals,
+ * gliding with only the odd wingbeat.
+ */
+type BirdKind = "pigeon" | "myna" | "parakeet" | "egret" | "kite";
+const BIRD_KINDS: Record<BirdKind, { span: number; rate: number; glide: number; cols: [string, string, string, string] }> = {
+  // cols: back, wing tips, belly, beak
+  pigeon: { span: 0.66, rate: 13, glide: 0.15, cols: ["#7d828c", "#3a3d44", "#aab0b8", "#3b3233"] },
+  myna: { span: 0.42, rate: 16, glide: 0.1, cols: ["#4a3426", "#171310", "#6b4c38", "#e7b52a"] },
+  parakeet: { span: 0.44, rate: 19, glide: 0.05, cols: ["#4fae46", "#2e7f3a", "#9bd36b", "#c8322b"] },
+  egret: { span: 0.95, rate: 6.5, glide: 0.25, cols: ["#f4f3ee", "#e8e6df", "#ffffff", "#e3b129"] },
+  kite: { span: 1.5, rate: 5, glide: 0.85, cols: ["#5a3d27", "#24180f", "#8a6243", "#2b2420"] },
+};
+
+function birdGeometry() {
+  const P: number[] = [], C: number[] = [], W: number[] = [];
+  const tri = (a: number[], b: number[], c: number[], col: number[], w: number[]) => {
+    P.push(...a, ...b, ...c);
+    C.push(...col, ...col, ...col);
+    W.push(...w);
+  };
+  // Vertex colour channels mark the part: (1,0,0) back, (0,1,0) tips, (0,0,1) belly, (1,1,0) beak.
+  const BACK = [1, 0, 0], TIP = [0, 1, 0], BELLY = [0, 0, 1], BEAK = [1, 1, 0];
+  // Body: a little spindle (8 sides) from tail root to breast, head on top front.
+  const ring = (z: number, rx: number, ry: number, y: number) => Array.from({ length: 8 }, (_, i) => {
+    const a = (i / 8) * Math.PI * 2;
+    return [Math.cos(a) * rx, y + Math.sin(a) * ry, z];
+  });
+  const rings = [ring(-0.38, 0.02, 0.02, 0.01), ring(-0.2, 0.085, 0.075, 0), ring(0.05, 0.11, 0.1, 0), ring(0.22, 0.08, 0.08, 0.02), ring(0.33, 0.05, 0.055, 0.06)];
+  for (let k = 0; k < rings.length - 1; k++)
+    for (let i = 0; i < 8; i++) {
+      const a = rings[k][i], b = rings[k][(i + 1) % 8], c = rings[k + 1][(i + 1) % 8], d = rings[k + 1][i];
+      const col = (a[1] + b[1]) / 2 < rings[k][0][1] - 0.01 ? BELLY : BACK;
+      tri(a, b, c, col, [0, 0, 0]);
+      tri(a, c, d, col, [0, 0, 0]);
+    }
+  // Head and beak.
+  const hc = [0, 0.09, 0.38];
+  const hr = Array.from({ length: 6 }, (_, i) => {
+    const a = (i / 6) * Math.PI * 2;
+    return [Math.cos(a) * 0.05, hc[1] + Math.sin(a) * 0.05, hc[2]];
+  });
+  for (let i = 0; i < 6; i++) {
+    tri(rings[4][(i * 8 / 6) | 0], rings[4][(((i + 1) * 8) / 6) % 8 | 0], hr[(i + 1) % 6], BACK, [0, 0, 0]);
+    tri(hr[i], hr[(i + 1) % 6], [0, hc[1] + 0.01, hc[2] + 0.05], BACK, [0, 0, 0]);
+    tri(hr[i], [0, hc[1], hc[2] + 0.04], hr[(i + 1) % 6], BACK, [0, 0, 0]);
+  }
+  for (const s of [-1, 1]) tri([s * 0.015, hc[1] + 0.006, hc[2] + 0.04], [0, hc[1] - 0.012, hc[2] + 0.04], [0, hc[1] - 0.002, hc[2] + 0.13], BEAK, [0, 0, 0]);
+  // Tail: a fan of feathers.
+  for (let i = -2; i < 2; i++) {
+    const a0 = i * 0.18, a1 = (i + 1) * 0.18;
+    tri([0, 0.01, -0.34], [Math.sin(a0) * 0.2, 0.0, -0.34 - Math.cos(a0) * 0.22], [Math.sin(a1) * 0.2, 0.0, -0.34 - Math.cos(a1) * 0.22], i === -2 || i === 1 ? TIP : BACK, [0, 0, 0]);
+  }
+  // Wings: inner (shoulder → wrist) and outer (wrist → tip) panels, swept back, with fingered tips.
+  for (const s of [-1, 1]) {
+    const sh = [s * 0.08, 0.04, 0.12], sh2 = [s * 0.08, 0.04, -0.12];
+    const wr = [s * 0.5, 0.05, 0.08], wr2 = [s * 0.5, 0.05, -0.2];
+    tri(sh, wr, wr2, BACK, [s * 0.08, s * 0.5, s * 0.5]);
+    tri(sh, wr2, sh2, BACK, [s * 0.08, s * 0.5, s * 0.08]);
+    const tips = [[s * 1.0, 0.04, -0.12], [s * 0.94, 0.04, -0.24], [s * 0.84, 0.04, -0.32], [s * 0.72, 0.04, -0.36]];
+    tri(wr, tips[0], wr2, TIP, [s * 0.5, s * 1.0, s * 0.5]);
+    for (let k = 0; k < tips.length - 1; k++) tri(wr2, tips[k], tips[k + 1], TIP, [s * 0.5, s * Math.abs(tips[k][0]), s * Math.abs(tips[k + 1][0])]);
+    tri(wr2, tips[3], [s * 0.5, 0.045, -0.3], TIP, [s * 0.5, s * 0.72, s * 0.5]);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3));
+  g.setAttribute("aWing", new THREE.Float32BufferAttribute(W, 1));
+  g.computeVertexNormals();
+  return g;
+}
+
 class Birds {
   group = new THREE.Group();
   private mesh: THREE.InstancedMesh;
-  private flocks: { cx: number; cz: number; r: number; h: number; speed: number; phase: number; members: { dx: number; dy: number; dz: number; f: number }[] }[] = [];
+  private time = { value: 0 };
+  private flocks: { kind: BirdKind; cx: number; cz: number; r: number; h: number; speed: number; phase: number; members: { dx: number; dy: number; dz: number; f: number; s: number }[] }[] = [];
 
   constructor() {
-    // Two wings with raised tips; scaling y flips them between up and down strokes.
-    const g = new THREE.BufferGeometry();
-    const v = new Float32Array([0, 0, 0.35, 0, 0, -0.3, 1.1, 0.4, -0.1, 0, 0, 0.35, -1.1, 0.4, -0.1, 0, 0, -0.3]);
-    g.setAttribute("position", new THREE.BufferAttribute(v, 3));
-    g.computeVertexNormals();
-    let total = 0;
-    const defs = [
-      { cx: -120, cz: -60, r: 140, h: 48, speed: 0.07 },
-      { cx: 0, cz: -160, r: 110, h: 62, speed: -0.09 },
-      { cx: -200, cz: -10, r: 90, h: 40, speed: 0.11 },
-      { cx: 80, cz: 40, r: 160, h: 70, speed: -0.06 },
+    const defs: { kind: BirdKind; cx: number; cz: number; r: number; h: number; speed: number; n: number }[] = [
+      { kind: "pigeon", cx: -120, cz: -60, r: 140, h: 40, speed: 0.07, n: 14 },
+      { kind: "pigeon", cx: 0, cz: -160, r: 110, h: 34, speed: -0.09, n: 12 },
+      { kind: "myna", cx: -200, cz: -10, r: 90, h: 22, speed: 0.11, n: 9 },
+      { kind: "pigeon", cx: 80, cz: 40, r: 160, h: 52, speed: -0.06, n: 16 },
+      { kind: "parakeet", cx: 210, cz: -120, r: 70, h: 16, speed: 0.16, n: 7 },
+      { kind: "parakeet", cx: -300, cz: -100, r: 60, h: 14, speed: -0.18, n: 6 },
+      { kind: "myna", cx: 230, cz: -60, r: 50, h: 12, speed: -0.13, n: 6 },
+      { kind: "egret", cx: 60, cz: -260, r: 120, h: 9, speed: 0.05, n: 5 },
+      { kind: "egret", cx: -60, cz: 120, r: 100, h: 8, speed: -0.045, n: 4 },
+      { kind: "kite", cx: -40, cz: -80, r: 70, h: 85, speed: 0.035, n: 3 },
+      { kind: "kite", cx: 180, cz: -200, r: 55, h: 70, speed: -0.04, n: 2 },
     ];
+    let total = 0;
     for (const d of defs) {
-      const n = 9 + Math.floor(Math.random() * 8);
+      const spread = d.kind === "kite" ? 60 : d.kind === "egret" ? 14 : 16;
       const members = [];
-      for (let i = 0; i < n; i++) members.push({ dx: (Math.random() - 0.5) * 18, dy: (Math.random() - 0.5) * 5, dz: (Math.random() - 0.5) * 18, f: Math.random() * 6 });
+      for (let i = 0; i < d.n; i++) members.push({ dx: (Math.random() - 0.5) * spread, dy: (Math.random() - 0.5) * (d.kind === "kite" ? 20 : 4), dz: (Math.random() - 0.5) * spread, f: Math.random() * 6, s: 0.9 + Math.random() * 0.2 });
       this.flocks.push({ ...d, phase: Math.random() * 6, members });
-      total += n;
+      total += d.n;
     }
-    this.mesh = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: "#1e2226", side: THREE.DoubleSide }), total);
+    const g = birdGeometry();
+    const phase = new Float32Array(total), rate = new Float32Array(total), glide = new Float32Array(total);
+    const back = new Float32Array(total * 3), tip = new Float32Array(total * 3), belly = new Float32Array(total * 3), beak = new Float32Array(total * 3);
+    let i = 0;
+    const c = new THREE.Color();
+    for (const f of this.flocks)
+      for (const b of f.members) {
+        const K = BIRD_KINDS[f.kind];
+        phase[i] = b.f * 3;
+        rate[i] = K.rate * (0.9 + Math.random() * 0.2);
+        glide[i] = K.glide;
+        const set = (arr: Float32Array, hex: string, j = 0.08) => {
+          c.set(hex).multiplyScalar(1 - j / 2 + Math.random() * j);
+          arr.set([c.r, c.g, c.b], i * 3);
+        };
+        set(back, K.cols[0]);
+        set(tip, K.cols[1]);
+        set(belly, K.cols[2]);
+        set(beak, K.cols[3], 0);
+        i++;
+      }
+    g.setAttribute("aPhase", new THREE.InstancedBufferAttribute(phase, 1));
+    g.setAttribute("aRate", new THREE.InstancedBufferAttribute(rate, 1));
+    g.setAttribute("aGlide", new THREE.InstancedBufferAttribute(glide, 1));
+    g.setAttribute("aBack", new THREE.InstancedBufferAttribute(back, 3));
+    g.setAttribute("aTip", new THREE.InstancedBufferAttribute(tip, 3));
+    g.setAttribute("aBelly", new THREE.InstancedBufferAttribute(belly, 3));
+    g.setAttribute("aBeak", new THREE.InstancedBufferAttribute(beak, 3));
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.85 });
+    const uTime = this.time;
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uBirdT = uTime;
+      sh.vertexShader = sh.vertexShader
+        .replace(
+          "#include <common>",
+          `#include <common>
+uniform float uBirdT;
+attribute float aWing; attribute float aPhase; attribute float aRate; attribute float aGlide;
+attribute vec3 aBack; attribute vec3 aTip; attribute vec3 aBelly; attribute vec3 aBeak;`,
+        )
+        .replace(
+          "#include <color_vertex>",
+          `#include <color_vertex>
+  // Part masks in the vertex colour pick this bird's colours.
+  vColor = color.r * (1.0 - color.g) * aBack + color.g * (1.0 - color.r) * aTip + color.b * aBelly + color.r * color.g * aBeak;`,
+        )
+        .replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
+  if (abs(aWing) > 0.0) {
+    float s = sign(aWing);
+    // Flapping (a quick downstroke), or gliding with wings held just above level.
+    float cyc = sin(uBirdT * aRate + aPhase);
+    float glideNow = clamp(aGlide + 0.5 * sin(uBirdT * 0.35 + aPhase), 0.0, 1.0);
+    float ang = mix(cyc * 0.85 + 0.15, 0.1 + 0.04 * sin(uBirdT * 1.3 + aPhase), glideNow);
+    vec3 p = transformed;
+    // The outer panel folds a little more than the inner one.
+    if (abs(p.x) > 0.5) {
+      float a2 = ang * 0.55 * s;
+      vec2 q = vec2(p.x - s * 0.5, p.y);
+      p.xy = vec2(q.x * cos(a2) - q.y * sin(a2), q.x * sin(a2) + q.y * cos(a2)) + vec2(s * 0.5, 0.0);
+    }
+    float a = ang * s;
+    vec2 q = vec2(p.x - s * 0.08, p.y);
+    p.xy = vec2(q.x * cos(a) - q.y * sin(a), q.x * sin(a) + q.y * cos(a)) + vec2(s * 0.08, 0.0);
+    transformed = p;
+  }`,
+        );
+    };
+    mat.customProgramCacheKey = () => "urbanpulse-birds";
+    this.mesh = new THREE.InstancedMesh(g, mat, total);
     this.mesh.frustumCulled = false;
+    this.mesh.castShadow = true;
     this.group.add(this.mesh);
   }
 
@@ -1751,22 +1901,35 @@ class Birds {
     // Birds roost at night.
     this.group.visible = night < 0.7;
     if (!this.group.visible) return;
+    this.time.value = t;
     const m = new THREE.Object3D();
     let i = 0;
     for (const f of this.flocks) {
       f.phase += f.speed * dt;
       const a = f.phase;
-      // A wandering loop (lissajous) rather than a perfect circle.
-      const cx = f.cx + Math.cos(a) * f.r + Math.sin(a * 2.3) * 25;
-      const cz = f.cz + Math.sin(a) * f.r * 0.7 + Math.cos(a * 1.7) * 20;
-      const cy = f.h + Math.sin(a * 3) * 6;
-      const yaw = Math.atan2(-Math.sin(a) * f.r * Math.sign(f.speed), Math.cos(a) * f.r * 0.7 * Math.sign(f.speed));
+      const K = BIRD_KINDS[f.kind];
+      const soar = f.kind === "kite";
+      // A wandering loop (lissajous) rather than a perfect circle; kites circle tighter thermals.
+      const cx = f.cx + Math.cos(a) * f.r + (soar ? 0 : Math.sin(a * 2.3) * 25);
+      const cz = f.cz + Math.sin(a) * f.r * (soar ? 1 : 0.7) + (soar ? 0 : Math.cos(a * 1.7) * 20);
+      const cy = f.h + Math.sin(a * 3) * (soar ? 3 : 4);
+      const vx = -Math.sin(a) * f.r * Math.sign(f.speed), vz = Math.cos(a) * f.r * (soar ? 1 : 0.7) * Math.sign(f.speed);
+      const yaw = Math.atan2(vx, vz);
+      const bank = soar ? -Math.sign(f.speed) * 0.35 : 0;
       for (const b of f.members) {
         const wob = t * 0.7 + b.f;
-        m.position.set(cx + b.dx + Math.sin(wob) * 2, cy + b.dy + Math.sin(wob * 1.3) * 1, cz + b.dz + Math.cos(wob) * 2);
-        m.rotation.set(0, yaw + Math.sin(wob) * 0.15, Math.sin(wob * 0.8) * 0.2);
-        const flap = Math.sin(t * 11 + b.f * 3);
-        m.scale.set(0.9, flap * 1.1, 0.9);
+        if (soar) {
+          // Each kite rides its own thermal: offset circles at different heights.
+          const ka = a * (1 + b.f * 0.08) + b.f;
+          m.position.set(cx + Math.cos(ka) * (18 + b.dx * 0.3), cy + b.dy + Math.sin(wob * 0.3) * 2, cz + Math.sin(ka) * (18 + b.dz * 0.3));
+          const dir = Math.sign(f.speed);
+          m.rotation.set(0, Math.atan2(-Math.sin(ka) * dir, Math.cos(ka) * dir), bank, "YXZ");
+        } else {
+          m.position.set(cx + b.dx + Math.sin(wob) * 2, cy + b.dy + Math.sin(wob * 1.3), cz + b.dz + Math.cos(wob) * 2);
+          // Climb a little on each wingbeat and pitch with it; bank into the wobble.
+          m.rotation.set(-Math.cos(t * K.rate + b.f * 3) * 0.06, yaw + Math.sin(wob) * 0.15, Math.sin(wob * 0.8) * 0.25, "YXZ");
+        }
+        m.scale.setScalar((K.span / 2) * b.s);
         m.updateMatrix();
         this.mesh.setMatrixAt(i++, m.matrix);
       }
@@ -2039,6 +2202,8 @@ export class CityLife {
   newtown: NewTown;
   police: PoliceStation;
   crossings: LevelCrossing[] = [];
+  potholes: Potholes;
+  leaves = new FallingLeaves();
   root = new THREE.Group();
 
   constructor(private engine: CityEngine, traffic: Traffic3D) {
@@ -2122,11 +2287,26 @@ export class CityLife {
         } });
       }
     }
+    // Wear and weather: potholes on the roads, falling leaves, rusty and shimmering metals.
+    this.potholes = new Potholes(traffic);
+    this.root.add(this.potholes.group, this.leaves.group);
+    const weather = () => {
+      try {
+        this.leaves.groundAt = (x, z) => engine.surfaceY(x, z, (m) => !/tree|forest|leaf/.test(m));
+        this.leaves.collect(engine.scene);
+        weatherMetals(engine.scene);
+      } catch (e) {
+        console.warn("weather", e);
+      }
+    };
+    if (typeof requestIdleCallback === "function") requestIdleCallback(weather, { timeout: 4000 });
+    else setTimeout(weather, 800);
     engine.onFrame.add(this.frame);
   }
 
   private frame = (dt: number, t: number) => {
     const n = this.engine.night;
+    if (this.engine.camera) this.leaves.update(dt, this.engine.camera.position, n);
     this.lamps.update(n, t);
     this.train.update(dt, n, t);
     this.airliner?.update(dt, n, t);

@@ -67,6 +67,18 @@ official).
   pot plants.
 - Artistic billboards: New Town Art Week, VARWIX, Lofi Coffee and a clean-air campaign.
 
+**Wear and weather**
+- **Falling leaves:** leaves let go of the trees around you, drift and spin on the wind, settle on
+  the ground and fade.
+- **Potholes:** a few dozen worn patches on the roads (broken edges, gravel, some holding
+  rainwater). Your car jolts when a wheel drops into one.
+- **Metals weather:** iron and steel rust in patches and streaks (heavier low down) and go matt
+  there; brass, gold and bronze stay polished. Every metal has a fine shimmer of glints that move
+  as you do.
+- **Birds:** pigeons and mynas over the streets, green parakeets, white egrets low over the water,
+  and black kites soaring on thermals. Each has a body, head, beak, fanned tail and two-part
+  wings that flap or glide.
+
 **Life in the city**
 - A heritage steam train with a level crossing, and an airliner on its full circuit.
 - A riverside fair, boats, birds, an adventure zone, farms and a camp.
@@ -123,17 +135,32 @@ official).
   luggage racks, lamps, passengers), and chase.
 
 **Boat, bike and pet**
-- A speedboat and a motorbike.
+- A detailed **speedboat**: a deep-V hull with a boot stripe and chrome rub rail, a teak cockpit,
+  bucket seats and a bench, a helm with wheel and gauges, a curved windscreen, bow rails, cleats,
+  fenders, nav lights and an outboard whose propeller spins.
+- A motorbike.
 - A pet dog or cat that follows you.
 
 ### Play as Waris or as her
 
 Choose the character in 👕 **Wardrobe → Character**:
 
-- **👦 Waris**, with a quiff or curly hair and an optional beard.
-- **👧 Her**, with long hair or a ponytail and small gold hoops. She has a soft, slim build and a sweet, rounded face (apple cheeks, a small chin, fine arched brows, lashes and a slight smile).
-  - **Dresses & frocks:** rose frock with puff sleeves, yellow sundress, polka-dot frock, lilac skater dress, white summer dress, red evening dress, mint floral frock and a little black dress. Skirts flare and swing with her stride.
-  - **Ballet flats** in blush, black, gold or red, plus all the sneakers.
+- **👦 Waris**: an athletic, muscular build (pecs, a six-pack, obliques and the V at the hips, big
+  shoulders and arms when bare), a lean angular face with a square jaw. Natural **wavy hair**,
+  curls or a quiff; a full beard or **stubble**; an optional silver chain and hoop earring.
+  - Tops include an **open white shirt** and an **open charcoal linen shirt**, worn open to the navel.
+- **👧 Her**: a feminine figure — soft shoulders, a small waist, full hips and a natural bust —
+  with no muscle bulk, and a refined face (slim nose, full lips with a cupid's bow, high
+  cheekbones, long lashes). Long wavy hair with optional **curtain bangs**, or a ponytail.
+  - **New looks:** a striped off-the-shoulder sweater with wide-leg jeans, a black dress with a
+    cropped leather jacket and knee boots, a white eyelet blouse, a cream knit, and a pink
+    floral anarkali with palazzo.
+  - **Dresses & frocks:** rose frock with puff sleeves, yellow sundress, polka-dot frock, lilac
+    skater dress, white summer dress, red evening dress, mint floral frock and a little black
+    dress. Skirts flare and swing with her stride.
+  - **Shoes:** ballet flats in blush, black, gold or red, black or tan knee boots, plus all the sneakers.
+  - **Accessories:** hoops or pearl **jhumkas**, a bindi, a tortoiseshell claw clip, a fine gold
+    necklace and small gold-rimmed sunglasses.
   - Her outfit is saved separately from Waris's.
 
 Both characters walk, run, drive, fly, play golf and emote the same way. They share the same
@@ -390,6 +417,8 @@ lib/city3d/
   heritage3d.ts, museum3d.ts  heritage quarter; museum halls, dinosaurs and the treasury
   library3d.ts              the Grand Library: platform, portico, dome, rotunda, stacks, readers
   police3d.ts               New Town Police Station: interior, K9, searchlight, helicopter
+  wear3d.ts                 potholes, falling leaves, weathered (rusty / shimmering) metals
+  boat3d.ts                 the detailed speedboat
   amenities3d.ts, artads.ts school, mall, hotel, parks, billboards and their artwork
   aircon3d.ts               AC units, ventilators and balconies placed on building surfaces
   world3d.ts                lamps, steam train, airliner, fair, boats, birds, horizon

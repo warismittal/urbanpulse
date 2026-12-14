@@ -25,6 +25,8 @@ import { Cockpit } from "./cockpit3d";
 import { CoachInterior } from "./coach3d";
 import { CLUBS, HOLES, LINKS } from "./golf3d";
 import { Friends } from "./net";
+import { POTHOLES } from "./wear3d";
+import { buildSpeedboat } from "./boat3d";
 import { buildDrivable, flashBeacons, takeMarker, takeProfile, type TakeProfile, type TakeType } from "./takeover";
 
 /** New Town Museum (see heritage3d / museum3d): body, doors and galleries. */
@@ -281,23 +283,6 @@ function planeGeometry() {
   return mergeParts(parts);
 }
 
-/** Open speedboat, bow towards +z. */
-function boatGeometry() {
-  const hull = new THREE.BoxGeometry(2.3, 0.9, 4.6);
-  const bow = new THREE.CylinderGeometry(1.15, 1.15, 0.9, 3, 1);
-  bow.rotateY(Math.PI / 2).scale(1, 1, 1.4);
-  return mergeParts([
-    tint(at(hull, 0, 0.45, -0.4), "#f4f4f2"),
-    tint(at(bow, 0, 0.45, 2.3), "#f4f4f2"),
-    box(2.32, 0.18, 4.6, 0, 0.32, -0.4, "#1f5fae"),
-    box(1.9, 0.1, 3.6, 0, 0.92, -0.6, "#b98a5a"), // teak deck
-    box(1.9, 0.45, 0.06, 0, 1.15, 0.9, "#8fc7da"), // windscreen
-    box(0.7, 0.5, 0.6, -0.45, 1.15, 0.2, "#d9d4c8"), // helm console
-    box(1.6, 0.4, 0.7, 0, 1.1, -1.4, "#e7e2d6"), // bench
-    box(0.5, 0.9, 0.5, 0, 0.9, -2.85, "#2b2e33"), // outboard
-  ]);
-}
-
 /** Sport motorbike with its rider tucked in, front towards +z. */
 function bikeGeometry(paint: string, rider = true) {
   const wheel = (z: number) => {
@@ -524,6 +509,11 @@ export const WARDROBE = {
     { id: "rose", label: "Rose hoodie", swatch: "#d9728a", look: { outfit: "hoodie", jacket: "#d9728a", trim: "#f7e6ea", tee: "#f7f1ea" } },
     { id: "lavender", label: "Lavender sweatshirt", swatch: "#a993d6", look: { outfit: "bomber", jacket: "#a993d6", trim: "#9580c4", tee: "#a993d6", zip: "#a993d6" } },
     { id: "kurti", label: "Teal kurti", swatch: "#1f8a8a", look: { outfit: "bomber", jacket: "#1f8a8a", trim: "#d9b24a", tee: "#1f8a8a", zip: "#d9b24a" } },
+    { id: "shirt-white", label: "Open white shirt (his)", swatch: "#f4f2ec", look: { outfit: "shirt", jacket: "#f4f2ec", trim: "#f4f2ec", tee: "#f4f2ec", chain: "silver" } },
+    { id: "shirt-black", label: "Open charcoal linen shirt (his)", swatch: "#2c2826", look: { outfit: "shirt", jacket: "#2c2826", trim: "#2c2826", tee: "#2c2826", chain: "silver" } },
+    { id: "stripe-knit", label: "Striped off-shoulder sweater", swatch: "#1d2542", look: { outfit: "knit", jacket: "#efe8d6", trim: "#efe8d6", tee: "#efe8d6", offShoulder: true, pattern: { kind: "stripes", color: "#1d2542" } } },
+    { id: "eyelet", label: "White eyelet blouse", swatch: "#f6f4ee", look: { outfit: "knit", jacket: "#f6f4ee", trim: "#f6f4ee", tee: "#f6f4ee", pattern: { kind: "eyelet", color: "#e4ded2" } } },
+    { id: "cream-knit", label: "Cream knit sweater", swatch: "#e9dcc3", look: { outfit: "knit", jacket: "#e9dcc3", trim: "#e9dcc3", tee: "#e9dcc3" } },
     { id: "gym", label: "Gym (shirtless · sports top for her)", swatch: "#e2b694", look: { outfit: "gym" } },
   ],
   bottoms: [
@@ -533,6 +523,9 @@ export const WARDROBE = {
     { id: "joggers", label: "Grey joggers", swatch: "#4a4e57", look: { jeans: "#4a4e57" } },
     { id: "black", label: "Black trousers", swatch: "#0e0f12", look: { jeans: "#0e0f12" } },
     { id: "white", label: "White pyjama", swatch: "#f2efe8", look: { jeans: "#f2efe8" } },
+    { id: "wide-jeans", label: "Wide-leg jeans", swatch: "#7593bd", look: { jeans: "#7593bd", wide: true } },
+    { id: "palazzo", label: "Pink palazzo", swatch: "#e28fa0", look: { jeans: "#e28fa0", wide: true } },
+    { id: "wide-black", label: "Black wide trousers", swatch: "#141417", look: { jeans: "#141417", wide: true } },
   ],
   shoes: [
     { id: "black", label: "Black sneakers", swatch: "#18191c", look: { shoes: "#18191c", laces: "#d6252b", sole: "#3b3c40" } },
@@ -550,6 +543,8 @@ export const WARDROBE = {
     { id: "red-gown", label: "Red evening dress", swatch: "#a5182c", look: { outfit: "dress", jacket: "#a5182c", trim: "#1a0b10", dress: { hem: 0.62, flare: 0.14, sleeve: "strap" } } },
     { id: "mint", label: "Mint floral frock", swatch: "#9fd8c0", look: { outfit: "dress", jacket: "#9fd8c0", trim: "#ffffff", dress: { hem: 0.4, flare: 0.17, sleeve: "puff", dots: "#f7b6c8" } } },
     { id: "black-dress", label: "Little black dress", swatch: "#17161b", look: { outfit: "dress", jacket: "#17161b", trim: "#17161b", dress: { hem: 0.36, flare: 0.1, sleeve: "strap" } } },
+    { id: "black-leather", label: "Black dress & cropped leather jacket", swatch: "#1c1c20", look: { outfit: "dress", jacket: "#141317", trim: "#141317", crop: "#222226", dress: { hem: 0.3, flare: 0.05, sleeve: "long" } } },
+    { id: "anarkali", label: "Pink anarkali & palazzo", swatch: "#e59aaa", look: { outfit: "dress", jacket: "#e59aaa", trim: "#c9566e", wide: true, jeans: "#e28fa0", pattern: { kind: "floral", color: "#fbe6ea", accent: "#c9566e" }, dress: { hem: 0.5, flare: 0.2, sleeve: "long" } } },
   ],
   /** Her shoes: ballet flats (plus all the sneakers). */
   flats: [
@@ -557,6 +552,8 @@ export const WARDROBE = {
     { id: "flats-black", label: "Black flats", swatch: "#151418", look: { shoeStyle: "flats", shoes: "#151418", laces: "#151418", sole: "#2a2a2e" } },
     { id: "flats-gold", label: "Gold flats", swatch: "#d4ab55", look: { shoeStyle: "flats", shoes: "#d4ab55", laces: "#f1dc9c", sole: "#9a7a35" } },
     { id: "flats-red", label: "Red flats", swatch: "#c3262d", look: { shoeStyle: "flats", shoes: "#c3262d", laces: "#ffffff", sole: "#6e1418" } },
+    { id: "boots-black", label: "Black knee boots", swatch: "#121214", look: { shoeStyle: "boots", shoes: "#121214", laces: "#121214", sole: "#0b0b0c" } },
+    { id: "boots-tan", label: "Tan knee boots", swatch: "#8a5a34", look: { shoeStyle: "boots", shoes: "#8a5a34", laces: "#8a5a34", sole: "#2a1a10" } },
   ],
 } as const;
 export type WardrobePick = {
@@ -572,6 +569,17 @@ export type WardrobePick = {
   herTop: string;
   herBottom: string;
   herShoes: string;
+  /** His hair: natural waves, curls or a quiff; stubble or a full beard; a chain; a hoop earring. */
+  hisHair?: "wavy" | "curly" | "quiff";
+  stubble?: boolean;
+  chain?: boolean;
+  hoop?: boolean;
+  /** Her curtain bangs, earrings, bindi, claw clip and small sunglasses. */
+  herBangs?: boolean;
+  herEarrings?: "hoops" | "jhumka";
+  bindi?: boolean;
+  clip?: boolean;
+  sunnies?: boolean;
 };
 const DEFAULT_PICK: WardrobePick = {
   top: "hoodie-red",
@@ -585,6 +593,15 @@ const DEFAULT_PICK: WardrobePick = {
   herTop: "frock-rose",
   herBottom: "jeans-blue",
   herShoes: "flats-blush",
+  hisHair: "wavy",
+  stubble: false,
+  chain: true,
+  hoop: false,
+  herBangs: true,
+  herEarrings: "hoops",
+  bindi: false,
+  clip: false,
+  sunnies: false,
 };
 /** Her base look (the girl character): same rig, moves and abilities as his. */
 const HER: Partial<AvatarLook> = { skin: "#e8bb9c", hair: "#24150e", body: "female", beardOn: false, earrings: true, eyewear: "round" };
@@ -684,6 +701,8 @@ export class Ride {
   private marker = takeMarker();
   /** Beacons and siren on (L) in a vehicle that has them. */
   siren = false;
+  private lastPothole = -1;
+  private boatProp: THREE.Object3D | null = null;
   /** Cars you've borrowed and parked somewhere (you can get back in). */
   private loaners: Loaner[] = [];
   /** The borrowed car you're driving now (null in your own car). */
@@ -1169,26 +1188,41 @@ export class Ride {
       const hBottom = WARDROBE.bottoms.find((t) => t.id === p.herBottom) ?? WARDROBE.bottoms[1];
       const hShoes: { look: object } = [...WARDROBE.flats, ...WARDROBE.shoes].find((t) => t.id === p.herShoes) ?? WARDROBE.flats[0];
       const hGym = hTop.id === "gym";
+      const hDress = WARDROBE.dresses.some((d) => d.id === hTop.id);
+      // His open shirt is a plain top on her.
+      const shirtAsTop = (hTop.look as Partial<AvatarLook>).outfit === "shirt" ? { outfit: "knit" as const, chain: undefined } : {};
       return {
         ...WARIS_HOODIE,
         shoeStyle: "sneaker",
         ...(hTop.look as Partial<AvatarLook>),
+        ...shirtAsTop,
         ...(hGym ? { outfit: "bomber", jacket: "#1d1d22", trim: "#c3262d", tee: "#1d1d22", zip: "#c3262d" } : {}),
-        ...(hBottom.look as Partial<AvatarLook>),
+        // A dress brings its own bottoms (the anarkali its palazzo).
+        ...(hDress ? {} : (hBottom.look as Partial<AvatarLook>)),
         ...(hShoes.look as Partial<AvatarLook>),
         ...HER,
-        glasses: hGym ? false : p.glasses,
+        earrings: p.herEarrings ?? "hoops",
+        bangs: p.herBangs !== false,
+        bindi: !!p.bindi,
+        clip: !!p.clip,
+        chain: p.chain ? "gold" : undefined,
+        glasses: hGym ? false : p.sunnies || p.glasses,
+        eyewear: p.sunnies ? "rect" : "round",
         hairStyle: p.herHair === "ponytail" || hGym ? "ponytail" : "long",
       } as AvatarLook;
     }
+    const hair = p.hisHair ?? (p.curly ? "curly" : "quiff");
     return {
       ...(gym ? WARIS_GYM : WARIS_HOODIE),
       ...(top.look as Partial<AvatarLook>),
       ...(bottom.look as Partial<AvatarLook>),
       ...(shoes.look as Partial<AvatarLook>),
       glasses: gym ? false : p.glasses,
-      hairStyle: p.curly ? "curly" : "quiff",
+      hairStyle: hair,
       beardOn: p.beard,
+      stubble: !!p.stubble,
+      chain: p.chain !== false && (gym || (top.look as Partial<AvatarLook>).outfit === "shirt") ? "silver" : undefined,
+      hoop: !!p.hoop,
     };
   }
   /** Change clothes (rebuilds your figure; takes a moment the first time for each look). */
@@ -2245,8 +2279,8 @@ export class Ride {
       this.hud.status = "Runway 09 · hold W for full power — she lifts off and climbs by herself";
     } else if (this.mode === "boat") {
       this.obj = new THREE.Group();
-      const boat = new THREE.Mesh(boatGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.1 }));
-      boat.castShadow = true;
+      const boat = buildSpeedboat();
+      this.boatProp = boat.getObjectByName("prop") ?? null;
       this.obj.add(boat);
       this.engine.scene.add(this.obj);
       // Open water south-east of the harbour, clear of New Town.
@@ -2377,6 +2411,20 @@ export class Ride {
     for (const w of this.spin) w.rotation.x += (this.v * dt) / 0.345;
     for (const f of this.frontWheels) f.rotation.y = this.steer * 0.9;
     if (this.avatar && this.avatar.root.parent === this.obj) this.avatar.update(dt, this.pose);
+    // Potholes: a jolt (and a little speed lost) as a wheel drops into one.
+    {
+      let hit = -1;
+      for (let i = 0; i < POTHOLES.length; i++) {
+        const p = POTHOLES[i];
+        if (Math.abs(p.x - this.pos.x) < 3 && Math.abs(p.z - this.pos.z) < 3 && Math.hypot(p.x - this.pos.x, p.z - this.pos.z) < p.r + spec.half * 0.8) hit = i;
+      }
+      if (hit >= 0 && hit !== this.lastPothole && Math.abs(this.v) > 2) {
+        this.bumpT = Math.min(0.35, 0.08 + Math.abs(this.v) * 0.012);
+        this.v *= 0.93;
+        this.pitch -= 0.03;
+      }
+      this.lastPothole = hit;
+    }
     const sirenOn = this.siren && !!this.loaner?.prof.beacons;
     if (this.loaner?.prof.beacons) flashBeacons(this.obj!, sirenOn, this.t);
     this.sound.siren(sirenOn);
@@ -2787,6 +2835,7 @@ export class Ride {
     this.roll += (-steerRate * 0.25 + Math.sin(t * 1.1) * 0.025 - this.roll) * Math.min(1, dt * 3);
     this.obj!.position.copy(this.pos);
     this.obj!.rotation.set(-this.pitch, this.yaw, this.roll, "YXZ");
+    if (this.boatProp) this.boatProp.rotation.z += (6 + Math.abs(thr) * 40) * dt * Math.sign(thr || 1);
     // Foam wake.
     this.wakeClock -= dt;
     if (speed > 2 && this.wakeClock <= 0) {
@@ -2846,7 +2895,7 @@ export class Ride {
       const P = this.mode === "car" ? this.loaner?.prof : undefined;
       const seat = P
         ? new THREE.Vector3(...P.eye)
-        : this.mode === "car" ? new THREE.Vector3(-0.4, 1.14, -0.3) : this.mode === "bike" ? new THREE.Vector3(0, 1.62, 0.3) : this.mode === "plane" ? new THREE.Vector3(-0.26, 2.04, 0.78) : new THREE.Vector3(-0.45, 1.75, -0.2);
+        : this.mode === "car" ? new THREE.Vector3(-0.4, 1.14, -0.3) : this.mode === "bike" ? new THREE.Vector3(0, 1.62, 0.3) : this.mode === "plane" ? new THREE.Vector3(-0.26, 2.04, 0.78) : new THREE.Vector3(0.45, 1.62, -0.38);
       obj.updateMatrixWorld();
       cam.position.copy(seat).applyMatrix4(obj.matrixWorld);
       const tilt = P ? (P.pose === "bike" ? -0.1 : -0.05) : this.mode === "car" ? -0.05 : this.mode === "bike" ? -0.1 : this.mode === "plane" ? -0.1 : -0.04;

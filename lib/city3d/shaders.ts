@@ -444,3 +444,70 @@ float winH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
   m.customProgramCacheKey = () => "urbanpulse-windows";
   m.needsUpdate = true;
 }
+
+/**
+ * Weathered metal. `rust` (0..1): iron and steel pick up rust in patches and streaks — heavier
+ * low down, where rain splashes — going matt and losing their shine there. Every metal also
+ * gets a fine shimmer: tiny glints that catch the light as you move. rust = 0 keeps a metal
+ * polished (brass, gold) with just the shimmer.
+ */
+export function patchMetal(m: THREE.MeshStandardMaterial, rust: number) {
+  const prev = m.onBeforeCompile;
+  const prevKey = m.customProgramCacheKey.bind(m);
+  const uRust = { value: rust };
+  m.onBeforeCompile = (sh, r) => {
+    prev?.call(m, sh, r);
+    sh.uniforms.uRust = uRust;
+    worldVarying(sh, "vMetW");
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>${WORLD_VARY("vMetW")}
+uniform float uRust;
+float metH(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float metN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(metH(i), metH(i + vec3(1,0,0)), f.x), mix(metH(i + vec3(0,1,0)), metH(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(metH(i + vec3(0,0,1)), metH(i + vec3(1,0,1)), f.x), mix(metH(i + vec3(0,1,1)), metH(i + vec3(1,1,1)), f.x), f.y), f.z); }
+float metF(vec3 p) { return metN(p) * 0.55 + metN(p * 2.3 + 11.0) * 0.3 + metN(p * 5.1 + 23.0) * 0.15; }
+float metRust;
+float metGlint;`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+  {
+    vec3 w = vMetW;
+    float patches = metF(w * 1.6);
+    float streak = metF(vec3(w.x * 4.0, w.y * 0.5, w.z * 4.0));
+    float low = 1.0 - smoothstep(0.2, 3.0, fract(w.y / 9.0) * 9.0);
+    metRust = uRust * smoothstep(0.52, 0.78, patches * 0.62 + streak * 0.28 + low * 0.25);
+    vec3 rc = mix(vec3(0.24, 0.09, 0.03), vec3(0.58, 0.28, 0.09), metN(w * 14.0));
+    rc = mix(rc, vec3(0.42, 0.33, 0.24), step(0.8, metN(w * 30.0)) * 0.5); // flaking paint/scale
+    diffuseColor.rgb = mix(diffuseColor.rgb, rc, metRust);
+    // Shimmer: sparse glints whose pattern shifts with the view angle.
+    vec3 vd = normalize(vViewPosition);
+    float gl = metH(floor(w * 160.0) + floor(vd * 6.0));
+    metGlint = smoothstep(0.985, 1.0, gl) * (1.0 - metRust);
+  }`,
+      )
+      .replace(
+        "#include <roughnessmap_fragment>",
+        `#include <roughnessmap_fragment>
+  roughnessFactor = mix(roughnessFactor, 0.92, metRust);
+  roughnessFactor = mix(roughnessFactor, 0.05, metGlint);`,
+      )
+      .replace(
+        "#include <metalnessmap_fragment>",
+        `#include <metalnessmap_fragment>
+  metalnessFactor = mix(metalnessFactor, 0.15, metRust);`,
+      )
+      .replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+  totalEmissiveRadiance += diffuseColor.rgb * metGlint * 0.6;`,
+      );
+  };
+  m.customProgramCacheKey = () => `urbanpulse-metal|${prevKey()}`;
+  m.userData.weathered = true;
+  m.needsUpdate = true;
+}

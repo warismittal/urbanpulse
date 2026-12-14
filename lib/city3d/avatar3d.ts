@@ -37,17 +37,39 @@ export interface AvatarLook {
   glasses: boolean;
   beardOn: boolean;
   /** "bomber" (open jacket over a tee) or "hoodie". */
-  outfit?: "bomber" | "hoodie" | "gym" | "dress";
+  /** "knit": a plain pullover (sweater, blouse); "shirt": his shirt worn open to the navel. */
+  outfit?: "bomber" | "hoodie" | "gym" | "dress" | "knit" | "shirt";
   /** Her dress / frock: hem (m below the hips), flare (m), sleeves, and an optional polka-dot colour. jacket = dress colour, trim = sash. */
-  dress?: { hem: number; flare: number; sleeve: "puff" | "short" | "strap"; dots?: string };
-  /** Sneakers (default) or ballet flats. */
-  shoeStyle?: "sneaker" | "flats";
-  hairStyle?: "quiff" | "curly" | "long" | "ponytail";
+  dress?: { hem: number; flare: number; sleeve: "puff" | "short" | "strap" | "long"; dots?: string };
+  /** Sneakers (default), ballet flats, or knee boots. */
+  shoeStyle?: "sneaker" | "flats" | "boots";
+  hairStyle?: "quiff" | "curly" | "long" | "ponytail" | "wavy";
+  /** A pattern on the top in a second colour: stripes, eyelet embroidery, or flowers. */
+  pattern?: { kind: "stripes" | "eyelet" | "floral"; color: string; accent?: string };
+  /** Off-the-shoulder neckline. */
+  offShoulder?: boolean;
+  /** A cropped leather jacket over the top or dress, in this colour. */
+  crop?: string;
+  /** Wide-leg trousers (wide jeans, palazzo), in the `jeans` colour. */
+  wide?: boolean;
+  /** Her curtain bangs. */
+  bangs?: boolean;
+  /** Short stubble instead of a full beard. */
+  stubble?: boolean;
+  /** A chain necklace (silver or gold). */
+  chain?: "silver" | "gold";
+  /** His small silver hoop earring (left ear). */
+  hoop?: boolean;
+  /** Her claw clip holding the hair half-up (tortoiseshell). */
+  clip?: boolean;
+  /** Her bindi. */
+  bindi?: boolean;
   /** Body: his (default) or hers. */
   body?: "male" | "female";
-  /** Her earrings (small gold hoops). */
-  earrings?: boolean;
-  eyewear?: "aviator" | "round";
+  /** Her earrings: small gold hoops (true / "hoops"), pearl jhumkas, or none. */
+  earrings?: boolean | "hoops" | "jhumka";
+  /** Aviators, round frames, or small rectangular sunglasses with gold rims. */
+  eyewear?: "aviator" | "round" | "rect";
   /** Colour of the zip / placket line down a jacket (defaults to dark brown). */
   zip?: string;
 }
@@ -112,6 +134,7 @@ const RUBBER: Surf = [0.82, 0, 0.25];
 const STEEL: Surf = [0.22, 1, 0];
 const LENS: Surf = [0.06, 0.7, 0];
 const FLEECE: Surf = [0.96, 0, 0.8];
+const KNIT: Surf = [0.97, 0, 0.85];
 const EYEBALL: Surf = [0.08, 0, 0];
 const FRAME: Surf = [0.3, 0.5, 0];
 
@@ -217,17 +240,29 @@ function heroSculpt(L: AvatarLook, defs: Record<string, JointDef>) {
       gym: L.outfit === "gym" && !female,
       dress: dress ? { hem: dress.hem, flare: dress.flare, sleeve: dress.sleeve, dots: !!dress.dots } : undefined,
       curly: L.hairStyle === "curly",
+      wavy: L.hairStyle === "wavy" && !female,
       beard: L.beardOn && !female,
+      stubble: !!L.stubble,
       female,
       long: L.hairStyle === "long" || L.hairStyle === "ponytail" ? L.hairStyle : undefined,
+      bangs: female && !!L.bangs,
+      pullover: L.outfit === "knit",
+      openShirt: L.outfit === "shirt" && !female,
+      pattern: L.pattern?.kind,
+      offShoulder: !!L.offShoulder,
+      crop: !!L.crop,
+      wide: !!L.wide,
+      boots: L.shoeStyle === "boots",
       pal: {
         skin: P(L.skin, SKIN),
         lips: P(female ? "#b2545f" : "#a5655a", [female ? 0.3 : 0.38, 0, -1]),
         hair: P(L.hair, HAIR),
         beard: P(L.beard, HAIR),
-        top: P(L.jacket, dress ? SATIN : hoodie ? FLEECE : NYLON),
-        trim: P(hoodie ? L.jacket : L.trim, dress ? SATIN : RIB),
-        dots: P(dress?.dots ?? "#ffffff", SATIN),
+        top: P(L.jacket, dress ? SATIN : hoodie ? FLEECE : L.outfit === "knit" ? KNIT : L.outfit === "shirt" ? COTTON : NYLON),
+        trim: P(hoodie ? L.jacket : L.pattern?.accent ?? L.trim, dress ? SATIN : RIB),
+        dots: P(L.pattern?.color ?? dress?.dots ?? "#ffffff", dress ? SATIN : L.outfit === "knit" ? KNIT : COTTON),
+        jacket: P(L.crop ?? "#1b1b1f", LEATHER),
+        boot: P(L.shoes, LEATHER),
         tee: P(L.tee, COTTON),
         zip: P(L.zip ?? "#2a1810", L.zip ? COTTON : NYLON),
         jeans: P(L.jeans, L.outfit === "gym" ? COTTON : DENIM),
@@ -368,7 +403,7 @@ export class Avatar {
     if (!sculpt) add("hips", lathe([[0.194, 0.075], [0.198, 0.03], [0.19, 0.0]], 24), "#141416", LEATHER, 0, 0, 0, 1, 1, 0.86); // belt
     if (!sculpt) add("hips", new THREE.BoxGeometry(0.06, 0.042, 0.012), "#b9bcc0", STEEL, 0, 0.052, 0.165); // buckle
     if (!sculpt) for (const x of [-0.12, -0.05, 0.05, 0.12]) add("hips", new THREE.BoxGeometry(0.012, 0.05, 0.008), L.jeans, DENIM, x, 0.05, x * 0.2 + 0.158 - Math.abs(x) * 0.25);
-    const jeansOn = L.outfit !== "gym" && L.outfit !== "dress";
+    const jeansOn = L.outfit !== "gym" && L.outfit !== "dress" && !L.wide;
     if (jeansOn) add("hips", new THREE.BoxGeometry(0.004, 0.11, 0.004), "#9b7a3a", COTTON, 0.018, -0.03, 0.155); // fly stitch
     if (jeansOn) for (const s of [-1, 1]) {
       add("hips", new THREE.TorusGeometry(0.06, 0.0035, 4, q(14), Math.PI / 2), "#9b7a3a", COTTON, s * 0.1, 0.02, 0.135, 1, 1, 1, 0, s > 0 ? Math.PI : -Math.PI / 2); // front pocket curve
@@ -386,7 +421,15 @@ export class Avatar {
       if (!sculpt) add("shin" + side, lathe([[0.074, -0.335], [0.076, -0.36], [0.074, -0.385]], 16), L.jeans, DENIM); // turned-up hem
       J("foot" + side, this.j["shin" + side], 0, -0.42, 0);
       const f = "foot" + side;
-      if (L.shoeStyle === "flats") {
+      if (L.shoeStyle === "boots") {
+        // Knee boots: a slim almond toe, a block heel, a sleek leather foot (the shaft is painted on the leg).
+        add(f, new THREE.BoxGeometry(0.094, 0.016, 0.25), L.sole, RUBBER, 0, -0.084, 0.06); // sole
+        add(f, new THREE.BoxGeometry(0.07, 0.05, 0.065), L.sole, RUBBER, 0, -0.06, -0.06); // block heel
+        add(f, sph(0.054, 16, 10), L.shoes, LEATHER, 0, -0.05, 0.13, 0.9, 0.6, 1.25); // toe
+        add(f, sph(0.058, 16, 10), L.shoes, LEATHER, 0, -0.02, 0.02, 0.95, 1.05, 1.5); // instep and heel
+        add(f, new THREE.CylinderGeometry(0.046, 0.05, 0.09, q(16)), L.shoes, LEATHER, 0, 0.03, -0.005); // ankle
+        add(f, new THREE.BoxGeometry(0.003, 0.08, 0.003), "#b9bcc0", STEEL, s * 0.05, 0.02, -0.03); // zip pull
+      } else if (L.shoeStyle === "flats") {
         // Ballet flats: a slim sole, a low-cut satin upper over the toes, a little bow; the top of the foot shows.
         add(f, new THREE.BoxGeometry(0.09, 0.012, 0.27), L.sole, RUBBER, 0, -0.08, 0.045);
         add(f, sph(0.05, 16, 10), L.skin, SKIN, 0, -0.045, 0.06, 0.9, 0.55, 2.2); // instep
@@ -422,7 +465,8 @@ export class Avatar {
     }
 
     // Gym and dresses: the sculpted body is the whole garment (no jacket extras, no cuffs).
-    const gym = (L.outfit === "gym" || L.outfit === "dress") && sculpt;
+    // Gym, dresses, knits and his open shirt: the sculpted body is the whole garment (no jacket extras, no ribbed cuffs).
+    const gym = (L.outfit === "gym" || L.outfit === "dress" || L.outfit === "knit" || L.outfit === "shirt") && sculpt;
     const bomber = L.outfit !== "hoodie" && !gym;
     if (gym) {
       J("spine", hips, 0, 0.08, 0);
@@ -474,6 +518,19 @@ export class Avatar {
     J("neck", this.j.chest, 0, 0.3, 0);
     if (!sculpt) add("neck", lathe([[0.07, -0.02], [0.064, 0.05], [0.06, 0.1]], 16), L.skin, SKIN);
     if (!sculpt) add("neck", sph(0.045, 10, 8), L.skin, SKIN, 0, 0.03, 0.04, 0.8, 0.6, 0.5); // throat
+
+    /* A chain necklace resting on the collarbones and chest (his heavier, hers fine with a little star). */
+    if (L.chain && this.j.chest) {
+      const fem = L.body === "female";
+      const col = L.chain === "gold" ? "#d8b24a" : "#d3d6da";
+      const n = fem ? 46 : 38, rx = fem ? 0.066 : 0.084, y0 = fem ? 0.292 : 0.296, drop = fem ? 0.06 : 0.078, zf = fem ? 0.086 : 0.124, zb = fem ? -0.058 : -0.084;
+      for (let k = 0; k < n; k++) {
+        const t = (k / n) * Math.PI * 2, c = Math.cos(t);
+        const x = Math.sin(t) * rx, y = y0 - drop * Math.max(0, c) ** 1.6, z = c > 0 ? 0.012 + (zf - 0.012) * c : 0.012 + (0.012 - zb) * c;
+        add("chest", new THREE.TorusGeometry(fem ? 0.0028 : 0.0042, fem ? 0.0008 : 0.0013, 4, q(8)), col, STEEL, x, y, z, 1, 1.4, 1, k % 2 ? Math.PI / 2 : 0, 0, t);
+      }
+      if (fem) add("chest", new THREE.OctahedronGeometry(0.007), col, STEEL, 0, y0 - drop - 0.01, zf + 0.002, 1, 1.2, 0.5);
+    }
 
     /* Head: sculpted skull, full cheeks, beard and hair with real strands (hero), glasses. */
     const head = J("head", this.j.neck, 0, 0.1, 0.008);
@@ -579,8 +636,24 @@ export class Avatar {
         const lid = new THREE.SphereGeometry(0.0138, q(16), q(8), 0, Math.PI * 2, 0, Math.PI / 2);
         lid.rotateX(-1.45);
         add("lid" + side, lid, L.skin, SKIN);
-        add("lid" + side, new THREE.TorusGeometry(0.0128, her ? 0.0013 : sculpt ? 0.0007 : 0.0012, 4, q(16), Math.PI), "#1a120d", HAIR, 0, 0.001, 0.003, 1, 0.5, 1, -0.4); // lashes
-        if (her) add("lid" + side, new THREE.ConeGeometry(0.0016, 0.007, 4), "#1a120d", HAIR, s * 0.0125, 0.0035, 0.0045, 1, 1, 1, 0, 0, -s * 1.0); // a little flick at the outer corner
+        add("lid" + side, new THREE.TorusGeometry(0.0128, her ? 0.0016 : sculpt ? 0.0007 : 0.0012, 4, q(16), Math.PI), "#1a120d", HAIR, 0, 0.001, 0.003, 1, 0.5, 1, -0.4); // lashes
+        if (her) {
+          add("lid" + side, new THREE.ConeGeometry(0.0018, 0.008, 4), "#1a120d", HAIR, s * 0.0127, 0.0036, 0.0045, 1, 1, 1, 0, 0, -s * 1.0); // a little flick at the outer corner
+          // Long upper lashes fanning up and out, and a fine lower lash line.
+          for (let k = 0; k < 7; k++) {
+            const a = -1.2 + (k / 6) * 2.4;
+            add("lid" + side, new THREE.ConeGeometry(0.0006, 0.0042, 3), "#120c08", HAIR, Math.sin(a) * 0.0122, 0.0046 + Math.cos(a) * 0.0035, 0.0072, 1, 1, 1, -0.9, -a * 0.45);
+          }
+          add("head", new THREE.TorusGeometry(0.0124, 0.0006, 3, q(14), Math.PI * 0.8), "#2a1a12", HAIR, ex, ey - 0.0015, ez + 0.0036, 1, 0.42, 1, 0.5, Math.PI + 0.3); // lower lash line
+        }
+        if (eyewear === "rect") {
+          // Small rectangular sunglasses: smoky lenses in thin gold rims.
+          add("head", new THREE.BoxGeometry(0.032, 0.015, 0.002), "#16161a", LENS, ex + s * 0.002, ey - 0.001, 0.119);
+          add("head", new THREE.BoxGeometry(0.035, 0.0016, 0.003), "#d4ab55", STEEL, ex + s * 0.002, ey + 0.0072, 0.119);
+          add("head", new THREE.BoxGeometry(0.035, 0.0016, 0.003), "#d4ab55", STEEL, ex + s * 0.002, ey - 0.0092, 0.119);
+          add("head", new THREE.BoxGeometry(0.0016, 0.0178, 0.003), "#d4ab55", STEEL, ex + s * 0.0193, ey - 0.001, 0.119);
+          add("head", new THREE.BoxGeometry(0.0018, 0.0018, 0.115), "#d4ab55", STEEL, s * 0.082, ey + 0.004, 0.062);
+        }
         if (eyewear === "round") {
           // Thin round black frames.
           add("head", new THREE.TorusGeometry(0.0245, 0.0015, 8, q(32)), "#1c1c1e", FRAME, ex, ey, 0.117, 1, 1, 1, 0, 0, s * 0.1);
@@ -592,9 +665,35 @@ export class Avatar {
       add("head", new THREE.BoxGeometry(0.026, 0.0028, 0.004), "#cfd2d6", STEEL, 0, 0.106, 0.116);
       add("head", new THREE.BoxGeometry(0.02, 0.0028, 0.004), "#cfd2d6", STEEL, 0, 0.118, 0.114);
     } else if (eyewear === "round") add("head", new THREE.TorusGeometry(0.0095, 0.0015, 6, q(12), Math.PI), "#1c1c1e", FRAME, 0, 0.1, 0.119);
+    else if (eyewear === "rect") add("head", new THREE.BoxGeometry(0.011, 0.0018, 0.003), "#d4ab55", STEEL, 0, 0.1, 0.119);
 
-    if (L.body === "female" && L.earrings !== false)
-      for (const s of [-1, 1]) add("head", new THREE.TorusGeometry(0.011, 0.0018, 6, q(18)), "#d8b24a", STEEL, s * 0.081, 0.054, -0.006, 1, 1, 1, 0, 0, Math.PI / 2); // small gold hoops
+    const GOLD = "#d8b24a";
+    if (L.body === "female" && L.earrings === "jhumka")
+      for (const s of [-1, 1]) {
+        // Jhumkas: a flower stud, a short link, a gold bell with pink beads and a fringe of pearls.
+        const ex = s * 0.08, ey = 0.05, ez = -0.004;
+        add("head", sph(0.0055, 10, 8), GOLD, STEEL, ex, ey + 0.006, ez, 1, 1, 0.6);
+        for (let k = 0; k < 6; k++) add("head", sph(0.0028, 6, 4), "#e8a6b8", EYEBALL, ex + s * 0.001, ey + 0.006 + Math.sin((k / 6) * Math.PI * 2) * 0.0056, ez + Math.cos((k / 6) * Math.PI * 2) * 0.0056);
+        add("head", new THREE.CylinderGeometry(0.0012, 0.0012, 0.01, 5), GOLD, STEEL, ex, ey - 0.004, ez);
+        const bell = new THREE.SphereGeometry(0.0125, q(14), q(8), 0, Math.PI * 2, 0, Math.PI * 0.55);
+        add("head", bell, GOLD, STEEL, ex, ey - 0.022, ez, 1, 1.05, 1);
+        for (let k = 0; k < 10; k++) {
+          const a = (k / 10) * Math.PI * 2;
+          add("head", sph(0.0021, 6, 4), "#e8a6b8", EYEBALL, ex + Math.cos(a) * 0.0105, ey - 0.0175, ez + Math.sin(a) * 0.0105); // pink beads round the bell
+          add("head", sph(0.0028, 8, 6), "#f4efe6", EYEBALL, ex + Math.cos(a) * 0.0125, ey - 0.0285 - (k % 2) * 0.004, ez + Math.sin(a) * 0.0125); // pearl fringe
+        }
+      }
+    else if (L.body === "female" && L.earrings !== false)
+      for (const s of [-1, 1]) add("head", new THREE.TorusGeometry(0.011, 0.0018, 6, q(18)), GOLD, STEEL, s * 0.081, 0.054, -0.006, 1, 1, 1, 0, 0, Math.PI / 2); // small gold hoops
+    if (L.hoop && L.body !== "female") add("head", new THREE.TorusGeometry(0.0068, 0.0013, 6, q(16)), "#d9dce0", STEEL, -0.081, 0.05, -0.004, 1, 1, 1, 0, 0, Math.PI / 2); // his silver hoop
+    if (L.bindi && L.body === "female") add("head", sph(0.0028, 8, 6), "#b3122e", EYEBALL, 0, 0.122, 0.0915, 1, 1, 0.4);
+    if (L.clip && L.body === "female") {
+      // Tortoiseshell claw clip holding the hair half-up at the back.
+      const tort = "#6b3a1c";
+      add("head", new THREE.TorusGeometry(0.024, 0.008, 6, q(16), Math.PI), tort, LENS, 0, 0.16, -0.098, 1.2, 1, 0.7, 0.4);
+      for (let k = 0; k < 5; k++) add("head", new THREE.BoxGeometry(0.006, 0.024, 0.006), k % 2 ? "#a0632e" : tort, LENS, -0.024 + k * 0.012, 0.15, -0.106, 1, 1, 1, 0.6);
+      add("head", sph(0.009, 8, 6), "#a0632e", LENS, 0, 0.172, -0.09, 1.6, 0.7, 0.8);
+    }
 
     if (L.hairStyle === "ponytail") add("head", new THREE.TorusGeometry(0.02, 0.0065, 8, q(20)), "#c3262d", COTTON, 0, 0.145, -0.104, 1, 1, 1, 0.5); // scrunchie
 

@@ -83,6 +83,11 @@ In 👕 **Wardrobe → Character**, choose **👦 Waris** or **👧 Her**.
 - **Her:** eight dresses and frocks (rose frock, yellow sundress, polka-dot frock, lilac skater
   dress, white summer dress, red evening dress, mint floral frock, little black dress), or any of
   the tops with jeans. Ballet flats or sneakers. Long hair or a ponytail.
+- **Him:** open white or charcoal shirts, natural wavy hair (or curls, a quiff), a full beard or
+  stubble, a chain and a hoop earring (**Style** row).
+- **Her:** a striped off-shoulder sweater, white eyelet blouse, cream knit, black dress with a
+  cropped leather jacket, pink anarkali with palazzo; wide-leg jeans and palazzo; knee boots;
+  curtain bangs, jhumkas, a bindi, a claw clip, a necklace and sunglasses (**Style** row).
 - Each character keeps its own outfit, and both can do everything: walk, drive, fly, golf and
   emote.
 

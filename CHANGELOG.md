@@ -2,6 +2,32 @@
 
 What changed in each update. Newest first.
 
+## Update 30: characters, wear and weather
+
+**Her**
+- A feminine figure: soft shoulders, a slim ribcage, a small waist, full hips and seat, a natural
+  bust, collarbones; slimmer arms without muscle bulk.
+- A refined face: slimmer nose with an upturned tip, full lips with a cupid's bow, high
+  cheekbones, a clean jawline and small chin, finer ears, long lashes and a lower lash line.
+- Long wavy hair with optional curtain bangs.
+- New looks: striped off-shoulder sweater, white eyelet blouse, cream knit, black dress with a
+  cropped leather jacket, pink floral anarkali with palazzo; wide-leg jeans, pink palazzo, black
+  wide trousers; black and tan knee boots.
+- Accessories: jhumkas, bindi, claw clip, gold necklace, small sunglasses.
+
+**Him**
+- A muscular build: pecs, a six-pack, obliques and the V at the hips, serratus, traps, lats;
+  bigger shoulders and arms when bare.
+- A lean, angular face with a square jaw and a straight nose.
+- Natural wavy hair (new default), stubble or a full beard, a silver chain and a hoop earring.
+- Open white and charcoal linen shirts.
+
+**World**
+- Falling leaves that drift on the wind and settle; a few dozen potholes (your car jolts over
+  them); rust on iron and steel and a shimmer on every metal.
+- Detailed birds: pigeons, mynas, parakeets, egrets and soaring kites with flapping, gliding wings.
+- A detailed speedboat with a spinning propeller; the first-person view sits at its helm.
+
 ## Update 29: take over any vehicle
 
 - **Take over anything on the road:** every traffic car, taxi, pickup, van and the school van, plus

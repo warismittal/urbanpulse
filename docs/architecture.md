@@ -128,6 +128,9 @@ Friends rooms are peer-to-peer over WebRTC (PeerJS loaded at runtime). See
 | Grand Library | `library3d.ts` | `LIBRARY` platform south of New Town: fountain drop-off, portico, copper dome; inside, a three-tier book rotunda with an oculus, radial reading desks, a spiral stair and east/west stacks |
 | Police station | `police3d.ts` | Walk-in ground floor: front desk, CCTV control room, briefing room, lock-up; K9 officer; rooftop searchlight; a patrol helicopter that takes off, circles New Town and lands |
 | Golf links | `golf3d.ts` | See [golf.md](golf.md) |
+| Wear and weather | `wear3d.ts` | `Potholes` (decals from the traffic edges; `POTHOLES` feeds the ride's jolt), `FallingLeaves` (instanced leaves spawned from foliage meshes near the camera), `weatherMetals` (patches every metal with `patchMetal` from `shaders.ts`: rust on iron and steel, glints on everything) |
+| Birds | `world3d.ts` (`Birds`) | One instanced mesh; per-bird colours and flap rate as instance attributes; wings flap or glide in the vertex shader |
+| Speedboat | `boat3d.ts` | Lofted hull, cockpit, helm, rails, outboard with a spinning `prop` |
 
 The library and the golf course are owned by `NewTown`, so their solid meshes join New Town's
 collision index. Open overhead shapes (the dome, the coffered ceiling) are kept out of it, since
