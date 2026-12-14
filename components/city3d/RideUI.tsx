@@ -344,9 +344,25 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
               🏀 Shoot (Q)
             </button>
           ) : null}
-          {isWalk && !ride.nearby && ride.takeLabel ? (
-            <button className={cn(dark, "bg-sky-700/90 px-3 py-2.5 text-[13px] font-semibold active:scale-95")} onClick={() => ride.enterOrExit()}>
-              🚘 Jump into the {ride.takeLabel} (E)
+          {!ride.nearby && ride.takeInfo ? (
+            <>
+              <button
+                className={cn(dark, ride.takeInfo.swap ? "bg-amber-600/90" : "bg-sky-700/90", "px-3 py-2.5 text-[13px] font-semibold active:scale-95")}
+                onClick={() => ride.takeOver()}
+              >
+                {ride.takeInfo.icon} {ride.takeInfo.swap ? "Swap into" : "Take over"} the {ride.takeInfo.label}
+                {ride.takeInfo.kmh > 3 ? ` · ${ride.takeInfo.kmh} km/h` : ""} (E)
+              </button>
+              {ride.takeInfo.more ? (
+                <button className={cn(dark, "px-3 py-2.5 text-[13px] font-medium active:scale-95")} onClick={() => ride.cycleTake()} aria-label={`Next vehicle, ${ride.takeInfo.more} in reach`}>
+                  ⇥ Next ({ride.takeInfo.more}) (Tab)
+                </button>
+              ) : null}
+            </>
+          ) : null}
+          {ride.takenInfo?.siren ? (
+            <button className={cn(dark, ride.takenInfo.sirenOn ? "bg-red-600/90" : "", "px-3 py-2.5 text-[13px] font-semibold active:scale-95")} aria-pressed={ride.takenInfo.sirenOn} onClick={() => ride.toggleSiren()}>
+              🚨 Siren {ride.takenInfo.sirenOn ? "on" : "off"} (L)
             </button>
           ) : null}
           {isWalk && ride.golfInfo ? (
@@ -360,13 +376,13 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
             </button>
           ) : null}
           {road ? (
-            <button className={cn(dark, "px-3 py-2.5 text-[13px] font-medium active:scale-95")} onClick={() => ride.enterOrExit()}>
-              🚶 Get out (E)
+            <button className={cn(dark, "px-3 py-2.5 text-[13px] font-medium active:scale-95")} onClick={() => ride.enterOrExit(false)}>
+              🚶 Get out{ride.takenInfo ? ` of the ${ride.takenInfo.label}` : ""} (E)
             </button>
           ) : null}
           {road ? (
             <button className={cn(dark, "px-3 py-2.5 text-[13px] font-medium active:scale-95")} onClick={() => ride.switchVehicle()}>
-              {mode === "car" ? "🏍️ Switch to bike" : "🚗 Switch to car"}
+              {ride.takenInfo ? "🚗 Back to my car" : mode === "car" ? "🏍️ Switch to bike" : "🚗 Switch to car"}
             </button>
           ) : null}
           <button className={cn(dark, "px-3 py-2.5 text-[13px] font-medium active:scale-95")} onClick={() => ride.toggleView()}>
@@ -827,7 +843,7 @@ function CartPanel({ ride }: { ride: Ride }) {
         <button className={btn} aria-pressed={c.cine} onClick={() => ride.toggleCartCine()}>
           🎬 {c.cine ? "Cinematic on" : "Cinematic"} (N)
         </button>
-        <button className={btn} onClick={() => ride.enterOrExit()}>
+        <button className={btn} onClick={() => ride.enterOrExit(false)}>
           🚶 Get out (E)
         </button>
       </div>

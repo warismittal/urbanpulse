@@ -12,7 +12,7 @@ import * as THREE from "three";
 import { CENTER, PLACES, RAIL, ROAD_LINKS, ROAD_NAMES, ROAD_NODES, RUNWAY } from "./config";
 import type { CityEngine } from "./engine";
 import { at, softTexture, tint } from "./parts";
-import type { Car3, Traffic3D } from "./traffic3d";
+import type { Car3, Traffic3D, Unit3 } from "./traffic3d";
 import { buildVehicle, mergeParts } from "./vehicles";
 import { Pet, type PetKind } from "./pet3d";
 import { Carriage } from "./carriage3d";
@@ -25,6 +25,7 @@ import { Cockpit } from "./cockpit3d";
 import { CoachInterior } from "./coach3d";
 import { CLUBS, HOLES, LINKS } from "./golf3d";
 import { Friends } from "./net";
+import { buildDrivable, flashBeacons, takeMarker, takeProfile, type TakeProfile, type TakeType } from "./takeover";
 
 /** New Town Museum (see heritage3d / museum3d): body, doors and galleries. */
 const MUSEUM = { cx: 217.5, x0: 205.5, x1: 229.5, z0: -143, z1: -44.5, lobbyZ: -48.5, ancientZ: -56, dinoZ: -102.25, westX: 201.5, westZ: -122 };
@@ -352,11 +353,6 @@ function bikeGeometry(paint: string, rider = true) {
 
 /** What the driver sees of the car: dashboard, binnacle, pillars, roof header, mirror. */
 /** What a car in traffic is called when you take it. */
-const CAR_LABEL: Partial<Record<string, string>> = {
-  hatch: "hatchback", sedan: "sedan", suv: "SUV", ev: "electric car", sports: "sports car", pickup: "pickup",
-  van: "Grabito van", coffeevan: "Lofi Coffee van", cashvan: "VARWIX van", servicevan: "Ideociety van",
-  coupe: "coupé", wagon: "estate", jeep: "jeep", taxi: "taxi", schoolvan: "school van", scooter: "delivery scooter", patrol: "patrol car",
-};
 
 function carCabin() {
   const pillar = (x: number) => {
@@ -420,8 +416,39 @@ class EngineSound {
     this.gain.gain.setTargetAtTime(this.muted ? 0 : 0.025 + load * 0.05, t, 0.1);
   }
 
+  /** A two-tone wail for police cars, ambulances and fire engines. */
+  private sir: { osc: OscillatorNode; lfo: OscillatorNode; gain: GainNode } | null = null;
+  siren(on: boolean) {
+    if (!this.ctx) return;
+    if (on && !this.sir && !this.muted) {
+      const ctx = this.ctx, osc = ctx.createOscillator(), lfo = ctx.createOscillator(), depth = ctx.createGain(), gain = ctx.createGain();
+      osc.type = "square";
+      osc.frequency.value = 900;
+      lfo.type = "sine";
+      lfo.frequency.value = 0.55;
+      depth.gain.value = 320;
+      lfo.connect(depth).connect(osc.frequency);
+      gain.gain.value = 0;
+      gain.gain.setTargetAtTime(0.018, ctx.currentTime, 0.1);
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = 2200;
+      osc.connect(lp).connect(gain).connect(ctx.destination);
+      osc.start();
+      lfo.start();
+      this.sir = { osc, lfo, gain };
+    } else if ((!on || this.muted) && this.sir) {
+      const { osc, lfo, gain } = this.sir, t = this.ctx.currentTime;
+      gain.gain.setTargetAtTime(0, t, 0.05);
+      osc.stop(t + 0.3);
+      lfo.stop(t + 0.3);
+      this.sir = null;
+    }
+  }
+
   stop() {
     if (!this.ctx) return;
+    this.sir = null;
     this.gain?.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
     const ctx = this.ctx;
     window.setTimeout(() => ctx.close().catch(() => {}), 300);
@@ -563,11 +590,9 @@ const DEFAULT_PICK: WardrobePick = {
 const HER: Partial<AvatarLook> = { skin: "#e8bb9c", hair: "#24150e", body: "female", beardOn: false, earrings: true, eyewear: "round" };
 
 /** A car you can jump into that isn't yours (from traffic, or the golf cart). */
-type Loaner = { obj: THREE.Group; pos: THREE.Vector3; yaw: number; label: string; keep?: boolean; spec?: Partial<typeof ROAD.car>; seat?: [number, number, number] };
-/** The golf cart: slow, nimble, a low bench. */
-const CART_SPEC = { vmax: 7, boost: 9, accel: 3.4, lock: 0.75, half: 0.62, nose: 1.25, r: 1.4, wheelbase: 1.6, sound: 30 };
-/** Borrowed cars drive like ordinary cars, not your tuned supercar. */
-const LOAN_SPEC = { vmax: 24, boost: 31, accel: 4.6, lock: 0.55 };
+type Loaner = { obj: THREE.Group; pos: THREE.Vector3; yaw: number; label: string; keep?: boolean; prof: TakeProfile; paint?: string };
+/** Something you could take over: a car in traffic, an emergency unit parked at a scene, or one you left parked. */
+type TakeTarget = { car?: Car3; unit?: Unit3; loaner?: number; label: string; prof: TakeProfile; x: number; z: number; v: number; yaw: number; swap?: boolean };
 
 export class Ride {
   mode: RideMode | null = null;
@@ -636,10 +661,29 @@ export class Ride {
   nearby: "car" | "bike" | null = null;
   /** Name of the car you could jump into right now (for the HUD button). */
   get takeLabel() {
-    return this.mode === "walk" ? (this.nearTake?.label ?? null) : null;
+    const t = this.nearTake;
+    if (!t || (this.mode !== "walk" && !t.swap)) return null;
+    return `${t.prof.icon} ${t.label}`;
   }
-  /** Any other car you can jump into: one in traffic, or one you left parked. */
-  private nearTake: { car?: Car3; loaner?: number; label: string; spec?: Partial<typeof ROAD.car> } | null = null;
+  /** Taking over on the move: true when the target is moving (you keep its speed) or you're swapping from your own vehicle. */
+  get takeInfo() {
+    const t = this.nearTake;
+    if (!t || (this.mode !== "walk" && !t.swap)) return null;
+    return { label: t.label, icon: t.prof.icon, kmh: Math.round(t.v * 3.6), swap: !!t.swap, more: this.takeList.length > 1 ? this.takeList.length : 0 };
+  }
+  /** What you're driving now, if you took it over (for the HUD). */
+  get takenInfo() {
+    if (this.mode !== "car" || !this.loaner) return null;
+    return { label: this.loaner.label, icon: this.loaner.prof.icon, siren: !!this.loaner.prof.beacons, sirenOn: this.siren };
+  }
+  /** Everything you could take over right now, nearest first (Tab cycles). */
+  private takeList: TakeTarget[] = [];
+  private takePick = 0;
+  /** The one you'd take if you pressed E. */
+  private nearTake: TakeTarget | null = null;
+  private marker = takeMarker();
+  /** Beacons and siren on (L) in a vehicle that has them. */
+  siren = false;
   /** Cars you've borrowed and parked somewhere (you can get back in). */
   private loaners: Loaner[] = [];
   /** The borrowed car you're driving now (null in your own car). */
@@ -679,7 +723,8 @@ export class Ride {
             mode: this.mode === "car" && this.obj === this.golf.cart ? "cart" : this.mode,
             state: this.mode === "walk" ? this.netState : this.mode,
             v: +this.v.toFixed(2),
-            paint: this.mode === "car" && !this.loaner ? this.car.paint : undefined,
+            paint: this.mode === "car" ? (this.loaner ? this.loaner.paint : this.car.paint) : undefined,
+            ...(this.mode === "car" && this.loaner && this.loaner.prof.type !== "cart" ? { veh: this.loaner.prof.type, siren: this.siren || undefined } : {}),
             ...(this.golf.on(this.pos.x, this.pos.z) && this.golf.total > 0
               ? { ball: [+this.golf.bp.x.toFixed(2), +this.golf.bp.y.toFixed(2), +this.golf.bp.z.toFixed(2)] as [number, number, number], golf: `hole ${this.golf.current.n} · ${this.golf.total} shots` }
               : {}),
@@ -743,7 +788,7 @@ export class Ride {
     // The golf cart at Waris Golf Links: walk up to it and press E.
     if (!this.loaners.some((l) => l.obj === this.golf.cart) && this.obj !== this.golf.cart) {
       const c = this.golf.cart;
-      this.loaners.push({ obj: c, pos: c.position.clone(), yaw: c.rotation.y, label: "golf cart", keep: true, spec: CART_SPEC, seat: [-0.25, -0.06, -0.1] });
+      this.loaners.push({ obj: c, pos: c.position.clone(), yaw: c.rotation.y, label: "golf cart", keep: true, prof: takeProfile("cart") });
     }
     this.camPos.copy(this.pos).addScaledVector(this.forward(), -12).addScaledVector(UP, 5);
     this.camYaw = this.yaw;
@@ -771,6 +816,10 @@ export class Ride {
     this.loaners = [];
     this.loaner = null;
     this.nearTake = null;
+    this.takeList = [];
+    this.marker.group.removeFromParent();
+    this.siren = false;
+    this.sound.siren(false);
     this.golfAddr = null;
     this.golf.showAim(false);
     this.golf.parkCart();
@@ -796,6 +845,20 @@ export class Ride {
   /** Swap between the car and the motorbike where you are. */
   switchVehicle() {
     if (this.mode !== "car" && this.mode !== "bike") return;
+    if (this.loaner) {
+      // Leave the vehicle you took over parked here and carry on in your own car, beside it.
+      const v = this.v, side = this.loaner.prof.exit + 1.6;
+      this.parkCurrent();
+      this.pos.set(this.pos.x - Math.cos(this.yaw) * side, this.pos.y, this.pos.z + Math.sin(this.yaw) * side);
+      this.mode = "car";
+      this.garage.get("car")?.obj.removeFromParent();
+      this.garage.delete("car");
+      this.makeRoadVehicle();
+      this.v = v * 0.5;
+      this.applyView();
+      this.onChange?.();
+      return;
+    }
     this.mode = this.mode === "car" ? "bike" : "car";
     this.v *= 0.5;
     this.removeObj();
@@ -842,7 +905,8 @@ export class Ride {
     this.engine.scene.remove(this.obj);
     if (this.life?.newtown?.golf && this.obj === this.golf.cart) {
       // The golf cart goes back to its bay by the clubhouse (it belongs to the course).
-      this.obj.remove(...this.obj.children.filter((c) => c.name !== "golf_cart"));
+      // Take out only what the ride added (the steering wheel); the caddie and lamps stay.
+      this.obj.remove(...this.obj.children.filter((c) => (c as THREE.Mesh).geometry?.type === "TorusGeometry"));
       this.golf.group.add(this.obj);
       this.golf.parkCart();
       this.obj = null;
@@ -873,6 +937,11 @@ export class Ride {
       if (k === "c" || k === "v") return this.toggleView();
       if (k === "b") return this.switchVehicle();
       if (k === "e" || k === "f") return this.enterOrExit();
+      if (k === "tab" && this.takeList.length > 1) {
+        e.preventDefault();
+        return this.cycleTake();
+      }
+      if (k === "l" && this.mode === "car") return this.toggleSiren();
       if (k === "q" && this.mode === "walk") return this.shoot();
       if (k === "q" && this.mode === "car" && this.obj === this.golf.cart) return this.golfCartToBall();
       if (k === "y" && this.mode === "walk" && this.golfInfo) return this.golfRideCart();
@@ -1055,15 +1124,19 @@ export class Ride {
     a.root.removeFromParent();
     this.obj.add(a.root);
     a.root.rotation.set(0, 0, 0);
-    if (this.mode === "car" && this.loaner?.seat) a.root.position.set(...this.loaner.seat);
+    if (this.mode === "car" && this.loaner) a.root.position.set(...this.loaner.prof.seat);
     else if (this.mode === "car") a.root.position.set(-0.4, 0.44 - 0.98, -0.42);
     else a.root.position.set(0, -0.02, -0.16);
-    a.hold(this.mode === "car" ? "drive" : "bike");
+    a.hold(this.pose);
     a.headVisible = this.view !== "cockpit";
   }
 
   private get golf() {
     return this.life.newtown.golf;
+  }
+  /** Sitting pose for the vehicle you're in (the scooter is ridden like a bike). */
+  private get pose(): AvatarState {
+    return this.mode === "bike" || this.loaner?.prof.pose === "bike" ? "bike" : "drive";
   }
 
   private ensureAvatar() {
@@ -1203,6 +1276,16 @@ export class Ride {
 
   /** P: next paint colour. */
   private repaint() {
+    if (this.loaner && this.loaner.prof.type !== "cart" && this.obj) {
+      // Respray the vehicle you took over.
+      const i = CAR_PAINTS.indexOf(this.loaner.paint ?? "");
+      const paint = CAR_PAINTS[(i + 1) % CAR_PAINTS.length];
+      const body = this.obj.children[0] as THREE.Mesh;
+      (body.material as THREE.MeshPhysicalMaterial).color?.set(paint);
+      this.loaner.paint = paint;
+      this.hud.status = `🎨 Resprayed the ${this.loaner.label}`;
+      return this.onChange?.();
+    }
     const i = CAR_PAINTS.indexOf(this.car.paint);
     this.setCar({ paint: CAR_PAINTS[(i + 1) % CAR_PAINTS.length] });
   }
@@ -1464,7 +1547,7 @@ export class Ride {
       this.stopCart();
       this.v = 0;
       if (D.ball) {
-        this.enterOrExit();
+        this.enterOrExit(false);
         if ((this.mode as RideMode) === "walk") this.golfPlay();
         else this.hud.status = "🛺 At your ball — press E to get out, then Q to play";
       } else this.hud.status = arrived ? `🛺 Arrived at ${D.label} — E to get out, or pick another stop` : `🛺 Stopped short of ${D.label} (blocked) — steer round, or pick it again`;
@@ -1700,53 +1783,141 @@ export class Ride {
     this.onChange?.();
   }
 
-  /** E: get into a parked vehicle nearby, or step out of the one you're in. */
-  /** Jump into another car: one from traffic (it leaves the simulation) or one you parked. */
-  private takeCar(t: { car?: Car3; loaner?: number; label: string }) {
-    let obj: THREE.Group, pos: THREE.Vector3, yaw: number;
-    let extra: Omit<Loaner, "obj" | "pos" | "yaw"> = { label: t.label, spec: LOAN_SPEC };
+  /**
+   * Find what you could take over. On foot: anything within a few metres (more for moving
+   * vehicles, so you can jump into one rolling past). In a vehicle: one driving alongside you at
+   * about your speed, for a swap on the move.
+   */
+  private scanTakeovers() {
+    const out: TakeTarget[] = [];
+    const inVeh = this.mode === "car" || this.mode === "bike";
+    const P = this.pos;
+    const fwd = { x: Math.sin(this.yaw), z: Math.cos(this.yaw) };
+    const consider = (t: TakeTarget, d: number) => {
+      if (inVeh) {
+        // Alongside: beside you rather than ahead, near your speed.
+        const dx = t.x - P.x, dz = t.z - P.z, ahead = dx * fwd.x + dz * fwd.z;
+        const side = Math.abs(dx * fwd.z - dz * fwd.x);
+        if (Math.abs(ahead) > 3.5 || side > 5.2 || Math.abs(t.v - Math.abs(this.v)) > 6) return;
+        t.swap = true;
+        out.push({ ...t, x: t.x, z: t.z });
+        (out[out.length - 1] as TakeTarget & { d?: number }).d = side + Math.abs(ahead) * 0.5;
+        return;
+      }
+      const reach = t.v > 1.5 ? 6.5 : 3.6;
+      if (d < reach) ((t as TakeTarget & { d?: number }).d = d), out.push(t);
+    };
+    if (!inVeh)
+      this.loaners.forEach((l, i) => {
+        consider({ loaner: i, label: l.label, prof: l.prof, x: l.pos.x, z: l.pos.z, v: 0, yaw: l.yaw }, Math.hypot(l.pos.x - P.x, l.pos.z - P.z) - l.prof.spec.half);
+      });
+    for (const c of this.traffic.cars) {
+      if (c.unit || Math.abs(c.y - P.y) > 2.5) continue;
+      if (Math.abs(c.x - P.x) > 14 || Math.abs(c.z - P.z) > 14) continue;
+      const prof = takeProfile(c.spec.type);
+      consider({ car: c, label: prof.label, prof, x: c.x, z: c.z, v: Math.max(0, c.v), yaw: c.yaw }, Math.hypot(c.x - P.x, c.z - P.z) - c.hw * 0.6);
+    }
+    // Emergency units parked at a scene (beacons still going).
+    if (!inVeh)
+      for (const u of this.traffic.units) {
+        const pk = u.object.userData.parked as { x: number; y: number; z: number; yaw: number } | undefined;
+        if (!u.done || !pk || !u.object.visible) continue;
+        const prof = takeProfile(u.kind);
+        consider({ unit: u, label: prof.label, prof, x: pk.x, z: pk.z, v: 0, yaw: pk.yaw }, Math.hypot(pk.x - P.x, pk.z - P.z) - 1.2);
+      }
+    out.sort((p, q) => ((p as TakeTarget & { d: number }).d ?? 0) - ((q as TakeTarget & { d: number }).d ?? 0));
+    // Keep the one you Tab-picked if it's still in reach.
+    const N = this.nearTake;
+    const keep = N ? out.findIndex((t) => (!!t.car && t.car === N.car) || (!!t.unit && t.unit === N.unit) || (t.loaner !== undefined && t.loaner === N.loaner)) : -1;
+    this.takeList = out;
+    this.takePick = keep >= 0 ? keep : 0;
+    this.nearTake = out[this.takePick] ?? null;
+    const m = this.marker;
+    if (m.group.parent !== this.engine.scene) this.engine.scene.add(m.group);
+    m.group.visible = !!this.nearTake;
+    if (this.nearTake) {
+      const t = this.nearTake, y = t.car ? t.car.y : P.y;
+      const sc = Math.max(1, t.prof.spec.nose / 1.6);
+      m.group.position.set(t.x, y, t.z);
+      m.ring.scale.setScalar(sc);
+      const ch = m.chev;
+      ch.position.y = (t.prof.type === "bus" || t.prof.type === "fire" ? 4.1 : t.prof.type === "scooter" ? 2.4 : 2.9) + Math.sin(this.t * 4) * 0.18;
+      ch.rotation.y = this.t * 2;
+      m.mat.color.set(t.swap ? "#ffb02e" : "#5ad1ff");
+    }
+  }
+
+  /** Tab: the next vehicle you could take over. */
+  cycleTake() {
+    if (this.takeList.length < 2) return;
+    this.takePick = (this.takePick + 1) % this.takeList.length;
+    this.nearTake = this.takeList[this.takePick];
+    this.onChange?.();
+  }
+
+  /** L: beacons and siren on a police car, ambulance or fire engine. Traffic ahead pulls over. */
+  toggleSiren() {
+    if (!this.loaner?.prof.beacons) return;
+    this.siren = !this.siren;
+    this.hud.status = this.siren ? `🚨 Siren on — traffic ahead pulls over` : "Siren off";
+    this.onChange?.();
+  }
+
+  /**
+   * Take over a vehicle: one from traffic (it leaves the simulation and you keep its speed),
+   * an emergency unit parked at a scene, or one you left parked. From inside a vehicle this is
+   * a swap on the move: yours is left where it is and you're in the other one.
+   */
+  private takeCar(t: { car?: Car3; unit?: Unit3; loaner?: number; label: string; prof?: TakeProfile; swap?: boolean }) {
+    let obj: THREE.Group, pos: THREE.Vector3, yaw: number, v = 0;
+    let extra: Omit<Loaner, "obj" | "pos" | "yaw">;
     if (t.loaner !== undefined) {
       const l = this.loaners.splice(t.loaner, 1)[0];
       if (!l) return;
       ({ obj, pos, yaw } = l);
-      extra = { label: l.label, keep: l.keep, spec: l.spec, seat: l.seat };
+      extra = { label: l.label, keep: l.keep, prof: l.prof, paint: l.paint };
     } else if (t.car) {
       const c = t.car;
+      const type = c.spec.type as TakeType;
+      const prof = takeProfile(type);
       this.traffic.take(c);
-      const geo = buildVehicle(c.spec.type);
-      obj = new THREE.Group();
-      const body = new THREE.Mesh(geo.body, new THREE.MeshPhysicalMaterial({ vertexColors: true, color: c.color, roughness: 0.32, metalness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.15 }));
-      body.castShadow = true;
-      obj.add(body, new THREE.Mesh(geo.lights, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })));
-      if (geo.decal && typeof document !== "undefined") {
-        const cv = document.createElement("canvas");
-        cv.width = geo.decal.w;
-        cv.height = geo.decal.h;
-        const ctx = cv.getContext("2d");
-        if (ctx) geo.decal.draw(ctx, cv.width, cv.height);
-        const tex = new THREE.CanvasTexture(cv);
-        tex.colorSpace = THREE.SRGBColorSpace;
-        obj.add(new THREE.Mesh(geo.decal.geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 })));
-      }
-      if (c.spec.type !== "scooter") {
-        const cabin = new THREE.Mesh(carCabin(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }));
-        cabin.position.set(0, 0.1, 0.05);
-        cabin.scale.x = 0.95;
-        obj.add(cabin);
-      }
+      const paint = "#" + c.color.getHexString();
+      obj = buildDrivable(type as Exclude<TakeType, "cart">, paint);
       pos = new THREE.Vector3(c.x, c.y, c.z);
       yaw = c.yaw;
+      v = Math.max(0, c.v);
+      extra = { label: prof.label, prof, paint };
+      this.engine.scene.add(obj);
+    } else if (t.unit) {
+      const u = t.unit, pk = u.object.userData.parked as { x: number; y: number; z: number; yaw: number };
+      const prof = takeProfile(u.kind);
+      // The unit at the scene is now yours: hide the traffic copy.
+      u.object.userData.parkedUntil = 0;
+      u.object.visible = false;
+      obj = buildDrivable(u.kind);
+      pos = new THREE.Vector3(pk.x, pk.y, pk.z);
+      yaw = pk.yaw;
+      extra = { label: prof.label, prof };
       this.engine.scene.add(obj);
     } else return;
-    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.022, 8, 28), new THREE.MeshStandardMaterial({ color: "#1d1e21", roughness: 0.6 }));
-    if (extra.seat) {
-      wheel.position.set(extra.seat[0], 1.22, 0.42);
-      wheel.rotation.x = -0.9;
-    } else {
-      wheel.position.set(-0.4, 0.86, 0.2);
-      wheel.rotation.x = -0.45;
+    // Swapping on the move: leave your vehicle where it is.
+    const carry = this.mode === "car" || this.mode === "bike" ? this.v : v;
+    if (this.mode === "car" || this.mode === "bike") this.parkCurrent();
+    const prof = extra.prof;
+    if (prof.cabin && !obj.getObjectByName("taken_cabin")) {
+      const cabin = new THREE.Mesh(carCabin(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }));
+      cabin.position.set(0, 0.1, 0.05);
+      cabin.scale.x = 0.95;
+      cabin.name = "taken_cabin";
+      obj.add(cabin);
     }
-    obj.add(wheel);
+    let wheel: THREE.Mesh | null = null;
+    if (prof.wheel) {
+      wheel = new THREE.Mesh(new THREE.TorusGeometry(prof.wheel.r, 0.022, 8, 28), new THREE.MeshStandardMaterial({ color: "#1d1e21", roughness: 0.6 }));
+      wheel.position.set(...prof.wheel.pos);
+      wheel.rotation.x = prof.wheel.rx;
+      obj.add(wheel);
+    }
     this.mode = "car";
     this.loaner = extra;
     this.obj = obj;
@@ -1755,17 +1926,49 @@ export class Ride {
     this.wheel = wheel;
     this.pos.copy(pos);
     this.yaw = yaw;
-    this.v = 0;
+    this.v = t.swap ? carry : v;
     this.steer = this.pitch = this.roll = 0;
     this.emote = null;
     this.nearTake = null;
+    this.takeList = [];
+    this.marker.group.visible = false;
+    this.siren = false;
+    this.look.yaw = this.look.pitch = 0;
     this.seat();
+    this.applyView();
     this.sound.start();
-    this.hud.status = `In the ${t.label} — W to drive · E to get out`;
+    const extras = prof.beacons ? " · L siren" : "";
+    this.hud.status = `${prof.icon} You took over the ${extra.label}${this.v > 1 ? " on the move" : ""} — W to drive · E to get out${extras}`;
     this.onChange?.();
   }
 
-  enterOrExit() {
+  /** Leave the vehicle you're in parked where it is (for a swap on the move). */
+  private parkCurrent() {
+    const o = this.obj;
+    if (!o || (this.mode !== "car" && this.mode !== "bike")) return;
+    const a = this.avatar;
+    if (a && a.root.parent === o) a.root.removeFromParent();
+    if (this.mode === "car" && this.loaner) {
+      o.remove(...o.children.filter((c) => (c as THREE.Mesh).geometry?.type === "TorusGeometry"));
+      if (this.loaner.prof.beacons) flashBeacons(o, false, 0);
+      this.loaners.push({ obj: o, pos: this.pos.clone(), yaw: this.yaw, ...this.loaner });
+      const drop = this.loaners.findIndex((l) => !l.keep);
+      if (this.loaners.length > 6 && drop >= 0) this.engine.scene.remove(this.loaners.splice(drop, 1)[0].obj);
+      this.loaner = null;
+    } else this.garage.set(this.mode, { obj: o, pos: this.pos.clone(), yaw: this.yaw, spin: this.spin, front: this.frontWheels });
+    this.sound.siren(false);
+    this.siren = false;
+    this.obj = null;
+    this.wheel = null;
+  }
+
+  /** Take over the highlighted vehicle (on foot, or alongside it in yours). */
+  takeOver() {
+    if (this.nearTake && (this.mode === "walk" || this.nearTake.swap)) this.takeCar(this.nearTake);
+  }
+
+  /** E: get in (or take over) on foot; in a vehicle, swap to one alongside or get out. `swap: false` always gets out. */
+  enterOrExit(swap = true) {
     if (this.mode === "walk") {
       if (!this.nearby && this.nearTake) return this.takeCar(this.nearTake);
       if (!this.nearby) return;
@@ -1788,16 +1991,21 @@ export class Ride {
       this.hud.status = this.mode === "car" ? `In your ${this.carModel.label.toLowerCase()} — W to drive · E to get out` : "On the bike — W to ride · E to get off";
       this.onChange?.();
     } else if (this.mode === "car" || this.mode === "bike") {
+      if (swap && this.nearTake?.swap) return this.takeCar(this.nearTake);
       if (Math.abs(this.v) > 4) {
         this.hud.status = "Slow down to get out";
         return;
       }
       const kind = this.mode;
+      const exitSide = this.loaner?.prof.exit ?? 1.7;
       if (kind === "car" && this.loaner) {
         // Leave the borrowed car parked here; you can get back in later.
         // Take the steering wheel we fitted back out (it's added again next time).
         const o = this.obj!;
         o.remove(...o.children.filter((c) => (c as THREE.Mesh).geometry?.type === "TorusGeometry"));
+        if (this.loaner.prof.beacons) flashBeacons(o, false, 0);
+        this.sound.siren(false);
+        this.siren = false;
         this.loaners.push({ obj: o, pos: this.pos.clone(), yaw: this.yaw, ...this.loaner });
         const drop = this.loaners.findIndex((l) => !l.keep);
         if (this.loaners.length > 6 && drop >= 0) this.engine.scene.remove(this.loaners.splice(drop, 1)[0].obj);
@@ -1806,7 +2014,7 @@ export class Ride {
       const a = this.ensureAvatar();
       a.root.removeFromParent();
       // Step out on the driver's side (the right, for the car).
-      const side = kind === "car" ? -1.7 : -1.1;
+      const side = kind === "car" ? -exitSide : -1.1;
       this.pos.set(this.pos.x + Math.cos(this.yaw) * side, this.pos.y, this.pos.z - Math.sin(this.yaw) * side);
       this.obj = null;
       this.wheel = null;
@@ -2085,6 +2293,7 @@ export class Ride {
     else if (this.mode === "car" || this.mode === "bike") this.drive(dt);
     else if (this.mode === "plane") this.fly(dt);
     else if (this.mode === "boat") this.sail(dt);
+    if (this.mode !== "walk" && this.mode !== "car" && this.mode !== "bike") this.marker.group.visible = false;
     this.camera(dt);
     // Look-around eases back when released (on foot the camera stays where you put it).
     if (!this.look.dragging && this.mode !== "walk") {
@@ -2095,7 +2304,7 @@ export class Ride {
 
   private drive(dt: number) {
     const idx = this.index!;
-    const spec = this.mode === "car" ? { ...ROAD.car, ...this.carModel, ...(this.loaner?.spec ?? {}) } : ROAD.bike;
+    const spec = this.mode === "car" ? (this.loaner ? this.loaner.prof.spec : { ...ROAD.car, ...this.carModel }) : ROAD.bike;
     let thr = THREE.MathUtils.clamp(this.key("w", "arrowup") - this.key("s", "arrowdown") + this.touch.throttle, -1, 1);
     let st = THREE.MathUtils.clamp(this.key("d", "arrowright") - this.key("a", "arrowleft") + this.touch.steer, -1, 1);
     if (this.cartAuto) {
@@ -2159,21 +2368,27 @@ export class Ride {
     const b = idx.probe(this.pos.x - fwd.x * half, this.pos.z - fwd.z * half, this.pos.y + 1).ground;
     const tp = Number.isFinite(f) && Number.isFinite(b) ? Math.atan2(f - b, spec.wheelbase) : 0;
     this.pitch += (tp - this.pitch) * Math.min(1, dt * 8);
-    const lean = this.mode === "bike" ? THREE.MathUtils.clamp(Math.atan((-this.v * yawRate) / 9.8), -0.8, 0.8) : THREE.MathUtils.clamp((this.v * yawRate) / 9.8 * 0.06, -0.06, 0.06);
-    this.roll += (lean - this.roll) * Math.min(1, dt * (this.mode === "bike" ? 4 : 5));
+    const leans = this.mode === "bike" || this.loaner?.prof.pose === "bike";
+    const lean = leans ? THREE.MathUtils.clamp(Math.atan((-this.v * yawRate) / 9.8), -0.8, 0.8) : THREE.MathUtils.clamp((this.v * yawRate) / 9.8 * 0.06, -0.06, 0.06);
+    this.roll += (lean - this.roll) * Math.min(1, dt * (leans ? 4 : 5));
     this.obj!.position.copy(this.pos);
     this.obj!.rotation.set(-this.pitch, this.yaw, this.roll, "YXZ");
     if (this.wheel) this.wheel.rotation.z = this.steer * 4;
     for (const w of this.spin) w.rotation.x += (this.v * dt) / 0.345;
     for (const f of this.frontWheels) f.rotation.y = this.steer * 0.9;
-    if (this.avatar && this.avatar.root.parent === this.obj) this.avatar.update(dt, this.mode === "car" ? "drive" : "bike");
-    this.traffic.player = { x: this.pos.x, z: this.pos.z, r: spec.r, v: Math.max(0, this.v), yaw: this.yaw };
+    if (this.avatar && this.avatar.root.parent === this.obj) this.avatar.update(dt, this.pose);
+    const sirenOn = this.siren && !!this.loaner?.prof.beacons;
+    if (this.loaner?.prof.beacons) flashBeacons(this.obj!, sirenOn, this.t);
+    this.sound.siren(sirenOn);
+    this.traffic.player = { x: this.pos.x, z: this.pos.z, r: spec.r, v: Math.max(0, this.v), yaw: this.yaw, siren: sirenOn };
+    this.scanTakeovers();
     this.hud.speed = Math.abs(this.v) * 3.6;
     this.hud.gear = this.v < -0.3 ? "R" : this.v < 0.3 && thr === 0 ? "N" : this.mode === "bike" ? String(Math.min(6, 1 + Math.floor(Math.abs(this.v) / 8))) : "D";
     this.nameClock -= dt;
     if (this.nameClock <= 0) {
       this.nameClock = 0.4;
-      this.hud.status = this.roadName();
+      const t = this.nearTake;
+      this.hud.status = t?.swap ? `${t.prof.icon} Alongside a ${t.label} — E to take it over${this.takeList.length > 1 ? " · Tab for the next" : ""}` : this.roadName();
     }
     this.sound.set(spec.sound, Math.min(1, Math.abs(this.v) / vmax + (thr > 0 ? 0.08 : 0)), Math.abs(thr));
   }
@@ -2315,27 +2530,9 @@ export class Ride {
         this.nearby = k;
       }
     }
-    // Any other car within reach — in traffic or one you parked — can be taken.
-    this.nearTake = null;
-    if (!this.nearby && !this.homeSeat) {
-      let bt = 3.2;
-      this.loaners.forEach((l, i) => {
-        const d = Math.hypot(l.pos.x - this.pos.x, l.pos.z - this.pos.z);
-        if (d < bt) {
-          bt = d;
-          this.nearTake = { loaner: i, label: l.label };
-        }
-      });
-      for (const c of this.traffic.cars) {
-        if (c.spec.type === "bus" || c.priority) continue;
-        if (Math.abs(c.y - this.pos.y) > 2.5) continue;
-        const d = Math.hypot(c.x - this.pos.x, c.z - this.pos.z) - c.hw * 0.6;
-        if (d < bt) {
-          bt = d;
-          this.nearTake = { car: c, label: CAR_LABEL[c.spec.type] ?? c.spec.type };
-        }
-      }
-    }
+    // Any other vehicle within reach — in traffic, parked at an emergency, or one you left — can be taken over.
+    if (!this.nearby && !this.homeSeat) this.scanTakeovers();
+    else ((this.nearTake = null), (this.takeList = []), (this.marker.group.visible = false));
     this.traffic.player = { x: this.pos.x, z: this.pos.z, r: 0.6, v: this.v, yaw: this.yaw };
     this.hud.speed = this.v * 3.6;
     this.hud.gear = state === "run" ? (this.v > 6.5 ? "SPRINT" : "RUN") : state === "walk" ? "WALK" : state === "idle" && this.runMode ? "RUN MODE" : state.toUpperCase();
@@ -2344,7 +2541,7 @@ export class Ride {
     const gi = this.golfInfo;
     if (gi && this.golf.noteT > 0) this.hud.status = this.golf.note;
     else if (this.nearby) this.hud.status = this.nearby === "car" ? `Press E to drive your ${this.carModel.label.toLowerCase()}` : "Press E to ride the bike";
-    else if (this.nearTake) this.hud.status = `Press E to jump into the ${this.nearTake.label}`;
+    else if (this.nearTake) this.hud.status = `${this.nearTake.prof.icon} E to take over the ${this.nearTake.label}${this.nearTake.v > 1 ? ` (moving, ${Math.round(this.nearTake.v * 3.6)} km/h)` : ""}${this.takeList.length > 1 ? ` · Tab: next of ${this.takeList.length}` : ""}`;
     else if (gi && this.actT <= 0 && performance.now() - this.golfWalkAsk > 3500)
       this.hud.status = gi.state === "flight" || gi.state === "roll" ? `Ball in play · ${gi.toPin.toFixed(0)} m from the pin` : `⛳ Waris Golf Links · hole ${gi.hole} (par ${gi.par}) · ${gi.toPin.toFixed(0)} m · round ${gi.total} · Q to play your ball${gi.assist ? " · Enter auto shot" : ""} · T call the cart`;
     else if (gameLine && this.actT <= 0) this.hud.status = gameLine;
@@ -2646,11 +2843,13 @@ export class Ride {
       return;
     }
     if (this.view === "cockpit") {
-      const seat =
-        this.mode === "car" ? new THREE.Vector3(-0.4, 1.14, -0.3) : this.mode === "bike" ? new THREE.Vector3(0, 1.62, 0.3) : this.mode === "plane" ? new THREE.Vector3(-0.26, 2.04, 0.78) : new THREE.Vector3(-0.45, 1.75, -0.2);
+      const P = this.mode === "car" ? this.loaner?.prof : undefined;
+      const seat = P
+        ? new THREE.Vector3(...P.eye)
+        : this.mode === "car" ? new THREE.Vector3(-0.4, 1.14, -0.3) : this.mode === "bike" ? new THREE.Vector3(0, 1.62, 0.3) : this.mode === "plane" ? new THREE.Vector3(-0.26, 2.04, 0.78) : new THREE.Vector3(-0.45, 1.75, -0.2);
       obj.updateMatrixWorld();
       cam.position.copy(seat).applyMatrix4(obj.matrixWorld);
-      const tilt = this.mode === "car" ? -0.05 : this.mode === "bike" ? -0.1 : this.mode === "plane" ? -0.1 : -0.04;
+      const tilt = P ? (P.pose === "bike" ? -0.1 : -0.05) : this.mode === "car" ? -0.05 : this.mode === "bike" ? -0.1 : this.mode === "plane" ? -0.1 : -0.04;
       const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(this.look.pitch + tilt, Math.PI + this.look.yaw, 0, "YXZ"));
       cam.quaternion.copy(obj.quaternion).multiply(q);
       // Road buzz at speed.
@@ -2658,8 +2857,10 @@ export class Ride {
     } else {
       // Racing-game chase: low and close behind, the vehicle in the lower third.
       const isRoad = this.mode === "car" || this.mode === "bike";
-      const back = this.mode === "plane" ? 15 : this.mode === "boat" ? 10 : this.mode === "bike" ? 4.6 : 6.2;
-      const high = this.mode === "plane" ? 4.2 : this.mode === "boat" ? 3.6 : this.mode === "bike" ? 1.9 : 2.1;
+      // Big vehicles (a bus, a fire engine) get the camera further back and higher.
+      const P = this.mode === "car" ? this.loaner?.prof : undefined;
+      const back = P ? P.chase.back : this.mode === "plane" ? 15 : this.mode === "boat" ? 10 : this.mode === "bike" ? 4.6 : 6.2;
+      const high = P ? P.chase.high : this.mode === "plane" ? 4.2 : this.mode === "boat" ? 3.6 : this.mode === "bike" ? 1.9 : 2.1;
       const dir = new THREE.Vector3(Math.sin(this.yaw + this.look.yaw), 0, Math.cos(this.yaw + this.look.yaw));
       const want = this.pos.clone().addScaledVector(dir, -(back + (isRoad ? Math.min(2.5, speed * 0.05) : 0))).addScaledVector(UP, high - this.look.pitch * 6);
       if (this.mode === "plane") want.addScaledVector(UP, -Math.sin(this.pitch) * back * 0.6);
@@ -2670,12 +2871,12 @@ export class Ride {
       if (isRoad && p.solid > want.y - 1 && p.solid < want.y + 60) want.lerp(this.pos.clone().addScaledVector(UP, high + 1), 0.7);
       this.camPos.lerp(want, 1 - Math.exp(-dt * (this.mode === "plane" ? 4 : isRoad ? 7 : 5)));
       cam.position.copy(this.camPos);
-      const ahead = this.mode === "plane" ? 22 : isRoad ? 9 : 8;
-      this.camLook.copy(this.pos).addScaledVector(UP, this.mode === "plane" ? 1.8 : isRoad ? 1.0 : 1.4).addScaledVector(this.forward(), ahead);
+      const ahead = this.mode === "plane" ? 22 : isRoad ? 9 + (P ? P.spec.nose - 2.2 : 0) : 8;
+      this.camLook.copy(this.pos).addScaledVector(UP, this.mode === "plane" ? 1.8 : isRoad ? 1.0 + (P ? Math.max(0, P.chase.high - 2.1) * 0.5 : 0) : 1.4).addScaledVector(this.forward(), ahead);
       cam.up.copy(UP);
       cam.lookAt(this.camLook);
       if (this.mode === "plane") cam.rotateZ(this.roll * 0.4);
-      if (this.mode === "bike") cam.rotateZ(this.roll * 0.25);
+      if (this.mode === "bike" || P?.pose === "bike") cam.rotateZ(this.roll * 0.25);
     }
     if (shake) cam.position.add(new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake));
   }

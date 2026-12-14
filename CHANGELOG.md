@@ -2,6 +2,33 @@
 
 What changed in each update. Newest first.
 
+## Update 29: take over any vehicle
+
+- **Take over anything on the road:** every traffic car, taxi, pickup, van and the school van, plus
+  the **city bus**, the **delivery scooter**, patrol cars, and ambulances, fire engines and police
+  cars parked at an emergency.
+- A ring and arrow mark the vehicle you'd take; **Tab** picks the next one in reach.
+- **Jump in on the move** and keep its speed, or **swap on the move** from your vehicle to one
+  driving alongside (**E**, amber marker).
+- Each vehicle has its own handling, driver's seat, first-person eye and chase camera. The bus and
+  fire engine get a camera further back and higher.
+- **Siren (L)** with flashing beacons on police cars, ambulances and fire engines; traffic ahead
+  pulls over. **P** resprays a taken vehicle; **B** parks it and puts you back in your own car.
+- Friends see the vehicle you took, with you at the wheel and its beacons flashing.
+
+**Fixes**
+- The scooter (and your bike, as friends see it) no longer shows a second, baked-in rider.
+- The golf cart's first-person view now sits at the cart's seat.
+- Leaving the ride from the golf cart no longer removes Caddie Meera and the headlights.
+- The on-screen **Get out** button always gets out, even with a vehicle alongside.
+- Switching vehicles (**B**) in a taken vehicle no longer loses it.
+
+**Docs and GitHub**
+- New [vehicles guide](docs/vehicles.md); README, user guide, architecture and development notes
+  updated.
+- New `.github/` files: contributing guide, bug and feature issue templates, and a pull request
+  checklist. README badges.
+
 ## Update 28: golf cart destinations, wind, the Grand Library and more
 
 **Golf**

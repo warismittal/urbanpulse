@@ -149,7 +149,8 @@ export class Traffic3D {
   queues: number[][] = [];
   cars: Car3[] = [];
   /** The visitor's own vehicle in ride mode: AI drivers brake for it. */
-  player: { x: number; z: number; r: number; v: number; yaw: number } | null = null;
+  /** The player's vehicle (or you on foot). With `siren`, traffic ahead pulls over for you. */
+  player: { x: number; z: number; r: number; v: number; yaw: number; siren?: boolean } | null = null;
   units: Unit3[] = [];
   blocked = new Set<number>();
   signalised: boolean[] = [];
@@ -1379,6 +1380,17 @@ export class Traffic3D {
           const o = this.byId(id);
           if (o && o.s < this.edges[uc.next].s0 + 30) o.asideGoal = 1;
         }
+      }
+    }
+    // The player driving a police car, ambulance or fire engine with the siren on.
+    const P = this.player;
+    if (P?.siren) {
+      const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
+      for (const c of this.cars) {
+        const dx = c.x - P.x, dz = c.z - P.z, ahead = dx * fx + dz * fz;
+        if (ahead < -2 || ahead > 60 || Math.abs(dx * fz - dz * fx) > 7) continue;
+        // Only traffic going your way (or crossing) moves aside, not the oncoming lane.
+        if (Math.cos(c.yaw - P.yaw) > -0.3) c.asideGoal = 1;
       }
     }
     for (const c of this.cars) {

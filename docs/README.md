@@ -9,12 +9,14 @@ you want to use UrbanPulse, or with the architecture guide if you want to change
 |---|---|---|
 | [User guide](user-guide.md) | Everyone | Signing in, the 3D city, riding, golf, friends, queries, the dashboards |
 | [Architecture](architecture.md) | Developers | Routes, the 3D engine and its layers, simulations, stores, auth, data flow |
+| [Vehicles](vehicles.md) | Developers | Taking over vehicles: profiles, targets, swaps on the move, sirens, cameras, adding a vehicle |
 | [Golf](golf.md) | Developers | Course layout, ball physics, Assist, swing timing, cart autopilot, adding a hole |
 | [Queries](queries.md) | Developers | Data model, lifecycle, departments, routing, connecting a real API |
 | [Multiplayer](multiplayer.md) | Developers | Friends rooms over PeerJS: messages, shared state, limits |
 | [Characters](characters.md) | Developers | Sculpted avatars, poses, wardrobe, dresses, adding an outfit |
 | [Development](development.md) | Developers | Setup, conventions, testing, storage keys, deploying, troubleshooting |
 | [Changelog](../CHANGELOG.md) | Everyone | What changed in each update |
+| [Contributing](../.github/CONTRIBUTING.md) | Contributors | Workflow, checks before a pull request, issue and PR templates |
 
 ## At a glance
 
@@ -24,5 +26,5 @@ you want to use UrbanPulse, or with the architecture guide if you want to change
   `/emergency`, `/surveillance`, `/environment`, `/citizen`, `/queries`).
 - **Roles.** Each sign-in role (Commissioner, Traffic, Emergency, Environment, Hospital, Citizen)
   sees only its own areas.
-- **Play mode.** *Ride the city* lets you walk, drive, fly, sail, ride the train, play golf and
-  invite friends.
+- **Play mode.** *Ride the city* lets you walk, drive, fly, sail, ride the train, take over any
+  vehicle on the road, play golf and invite friends.

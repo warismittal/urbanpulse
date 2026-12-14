@@ -277,7 +277,8 @@ function vanLivery(type: VehicleType, w: number, l: number): VehicleDecal {
 }
 
 /** Vehicle geometry with its origin on the ground at the centre, facing +z. */
-export function buildVehicle(type: VehicleType | "ambulance" | "fire" | "police"): VehicleMeshes {
+/** `rider: false` leaves the delivery rider off the scooter (when the player rides it). */
+export function buildVehicle(type: VehicleType | "ambulance" | "fire" | "police", opts: { rider?: boolean } = {}): VehicleMeshes {
   const p: Part[] = [];
   let L: Part[] = [];
   let decal: VehicleDecal | undefined;
@@ -504,6 +505,7 @@ export function buildVehicle(type: VehicleType | "ambulance" | "fire" | "police"
       p.push(box(0.5, 0.44, 0.48, 0, 1.08, -0.62, orange)); // delivery box
       p.push(box(0.52, 0.04, 0.5, 0, 1.31, -0.62, new THREE.Color(0.85, 0.3, 0.05)));
       // Rider: legs, torso in the Grabito orange jacket, arms to the bars, helmet.
+      if (opts.rider !== false) {
       for (const s of [-1, 1]) {
         p.push(box(0.13, 0.13, 0.5, s * 0.12, 0.78, 0.0, new THREE.Color(0.15, 0.17, 0.22)));
         p.push(box(0.12, 0.4, 0.13, s * 0.12, 0.58, 0.26, new THREE.Color(0.15, 0.17, 0.22)));
@@ -514,6 +516,7 @@ export function buildVehicle(type: VehicleType | "ambulance" | "fire" | "police"
       head.translate(0, 1.56, -0.12);
       p.push(colorize(head, orange));
       p.push(box(0.22, 0.08, 0.06, 0, 1.55, 0.02, GLASS)); // visor
+      }
       L = [box(0.16, 0.1, 0.04, 0, 0.95, 0.66, new THREE.Color(1, 0.95, 0.82)), box(0.18, 0.08, 0.04, 0, 0.62, -0.78, new THREE.Color(1, 0.08, 0.05))];
       decal = {
         w: 256,

@@ -19,6 +19,7 @@
 import * as THREE from "three";
 import { Avatar, type AvatarLook, type AvatarState } from "./avatar3d";
 import { buildVehicle } from "./vehicles";
+import { TAKE_LABEL, buildDrivable, flashBeacons, takeProfile, type TakeType } from "./takeover";
 import { golfCart } from "./golf3d";
 
 const PEERJS = "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js";
@@ -48,6 +49,9 @@ export interface NetState {
   state: string;
   v: number;
   paint?: string;
+  /** A vehicle they took over (traffic type such as "bus", or "ambulance"), and its siren. */
+  veh?: string;
+  siren?: boolean;
   /** On the golf course: where your ball is, and your round so far (e.g. "Hole 2 · 3 shots"). */
   ball?: [number, number, number];
   golf?: string;
@@ -77,7 +81,7 @@ function loadPeer() {
 const ICE = { config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }, { urls: "stun:global.stun.twilio.com:3478" }] } };
 
 /** A friend in the world: their character, a name tag, and whatever they're driving. */
-class Remote {
+export class Remote {
   root = new THREE.Group();
   avatar: Avatar | null = null;
   private tag: THREE.Sprite;
@@ -185,10 +189,12 @@ class Remote {
       av.root.removeFromParent();
       this.vehicle.add(av.root);
       av.root.rotation.set(0, 0, 0);
-      if (this.mode === "car") av.root.position.set(-0.4, -0.54, -0.42);
+      const P = this.veh ? takeProfile(this.veh as TakeType) : null;
+      if (P) av.root.position.set(...P.seat);
+      else if (this.mode === "car") av.root.position.set(-0.4, -0.54, -0.42);
       else if (this.mode === "cart") av.root.position.set(-0.25, -0.06, -0.1);
       else av.root.position.set(0, -0.02, -0.16);
-      av.hold(this.mode === "bike" ? "bike" : "drive");
+      av.hold(this.ridePose);
     } else {
       av.root.removeFromParent();
       this.root.add(av.root);
@@ -197,8 +203,13 @@ class Remote {
     av.root.visible = this.mode !== "plane" && this.mode !== "boat" && this.mode !== "train";
   }
 
-  private setVehicle(mode: string, paint?: string) {
-    const key = mode + (paint ?? "");
+  /** The type of vehicle they took over, if any. */
+  private veh: string | undefined;
+  private get ridePose(): AvatarState {
+    return this.mode === "bike" || (this.veh && takeProfile(this.veh as TakeType).pose === "bike") ? "bike" : "drive";
+  }
+  private setVehicle(mode: string, paint?: string, veh?: string) {
+    const key = mode + (paint ?? "") + (veh ?? "");
     if (key === this.vehKey) return;
     this.vehKey = key;
     if (this.vehicle) {
@@ -206,8 +217,11 @@ class Remote {
       this.vehicle.traverse((o) => (o as THREE.Mesh).geometry?.dispose?.());
       this.vehicle = null;
     }
-    if (mode === "car" || mode === "bike") {
-      const geo = buildVehicle(mode === "car" ? "sports" : "scooter");
+    // Only vehicles we know how to build (the message comes from another browser).
+    this.veh = mode === "car" && veh && veh !== "cart" && Object.prototype.hasOwnProperty.call(TAKE_LABEL, veh) ? veh : undefined;
+    if (this.veh) this.vehicle = buildDrivable(this.veh as Exclude<TakeType, "cart">, paint);
+    else if (mode === "car" || mode === "bike") {
+      const geo = buildVehicle(mode === "car" ? "sports" : "scooter", { rider: false });
       const g = new THREE.Group();
       g.add(
         new THREE.Mesh(geo.body, new THREE.MeshPhysicalMaterial({ vertexColors: true, color: paint ?? (mode === "car" ? "#c8102e" : "#2b6cb0"), roughness: 0.32, metalness: 0.4, clearcoat: 0.6 })),
@@ -231,16 +245,17 @@ class Remote {
     const yaw = a.yaw + dy * Math.min(1, k);
     const turn = dt > 0 ? Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)) / dt : 0;
     this.yaw = yaw;
-    this.setVehicle(b.mode, b.paint);
+    this.setVehicle(b.mode, b.paint, b.veh);
     this.root.position.set(x, y, z);
     if (this.vehicle) {
       this.vehicle.rotation.y = yaw;
-      if (this.avatar) this.avatar.update(dt, (this.mode === "bike" ? "bike" : "drive") as AvatarState, b.v, 0);
+      if (this.avatar) this.avatar.update(dt, this.ridePose, b.v, 0);
+      if (this.veh) flashBeacons(this.vehicle, !!b.siren, now / 1000);
     } else if (this.avatar) {
       this.avatar.root.rotation.y = yaw;
       this.avatar.update(dt, (b.state || "idle") as AvatarState, b.v, turn);
     }
-    this.tag.position.set(0, this.mode === "car" || this.mode === "cart" ? 2.7 : 2.25, 0);
+    this.tag.position.set(0, this.veh === "bus" || this.veh === "fire" ? 4 : this.veh === "ambulance" || this.veh === "schoolvan" ? 3.3 : this.mode === "car" || this.mode === "cart" ? 2.7 : 2.25, 0);
     // A fresh swing restarts their golf animation.
     if (this.avatar && b.state !== this.lastState) {
       if (b.state === "golfhit") ((this.avatar.golfB = 0.9), this.avatar.trigger("golfhit"));

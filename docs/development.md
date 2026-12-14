@@ -64,6 +64,7 @@ check, as a guide for adding tests here.
 | Life simulation | City life, home routines, games and live ops run for simulated hours without errors |
 | Ride | Entering and leaving vehicles, parking and loaner cars |
 | Walkability | Walking the causeway, the footbridge and every hole; the fence blocks; ground under the cart; the library steps, hall, rotunda and stacks; the police station door |
+| Vehicles | Takeover targets on foot, Tab cycling, parked emergency units, swap candidates alongside; seat and eye placement rendered for every vehicle; friends see the right vehicle |
 | Golf | 18 Assist holes and manual shots; pond and fence; lip-outs; penalties; wind aim; cart routes between every pair of stops stay off the pond, bunkers and greens |
 | Multiplayer | Two `Friends` instances host, join, exchange state and chat, and leave |
 | Characters | His and her sculpts in every outfit, rendered with a software rasteriser for visual review |

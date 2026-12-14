@@ -42,13 +42,30 @@ Press **🎮 Ride the city** and choose how to travel: walk, car, bike, plane, b
 | Look around | Drag · first person: click to mouse-look, **Esc** to release |
 | Zoom | Scroll · pinch · **+ / −** |
 | Third ↔ first person (train: cab → window → aisle → chase) | **C** or **V** |
-| Get in / out of a vehicle | **E** or **F** |
+| Get in / out, or take over the marked vehicle | **E** or **F** |
+| Next vehicle in reach · siren · respray | **Tab** · **L** · **P** |
 | Switch vehicle | **B** |
 | Plane: throttle / climb / dive / bank | **W S** / **↑ Space** / **↓ X** / **A D** |
 | Emotes: wave, dance, sit, phone | **1 2 3 4** |
 | Pet trick · shoot hoops / play golf | **G** · **Q** |
 | Mute | **M** |
 | Leave the ride | **Esc** |
+
+### Taking over a vehicle
+
+1. Walk up to any vehicle on the road: a car, taxi, van, pickup, the school van, the city bus, a
+   delivery scooter or a patrol car. Ambulances, fire engines and police cars count too once
+   they're parked at an emergency.
+2. A blue ring and arrow mark the one you'd take. **Tab** (or ⇥ **Next**) picks another in reach.
+3. Press **E** (or 🚘 **Take over**). If it was moving, you keep its speed.
+
+**Swap on the move:** while driving, pull alongside another vehicle going about your speed. The
+marker turns amber; press **E** (or **Swap into**) to hop across. Your vehicle stays where it was,
+and you can walk back and get in later.
+
+In a police car, ambulance or fire engine, press **L** (🚨 **Siren**) for beacons and a siren;
+traffic ahead pulls over. **P** resprays the vehicle, **B** parks it and puts you back in your own
+car, and **E** (🚶 **Get out**) gets out. Vehicles you leave stay parked where you left them.
 
 **Buttons along the top:**
 - 📍 **Go to**: jump to home rooms, the museum (Dinosaur Hall, Treasury), the Grand Library

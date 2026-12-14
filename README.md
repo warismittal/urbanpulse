@@ -2,6 +2,12 @@
 
 **Live demo:** https://urbanpulse-snowy.vercel.app
 
+![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
+![React 19](https://img.shields.io/badge/React-19-149eca?logo=react)
+![three.js r186](https://img.shields.io/badge/three.js-r186-049ef4?logo=three.js)
+![Tailwind v4](https://img.shields.io/badge/Tailwind-v4-38bdf8?logo=tailwindcss)
+![Deployed on Vercel](https://img.shields.io/badge/deployed-Vercel-000?logo=vercel)
+
 UrbanPulse is a browser-based **digital twin of a smart city**. The home page is a full 3D city
 (three.js) with live traffic, emergencies, CCTV, air quality and citizen services on top, and
 behind it are analytics dashboards for traffic, emergencies, surveillance, environment and
@@ -91,8 +97,22 @@ official).
 
 **Drive**
 - Drive your own car: pick the model, paint, rims and wing.
-- Or **jump into any other car** in traffic or parked (press **E** next to it). Cars you leave stay
-  parked where you left them.
+
+**Take over any vehicle** 🚘
+- Walk up to anything on the road and press **E**: hatchbacks to sports cars, taxis, pickups, the
+  branded vans, the school van, the **city bus**, a Grabito **delivery scooter**, patrol cars, and
+  ambulances, fire engines and police cars parked at an emergency.
+- A ring and a bobbing arrow mark the vehicle you'd take. **Tab** picks the next one in reach.
+- **Jump in on the move:** catch a car rolling past and you keep its speed.
+- **Swap on the move:** drive alongside another vehicle at about the same speed and press **E** to
+  hop across (amber marker). Yours is left where it was.
+- Every vehicle drives like itself: a bus is slow and wide, a sports car is quick, a scooter leans.
+- **Views fitted to each vehicle:** your driver sits in the right seat, first person looks out of
+  the right windscreen, and the chase camera pulls back and up for the bus and fire engine.
+- **Siren (L)** on police cars, ambulances and fire engines: beacons flash and traffic ahead pulls
+  over for you.
+- **P** resprays it. **B** leaves it parked and puts you back in your own car beside it.
+- Friends see the vehicle you took, with you at the wheel and its beacons flashing.
 
 **Fly**
 - A light aircraft with a **real cockpit view**: an instrument panel with live airspeed,
@@ -272,7 +292,8 @@ outfits, and the choice is saved.
 | Look around | Drag (mouse or touch) · first person: click to mouse-look, **Esc** to release |
 | Zoom | Scroll wheel · pinch · **+ / −** |
 | Change view (third ↔ first person; train: cab → window → aisle → chase) | **C** or **V** |
-| Get in / out of a vehicle (your own or any other car) | **E** or **F** |
+| Get in / out, or take over the marked vehicle (in a vehicle: swap to the one alongside) | **E** or **F** |
+| Next vehicle in reach · siren (police, ambulance, fire) · respray | **Tab** · **L** · **P** |
 | Switch vehicle | **B** |
 | Plane: throttle / climb / dive / bank | **W S** / **↑ Space** / **↓ X** / **A D** |
 | Emotes: wave, dance, sit, phone | **1 2 3 4** |
@@ -357,6 +378,7 @@ lib/city3d/
   traffic3d.ts              traffic agents: IDM, path perception, junctions, signals, units, audit
   vehicles.ts               procedural vehicles and van liveries
   ride.ts                   walk / drive / fly / sail / train controller, cameras, collisions
+  takeover.ts               vehicle takeover: handling, seats, eyes and cameras per vehicle; beacons
   cockpit3d.ts              aircraft cockpit with live instruments
   coach3d.ts                walk-through train coach interior
   avatar3d.ts, sculpt3d.ts  sculpted character, poses, outfits
@@ -441,12 +463,14 @@ In-depth guides live in [`docs/`](docs/README.md):
 |---|---|
 | [User guide](docs/user-guide.md) | Using every part of UrbanPulse, role by role |
 | [Architecture](docs/architecture.md) | How the app fits together: routes, 3D engine, simulations, stores, auth |
+| [Vehicles](docs/vehicles.md) | Taking over vehicles: profiles, swaps on the move, sirens, cameras |
 | [Golf](docs/golf.md) | Course layout, ball physics and wind, Assist, cart routes and autopilot, adding a hole |
 | [Queries](docs/queries.md) | Data model, lifecycle, departments, connecting a real API |
 | [Multiplayer](docs/multiplayer.md) | Friends rooms: PeerJS, messages, what's shared |
 | [Characters](docs/characters.md) | The sculpted avatar, wardrobe, dresses, adding an outfit |
 | [Development](docs/development.md) | Setup, conventions, testing, storage keys, troubleshooting |
 | [Changelog](CHANGELOG.md) | What changed in each update |
+| [Contributing](.github/CONTRIBUTING.md) | Workflow, checks before a PR, issue and PR templates |
 
 ---
 

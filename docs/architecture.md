@@ -92,6 +92,9 @@ physics, cameras, entering vehicles, the wardrobe, golf and the friends link. Re
 state through getters (`hud`, `golfInfo`, `golfCartInfo`, `pick`…) and re-renders when it calls
 `onChange`.
 
+Taking over vehicles lives in `takeover.ts` (profiles, the drivable copy, beacons, the target
+marker) and in `Ride.scanTakeovers()` / `Ride.takeCar()`. See [vehicles.md](vehicles.md).
+
 ## The dashboards
 
 Each module page runs a simulation from `lib/sim/` (traffic, forecast, vision, emergency,
