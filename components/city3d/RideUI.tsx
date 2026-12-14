@@ -405,7 +405,12 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
               ["bedroom", "🛏️", "Bedroom", "First floor"],
               ["gym", "🏋️", "Home gym", "First floor"],
               ["museum", "🏛️", "Museum", "Lobby — walk the galleries"],
-              ["dino", "🦖", "Dinosaur Hall", "T. rex under the great dome"],
+              ["dino", "🦖", "Dinosaur Hall", "T. rex, Stegosaurus, Pteranodons"],
+              ["treasury", "💎", "Royal Treasury", "Crown jewels · the great diamond"],
+              ["library", "📚", "Grand Library", "Steps and the great doors"],
+              ["libraryRotunda", "🏛️", "Library Rotunda", "Reading room under the dome"],
+              ["libraryStacks", "📖", "Library stacks", "Rows of books, rolling ladders"],
+              ["police", "👮", "Police station", "Walk in · control room, lock-up"],
               ["museumWest", "🚪", "Museum west gate", "Walk in through the open doors"],
               ["golf", "⛳", "Golf links", "Hole 1 tee · Q to play"],
               ["golfCart", "🛺", "Golf cart", "By the clubhouse · E to drive"],
@@ -475,20 +480,7 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
       </div>
 
       {isWalk && ride.golfInfo ? <GolfPad ride={ride} /> : null}
-      {ride.golfCartInfo ? (
-        <div className="pointer-events-none absolute bottom-40 left-1/2 flex -translate-x-1/2 flex-wrap justify-center gap-2 md:bottom-36" role="region" aria-label="Golf cart">
-          {ride.golfCartInfo.auto ? (
-            <span className={cn(dark, "px-3 py-2 text-[13px] font-semibold")} aria-live="polite">🛺 Driving to your ball · {ride.golfCartInfo.toBall.toFixed(0)} m</span>
-          ) : (
-            <button className={cn(dark, "min-h-11 bg-sky-700/90 px-3 py-2 text-[13px] font-semibold active:scale-95")} onClick={() => ride.golfCartToBall()}>
-              🛺 Drive me to my ball (Q)
-            </button>
-          )}
-          <button className={cn(dark, "min-h-11 px-3 py-2 text-[13px] font-semibold active:scale-95")} onClick={() => ride.enterOrExit()}>
-            🚶 Get out (E)
-          </button>
-        </div>
-      ) : null}
+      {ride.golfCartInfo ? <CartPanel ride={ride} /> : null}
       {/* Touch controls (phones and tablets). */}
       {isWalk && !ride.golfInfo ? (
         <div className="absolute bottom-40 left-1/2 flex -translate-x-1/2 gap-2 md:bottom-36">
@@ -639,6 +631,7 @@ function FriendsPanel({ ride, onClose }: { ride: Ride; onClose: () => void }) {
 function GolfPad({ ride }: { ride: Ride }) {
   const g = ride.golfInfo;
   const [invited, setInvited] = useState("");
+  const [showMap, setShowMap] = useState(false);
   if (!g) return null;
   const t = ride.touch;
   const btn = cn(dark, "min-h-11 px-3 py-2 text-[13px] font-semibold active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white");
@@ -671,6 +664,12 @@ function GolfPad({ ride }: { ride: Ride }) {
           ))}
           <span className="rounded-md bg-white/10 px-1.5 py-0.5">Σ {g.total}{g.best !== null ? ` · best ${g.best}` : ""}</span>
         </span>
+        <WindBadge wind={g.wind} />
+        {g.stats ? (
+          <span className="w-full text-[12px] text-white/80">
+            Last shot · {g.stats.club} {Math.round(g.stats.power * 100)}%{g.stats.carry > 0 ? ` · carry ${g.stats.carry.toFixed(0)} m` : ""} · total {g.stats.total.toFixed(g.stats.total < 10 ? 1 : 0)} m · {g.stats.lie} · {g.stats.left < 1 ? `${Math.round(g.stats.left * 100)} cm` : `${g.stats.left.toFixed(0)} m`} left
+          </span>
+        ) : null}
         {g.note ? <span className="w-full text-[13px] font-semibold text-lime-200">{g.note}</span> : null}
       </div>
       {g.addressing ? (
@@ -710,6 +709,12 @@ function GolfPad({ ride }: { ride: Ride }) {
           <button className={cn(btn, "bg-sky-700/90")} onClick={() => ride.golfRideCart()}>
             🛺 Ride the cart to my ball (Y)
           </button>
+          <button className={btn} aria-pressed={g.flyover} onClick={() => ride.golfFlyover()}>
+            👁 {g.flyover ? "Stop flyover" : "Hole flyover"} (O)
+          </button>
+          <button className={btn} aria-expanded={showMap} onClick={() => setShowMap(!showMap)}>
+            🗺 {showMap ? "Hide map" : "Course map"}
+          </button>
           <button className={btn} onClick={() => ride.golfCallCart()}>
             📣 Call the cart (T)
           </button>
@@ -722,6 +727,122 @@ function GolfPad({ ride }: { ride: Ride }) {
         </div>
       )}
       {invited ? <div className={cn(dark, "max-w-full break-all px-3 py-1.5 text-[11.5px]")}>{invited}</div> : null}
+      {showMap && !g.addressing ? <CourseMap ride={ride} hint="Tap anywhere on the course — the cart picks you up and drives you there" /> : null}
+    </div>
+  );
+}
+
+/** Wind for the shot: an arrow (up = with you, down = in your face) and a plain-words reading. */
+function WindBadge({ wind }: { wind: { speed: number; along: number; cross: number } }) {
+  if (wind.speed < 0.3) return <span className="rounded-md bg-white/10 px-1.5 py-0.5">💨 calm</span>;
+  const deg = (Math.atan2(wind.cross, wind.along) * 180) / Math.PI;
+  const words = [Math.abs(wind.along) > 0.6 ? (wind.along > 0 ? "helping" : "into you") : "", Math.abs(wind.cross) > 0.6 ? (wind.cross > 0 ? "left → right" : "right → left") : ""].filter(Boolean).join(", ");
+  return (
+    <span className="flex items-center gap-1 rounded-md bg-white/10 px-1.5 py-0.5" aria-label={`Wind ${wind.speed.toFixed(1)} metres per second, ${words}`}>
+      <span aria-hidden className="inline-block text-sky-300" style={{ transform: `rotate(${deg}deg)` }}>
+        ↑
+      </span>
+      {wind.speed.toFixed(1)} m/s <span className="text-white/60">{words}</span>
+    </span>
+  );
+}
+
+/**
+ * Top-down course map: the three holes, your ball, the cart, you, friends on the course and
+ * the cart's destination. Tap a spot to drive there.
+ */
+function CourseMap({ ride, hint }: { ride: Ride; hint: string }) {
+  const m = ride.golfMap;
+  if (!m) return null;
+  const { x0, x1, z0, z1 } = m.links, W = x1 - x0, H = z1 - z0;
+  const tap = (e: React.MouseEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    ride.golfCartTo({ x: x0 + ((e.clientX - r.left) / r.width) * W, z: z0 + ((e.clientY - r.top) / r.height) * H });
+  };
+  const P = (p: { x: number; z: number }) => ({ cx: p.x - x0, cy: p.z - z0 });
+  const windDeg = (Math.atan2(m.wind.z, m.wind.x) * 180) / Math.PI;
+  return (
+    <div className={cn(dark, "w-full p-2")}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full cursor-crosshair rounded-xl" onClick={tap} role="img" aria-label="Course map. Tap to drive the cart there.">
+        <rect width={W} height={H} fill="#3d6b35" rx={3} />
+        {m.holes.map((h) => (
+          <g key={h.n} opacity={h.n === m.hole ? 1 : 0.6}>
+            <line x1={h.tee.x - x0} y1={h.tee.z - z0} x2={h.green.x - x0} y2={h.green.z - z0} stroke="#8fc46f" strokeWidth={9} strokeLinecap="round" />
+            <circle {...P(h.green)} r={h.green.r} fill="#a8dc86" />
+            <rect x={h.tee.x - x0 - 2} y={h.tee.z - z0 - 2} width={4} height={4} fill="#d9e8c7" />
+            <text x={h.tee.x - x0} y={h.tee.z - z0 + 7} fontSize={5} fill="white" textAnchor="middle">
+              {h.n}
+            </text>
+            <line x1={h.cup.x - x0} y1={h.cup.z - z0} x2={h.cup.x - x0} y2={h.cup.z - z0 - 6} stroke="white" strokeWidth={0.6} />
+            <path d={`M${h.cup.x - x0} ${h.cup.z - z0 - 6} l4 1.2 l-4 1.2z`} fill="#e0352b" />
+          </g>
+        ))}
+        {m.dest ? (
+          <>
+            <line x1={m.cart.x - x0} y1={m.cart.z - z0} x2={m.dest.x - x0} y2={m.dest.z - z0} stroke="#5ad1ff" strokeWidth={0.8} strokeDasharray="2 1.5" />
+            <circle {...P(m.dest)} r={2.6} fill="none" stroke="#5ad1ff" strokeWidth={1} />
+          </>
+        ) : null}
+        {m.friends.map((f, i) => (
+          <circle key={i} {...P(f)} r={1.8} fill="#f6a5d0" stroke="white" strokeWidth={0.4}>
+            <title>{f.name}</title>
+          </circle>
+        ))}
+        <circle {...P(m.ball)} r={1.6} fill="white" stroke="black" strokeWidth={0.4} />
+        <rect x={m.cart.x - x0 - 2} y={m.cart.z - z0 - 1.3} width={4} height={2.6} rx={0.6} fill="#f4f4f0" stroke="#2f5d3a" strokeWidth={0.5} />
+        <circle {...P(m.me)} r={1.7} fill="#ffcc33" stroke="black" strokeWidth={0.4} />
+        <g transform={`translate(${W - 9} 9) rotate(${windDeg})`}>
+          <circle r={6} fill="black" opacity={0.35} />
+          <path d="M-4 0 H3 M1 -2 L4 0 L1 2" stroke="#9be0ff" strokeWidth={1} fill="none" />
+        </g>
+      </svg>
+      <p className="mt-1 text-[11px] text-white/70">{hint} · ⚪ ball · 🟡 you · ▭ cart{m.friends.length ? " · 🩷 friends" : ""}</p>
+    </div>
+  );
+}
+
+/** In the golf cart: where to go (ball, tees, greens, clubhouse…), pace, cinematic camera and the map. */
+function CartPanel({ ride }: { ride: Ride }) {
+  const c = ride.golfCartInfo;
+  const [open, setOpen] = useState(false);
+  if (!c) return null;
+  const btn = cn(dark, "min-h-11 px-3 py-2 text-[13px] font-semibold active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white");
+  return (
+    <div className="pointer-events-none absolute bottom-40 left-1/2 flex w-[min(96vw,480px)] -translate-x-1/2 flex-col items-center gap-2 md:bottom-36" role="region" aria-label="Golf cart">
+      {c.auto ? (
+        <span className={cn(dark, "px-3 py-2 text-[13px] font-semibold")} aria-live="polite">
+          🛺 Driving to {c.dest} · {c.toDest.toFixed(0)} m · steer or brake to take over
+        </span>
+      ) : null}
+      <div className="pointer-events-auto flex flex-wrap justify-center gap-2">
+        <button className={cn(btn, "bg-sky-700/90")} onClick={() => ride.golfCartToBall()}>
+          ⚪ To my ball (Q)
+        </button>
+        <button className={btn} aria-expanded={open} onClick={() => setOpen(!open)}>
+          🧭 {open ? "Close" : "Choose where"}
+        </button>
+        <button className={btn} onClick={() => ride.setCartSpeed(c.speed === "relaxed" ? "normal" : c.speed === "normal" ? "fast" : "relaxed")} aria-label={`Pace: ${c.speed}. Change pace`}>
+          {c.speed === "relaxed" ? "🐢 Relaxed" : c.speed === "fast" ? "🐇 Fast" : "🚶 Normal"} (X)
+        </button>
+        <button className={btn} aria-pressed={c.cine} onClick={() => ride.toggleCartCine()}>
+          🎬 {c.cine ? "Cinematic on" : "Cinematic"} (N)
+        </button>
+        <button className={btn} onClick={() => ride.enterOrExit()}>
+          🚶 Get out (E)
+        </button>
+      </div>
+      {open ? (
+        <>
+          <div className={cn(dark, "grid w-full grid-cols-3 gap-1.5 p-2")}>
+            {c.spots.map((s) => (
+              <button key={s.id} className="min-h-10 rounded-xl bg-white/10 px-2 py-1.5 text-[12px] font-semibold hover:bg-white/20 active:scale-95" onClick={() => ride.golfCartTo(s.id)}>
+                {s.icon} {s.label}
+              </button>
+            ))}
+          </div>
+          <CourseMap ride={ride} hint="Tap the map to drive anywhere on the course · 1–3 = hole tees" />
+        </>
+      ) : null}
     </div>
   );
 }

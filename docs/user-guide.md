@@ -1,0 +1,181 @@
+# User guide
+
+**Live demo:** https://urbanpulse-snowy.vercel.app
+
+## 1. Signing in
+
+Open the site and sign in at `/auth/login`. Pick the role you want to see the city as. Every demo
+account uses the password `demo1234`.
+
+| Role | Email | Opens |
+|---|---|---|
+| City Commissioner | commissioner@urbanpulse.gov.in | Everything |
+| Traffic Police | traffic@urbanpulse.gov.in | 3D city, dashboard, traffic, surveillance |
+| Emergency Operations | eoc@urbanpulse.gov.in | 3D city, dashboard, emergency, traffic, surveillance |
+| Environment Officer | pcb@urbanpulse.gov.in | 3D city, dashboard, environment |
+| Hospital & Ambulance | hospital@urbanpulse.gov.in | 3D city, emergency, environment |
+| Citizen | citizen@urbanpulse.in, or register | 3D city, citizen app |
+
+Every role can also open **Queries**.
+
+**Everywhere:**
+- **Ctrl/⌘ + K** opens the command palette (jump to any page or place).
+- **SOS** raises an emergency alert.
+- 🔔 shows the latest city alerts.
+- The sun/moon button switches light and dark themes.
+
+## 2. The 3D city (`/`)
+
+- **Look around:** drag to orbit, right-drag to pan, scroll or pinch to zoom.
+- **Panel tabs** switch layers: City, Live, Traffic, Emergency, CCTV, Air and Citizen.
+- **Time of day:** set sunrise, noon, sunset or night from the command palette.
+- **Places:** open the command palette (**Ctrl/⌘ + K**) and pick a place, such as the Grand Library, to fly there.
+
+## 3. Ride the city
+
+Press **🎮 Ride the city** and choose how to travel: walk, car, bike, plane, boat or train.
+
+| Action | Keys / touch |
+|---|---|
+| Move | **W A S D** / arrows · on-screen pad |
+| Run mode / sprint | **R** / **Shift** |
+| Look around | Drag · first person: click to mouse-look, **Esc** to release |
+| Zoom | Scroll · pinch · **+ / −** |
+| Third ↔ first person (train: cab → window → aisle → chase) | **C** or **V** |
+| Get in / out of a vehicle | **E** or **F** |
+| Switch vehicle | **B** |
+| Plane: throttle / climb / dive / bank | **W S** / **↑ Space** / **↓ X** / **A D** |
+| Emotes: wave, dance, sit, phone | **1 2 3 4** |
+| Pet trick · shoot hoops / play golf | **G** · **Q** |
+| Mute | **M** |
+| Leave the ride | **Esc** |
+
+**Buttons along the top:**
+- 📍 **Go to**: jump to home rooms, the museum (Dinosaur Hall, Treasury), the Grand Library
+  (steps, rotunda, stacks), the police station, the golf links and more.
+- 🏠 **Home**: the palace services (gate, lights, AC, helicopter) and CCTV.
+- 👕 **Wardrobe**: outfits and character.
+- 👥 **Friends**: play together (section 5).
+
+### Your character
+
+In 👕 **Wardrobe → Character**, choose **👦 Waris** or **👧 Her**.
+
+- **Waris:** hoodies, bomber jackets, a gym look, jeans and sneakers; a quiff or curly hair; an
+  optional beard.
+- **Her:** eight dresses and frocks (rose frock, yellow sundress, polka-dot frock, lilac skater
+  dress, white summer dress, red evening dress, mint floral frock, little black dress), or any of
+  the tops with jeans. Ballet flats or sneakers. Long hair or a ponytail.
+- Each character keeps its own outfit, and both can do everything: walk, drive, fly, golf and
+  emote.
+
+The name chip next to **Ride the city** sets the name friends see. It starts as your account name.
+
+## 4. Golf at Waris Golf Links
+
+**Getting there:**
+- 📍 **Go to → Golf links** puts you on the first tee.
+- Or drive along the causeway from the end of Forest Road to the main gate.
+- Or walk through the forest and over the footbridge to the side gate.
+
+**Playing the easy way (Assist, on by default):**
+1. Press **Enter** or tap 🎯 **Auto shot**. You walk to the ball, line up, and swing with the club
+   and power that finish closest to the pin.
+2. Watch the ball, then repeat until it drops.
+
+**Playing it yourself:**
+1. **Q** walks you to your ball and lines you up.
+2. **A / D** aim. The dotted guide shows where the ball will land.
+3. **W / S** change club: driver, 7-iron, wedge or putter.
+4. **Hold Space** (or the Swing button). The longer you hold, the more power; the white mark on
+   the meter shows the power Assist would use. Let go to swing.
+5. Turn Assist off on the golf pad if you want no hints at all.
+
+**Reading the hole:**
+- 💨 **Wind** changes every hole. The arrow on the golf pad points the way it blows (up = with
+  you, down = into you), with its speed and plain words such as "into you, left → right".
+  Assist allows for it; playing yourself, aim off into a crosswind and club up into a headwind.
+- 👁 **Hole flyover** (**O**): the camera glides from the tee to the green and back to you.
+- After each shot the pad shows **carry, total distance, the lie and what's left to the pin**.
+- 🗺 **Course map**: the holes, your ball, you, the cart and friends. Tap anywhere to be driven
+  there.
+
+**The golf cart:**
+- 🛺 **Ride the cart to my ball** (**Y**): the cart comes to you, you get in, and it drives you
+  to your ball. Steer or brake at any time to take over.
+- In the cart:
+  - **Q** / ⚪ **To my ball**.
+  - 🧭 **Choose where**: any hole's tee or green, the clubhouse, the main gate or the forest
+    footbridge, or tap a point on the map. **1 2 3** go straight to the hole tees.
+  - The cart keeps off the pond, bunkers and greens. A blue dotted line and beacon show its route.
+  - **X** changes the pace: 🐢 relaxed, 🚶 normal, 🐇 fast.
+  - **N** 🎬 **Cinematic**: a slow, low orbiting camera while you ride.
+  - Caddie Meera rides in the passenger seat, and the headlights come on at night.
+- 📣 **Call the cart** (**T**) just brings it to you. **E** gets in or out.
+
+**Rules:**
+- A ball over the fence or in the pond costs a stroke.
+- Low shots bounce back off the fence.
+- Putts that arrive too fast lip out.
+
+The scorecard on the golf pad shows each hole against par, your total and your best round.
+
+## 5. Playing with friends
+
+1. While riding, open 👥 **Friends** → **Create a room**.
+2. Share the link:
+   - **Copy link** or 📤 **Share**: `/?join=CODE`.
+   - ⛳ **Golf invite**, or 👥 **Invite a friend** on the golf pad: `/?join=CODE&at=golf`, which drops
+     your friend on the first tee.
+3. Your friend opens it and taps **Join & ride**.
+
+You see each other's characters with name tags, in cars and golf carts. Chat appears as bubbles
+over heads. On the course you see each other's ball (pink marker) and score.
+
+Some strict networks (offices, campuses) block peer-to-peer connections. If joining fails, try
+mobile data.
+
+## 6. Queries
+
+A query is a question or request for a city department, answered in a conversation.
+
+### As a resident (Citizen account)
+
+1. Open **Queries** in the top bar (or **Raise a query** in the Citizen app).
+2. **New query**:
+   - **Department:** choose one, or leave it on **Auto** to have it suggested from your words.
+   - **Subject** and **Details** (required).
+   - **Where** and **Phone or email** (optional).
+   - **Priority:** low, normal or urgent.
+3. While you type, **Might already be answered** shows matching answers. Check it first.
+4. Press **Raise query**. You get a reference such as `QRY-4821` and a reply deadline.
+5. Follow it under **My queries**. New replies show a badge in the top bar. Reply to add detail
+   (this reopens an answered query). When you're happy, rate the answer to close it.
+
+If someone is in danger, call **112** (or **108** for an ambulance). Don't wait for a reply.
+
+### As an officer
+
+- **Queries** opens your department's inbox. The Commissioner sees every department.
+- Filter by status (**Waiting** shows open and in progress), department or search.
+- Urgent and unread queries come first. Overdue queries are flagged.
+- Open a query to:
+  - **Send answer** (marks it answered);
+  - **Reply & keep in progress**;
+  - **Mark in progress** or **Close**;
+  - forward it to another department (Commissioner only).
+
+Queries are saved in this browser. To try both sides, sign in as a citizen in one tab and an
+officer in another (for example `traffic@urbanpulse.gov.in`). Changes appear live in both.
+
+## 7. The analytics modules
+
+| Page | Use it to |
+|---|---|
+| `/overview` | See city KPIs, the live traffic map and alerts; jump to any module |
+| `/traffic` | Compare adaptive and fixed signals, watch congestion detection, forecast 10–15 min ahead, pre-empt for ambulances |
+| `/emergency` | Run fire, flood, accident, gas leak, earthquake and evacuation scenarios; dispatch units; broadcast |
+| `/surveillance` | Watch seven analytics cameras and escalate events |
+| `/environment` | Check AQI, PM2.5/PM10, noise, heat and green cover, and the AQI forecast |
+| `/citizen` | Report issues, track complaints, see air and traffic near home, nearby services, buses and alerts |
+| `/queries` | Raise and answer queries |

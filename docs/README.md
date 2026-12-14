@@ -1,0 +1,28 @@
+# UrbanPulse documentation
+
+**Live demo:** https://urbanpulse-snowy.vercel.app
+
+These guides go deeper than the [project README](../README.md). Start with the user guide if
+you want to use UrbanPulse, or with the architecture guide if you want to change it.
+
+| Guide | For | What's in it |
+|---|---|---|
+| [User guide](user-guide.md) | Everyone | Signing in, the 3D city, riding, golf, friends, queries, the dashboards |
+| [Architecture](architecture.md) | Developers | Routes, the 3D engine and its layers, simulations, stores, auth, data flow |
+| [Golf](golf.md) | Developers | Course layout, ball physics, Assist, swing timing, cart autopilot, adding a hole |
+| [Queries](queries.md) | Developers | Data model, lifecycle, departments, routing, connecting a real API |
+| [Multiplayer](multiplayer.md) | Developers | Friends rooms over PeerJS: messages, shared state, limits |
+| [Characters](characters.md) | Developers | Sculpted avatars, poses, wardrobe, dresses, adding an outfit |
+| [Development](development.md) | Developers | Setup, conventions, testing, storage keys, deploying, troubleshooting |
+| [Changelog](../CHANGELOG.md) | Everyone | What changed in each update |
+
+## At a glance
+
+- **Front end only.** Next.js 16 + React 19 + three.js r186. There is no backend: everything is
+  simulated in the browser and saved in `localStorage`.
+- **Two halves.** The 3D digital twin at `/`, and the analytics modules (`/overview`, `/traffic`,
+  `/emergency`, `/surveillance`, `/environment`, `/citizen`, `/queries`).
+- **Roles.** Each sign-in role (Commissioner, Traffic, Emergency, Environment, Hospital, Citizen)
+  sees only its own areas.
+- **Play mode.** *Ride the city* lets you walk, drive, fly, sail, ride the train, play golf and
+  invite friends.

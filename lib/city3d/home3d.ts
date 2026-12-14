@@ -1141,6 +1141,110 @@ export class Home {
       c.fillText("NO GAIN", w / 2, h * 0.88);
     }, 256, 192, 1.2, 0.9, px1 - 0.24, FL1 + 2.0, gz, -Math.PI / 2);
     this.acUnit(L1, gx0 + 2, FL1 + 3.2, pz1 - 0.3, Math.PI);
+    this.gymKit(gx0, CZ, FL1);
+  }
+
+  /**
+   * The rest of the home gym: a power rack with a loaded barbell and plates, a cable
+   * crossover, a rowing machine, an exercise bike, a punching bag, kettlebells,
+   * medicine balls, a Swiss ball, a yoga mat, a pull-up bar, a wall TV and a water cooler.
+   * Positions are from the room's west edge (a) and the house centreline (b).
+   */
+  private gymKit(gx0: number, CZ: number, FL1: number) {
+    const L1: Level = "L1";
+    const X = (a: number) => gx0 + a, Z = (b: number) => CZ + b, Y = (h: number) => FL1 + h;
+    const steel = "#3a3d42", chrome = "#c9ccd0", black = "#16171a", red = "#c3262d", yellow = "#f2c230";
+    const cylX = (mat: "metal" | "dark" | "fabric", r: number, len: number, a: number, h: number, b: number, c: string, seg = 20) => this.add(L1, mat, tint(at(new THREE.CylinderGeometry(r, r, len, seg).rotateZ(Math.PI / 2), X(a), Y(h), Z(b)), c));
+    const cylZ = (mat: "metal" | "dark" | "fabric", r: number, len: number, a: number, h: number, b: number, c: string, seg = 20) => this.add(L1, mat, tint(at(new THREE.CylinderGeometry(r, r, len, seg).rotateX(Math.PI / 2), X(a), Y(h), Z(b)), c));
+    // Power rack on a lifting platform, barbell racked on the J-hooks, plates on both ends.
+    this.bb(L1, "wood", X(4.45), X(6.05), Y(0.02), Y(0.06), Z(8.5), Z(10.7), "#8a6a45");
+    this.bb(L1, "fabric", X(4.45), X(6.05), Y(0.06), Y(0.07), Z(9.1), Z(10.1), black);
+    for (const a of [4.8, 5.9]) for (const b of [8.95, 10.25]) this.bx(L1, "metal", 0.08, 2.35, 0.08, X(a), Y(1.24), Z(b), steel);
+    for (const a of [4.8, 5.9]) this.bx(L1, "metal", 0.08, 0.08, 1.38, X(a), Y(2.38), Z(9.6), steel);
+    for (const b of [8.95, 10.25]) this.bx(L1, "metal", 1.18, 0.08, 0.08, X(5.35), Y(2.38), Z(b), steel);
+    this.bx(L1, "metal", 1.25, 0.05, 0.05, X(5.35), Y(2.3), Z(9.6), chrome); // pull-up handle on top
+    for (const b of [8.95, 10.25]) this.bx(L1, "metal", 0.14, 0.06, 0.12, X(4.72), Y(1.32), Z(b), red); // J-hooks
+    cylZ("metal", 0.016, 2.2, 4.72, 1.4, 9.6, chrome, 12); // the bar
+    for (const s of [-1, 1]) {
+      cylZ("metal", 0.026, 0.42, 4.72, 1.4, 9.6 + s * 0.88, chrome, 12); // sleeves
+      cylZ("dark", 0.225, 0.05, 4.72, 1.4, 9.6 + s * 0.72, red); // 25 kg
+      cylZ("dark", 0.225, 0.045, 4.72, 1.4, 9.6 + s * 0.77, "#1f5fbf"); // 20 kg
+      cylZ("dark", 0.16, 0.035, 4.72, 1.4, 9.6 + s * 0.815, yellow); // 15 kg
+      cylZ("metal", 0.04, 0.04, 4.72, 1.4, 9.6 + s * 0.85, chrome, 12); // collar
+    }
+    // Spare plates leaning on the platform; a plate tree.
+    for (let k = 0; k < 3; k++) this.add(L1, "dark", tint(at(new THREE.CylinderGeometry(0.225 - k * 0.03, 0.225 - k * 0.03, 0.05, 20).rotateZ(Math.PI / 2).rotateZ(-0.2), X(4.25 - k * 0.06), Y(0.24), Z(10.95)), [red, "#1f5fbf", yellow][k]));
+    this.cy(L1, "metal", 0.03, 0.03, 1.2, X(3.9), Y(0.6), Z(8.85), steel, 10);
+    this.cy(L1, "metal", 0.25, 0.25, 0.04, X(3.9), Y(0.02), Z(8.85), steel, 20);
+    for (let k = 0; k < 4; k++) cylX("dark", 0.2 - k * 0.025, 0.04, 3.9 + (k % 2 ? 0.07 : -0.07), 0.4 + k * 0.25, 8.85, [black, "#1f5fbf", red, black][k]);
+    // Cable crossover along the mirror wall: two towers with weight stacks, a top beam, pulleys, handles.
+    for (const a of [3.95, 5.85]) {
+      this.bx(L1, "metal", 0.36, 2.3, 0.42, X(a), Y(1.15), Z(4.15), steel);
+      this.bx(L1, "dark", 0.2, 0.9, 0.12, X(a), Y(0.55), Z(4.4), black); // stack
+      for (let k = 0; k < 8; k++) this.bx(L1, "metal", 0.21, 0.01, 0.13, X(a), Y(0.15 + k * 0.11), Z(4.4), chrome);
+      this.cy(L1, "metal", 0.06, 0.06, 0.05, X(a), Y(2.0), Z(4.42), chrome, 14);
+      this.bx(L1, "metal", 0.01, 1.55, 0.01, X(a + (a < 5 ? 0.2 : -0.2)), Y(1.25), Z(4.45), black); // cable
+      this.bx(L1, "metal", 0.16, 0.04, 0.04, X(a + (a < 5 ? 0.2 : -0.2)), Y(0.47), Z(4.45), yellow); // handle
+    }
+    this.bx(L1, "metal", 2.0, 0.12, 0.12, X(4.9), Y(2.36), Z(4.15), steel);
+    // Rowing machine: rail, sliding seat, flywheel housing, footrests, handle.
+    this.bx(L1, "metal", 2.3, 0.06, 0.14, X(1.7), Y(0.22), Z(9.6), chrome);
+    for (const a of [0.7, 2.75]) this.bx(L1, "metal", 0.08, 0.2, 0.34, X(a), Y(0.1), Z(9.6), steel);
+    this.bx(L1, "fabric", 0.34, 0.06, 0.28, X(2.0), Y(0.29), Z(9.6), black);
+    cylZ("dark", 0.26, 0.2, 0.62, 0.38, 9.6, black, 24);
+    cylZ("metal", 0.08, 0.22, 0.62, 0.38, 9.6, chrome, 14);
+    for (const s of [-1, 1]) this.bx(L1, "dark", 0.18, 0.04, 0.12, X(1.05), Y(0.24), Z(9.6 + s * 0.1), black);
+    this.bx(L1, "metal", 0.04, 0.04, 0.5, X(1.2), Y(0.45), Z(9.6), steel);
+    // Exercise bike: frame, flywheel, seat, bars and a little console.
+    {
+      const a = 1.05, b = 10.95;
+      this.bx(L1, "metal", 0.9, 0.06, 0.4, X(a), Y(0.03), Z(b), steel);
+      cylZ("dark", 0.24, 0.07, a - 0.32, 0.32, b, "#2b2d30", 24);
+      this.add(L1, "metal", tint(at(new THREE.BoxGeometry(0.07, 0.95, 0.07).rotateZ(0.35), X(a + 0.05), Y(0.5), Z(b)), steel));
+      this.add(L1, "metal", tint(at(new THREE.BoxGeometry(0.07, 0.95, 0.07).rotateZ(-0.3), X(a - 0.2), Y(0.55), Z(b)), steel));
+      this.bx(L1, "fabric", 0.28, 0.07, 0.2, X(a + 0.22), Y(0.98), Z(b), black);
+      this.bx(L1, "metal", 0.05, 0.05, 0.52, X(a - 0.36), Y(1.1), Z(b), steel);
+      this.bx(L1, "glow", 0.12, 0.08, 0.02, X(a - 0.36), Y(1.18), Z(b - 0.02), "#2fa3ff");
+    }
+    // Punching bag on a chain from the ceiling.
+    this.cy(L1, "fabric", 0.18, 0.18, 1.0, X(1.3), Y(1.45), Z(5.7), red, 20);
+    this.sp(L1, "fabric", 0.18, X(1.3), Y(1.95), Z(5.7), red, 1, 0.3, 1, 16);
+    this.sp(L1, "fabric", 0.18, X(1.3), Y(0.95), Z(5.7), red, 1, 0.3, 1, 16);
+    this.cy(L1, "metal", 0.012, 0.012, 1.3, X(1.3), Y(2.65), Z(5.7), chrome, 6);
+    this.bx(L1, "metal", 0.4, 0.06, 0.06, X(1.3), Y(3.3), Z(5.7), steel);
+    // Kettlebells and medicine balls along the back wall.
+    for (let k = 0; k < 6; k++) {
+      const a = 0.4 + k * 0.36, r = 0.09 + k * 0.012;
+      this.sp(L1, "dark", r, X(a), Y(r * 0.95), Z(11.45), [black, black, "#1f5fbf", yellow, red, black][k], 1, 0.95, 1, 14);
+      this.add(L1, "metal", tint(at(new THREE.TorusGeometry(r * 0.55, 0.018, 6, 14, Math.PI), X(a), Y(r * 1.7), Z(11.45)), black));
+    }
+    for (let k = 0; k < 3; k++) this.sp(L1, "fabric", 0.16, X(2.95 + k * 0.05), Y(0.16 + k * 0.3), Z(11.0), ["#3f7f33", "#1f5fbf", red][k], 1, 1, 1, 16);
+    this.sp(L1, "fabric", 0.32, X(3.0), Y(0.33), Z(6.3), "#2fa3ff", 1, 1, 1, 20); // Swiss ball
+    this.bb(L1, "fabric", X(0.35), X(1.0), Y(0.02), Y(0.03), Z(4.1), Z(5.0), "#7d4fa3"); // yoga mat
+    for (let k = 0; k < 3; k++) cylZ("fabric", 0.07, 0.62, 0.45, 0.07 + k * 0.14, 6.6, ["#2fa3a0", "#ff7a2f", "#7d4fa3"][k], 14); // rolled mats
+    // Pull-up bar on the east wall; wall TV playing a workout; a water cooler.
+    for (const b of [5.7, 6.9]) this.bx(L1, "metal", 0.4, 0.06, 0.06, X(5.9), Y(2.25), Z(b), steel);
+    cylZ("metal", 0.02, 1.3, 5.72, 2.25, 6.3, chrome, 10);
+    this.pic(L1, (c, w, h) => {
+      const g = c.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, "#0d2238");
+      g.addColorStop(1, "#1d5c8c");
+      c.fillStyle = g;
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = "#f2c230";
+      c.font = `900 ${h * 0.16}px ${F_SANS}`;
+      c.fillText("HIIT · ROUND 3", w * 0.06, h * 0.22);
+      c.fillStyle = "#ffffff";
+      c.font = `800 ${h * 0.34}px ${F_SANS}`;
+      c.fillText("00:45", w * 0.06, h * 0.62);
+      c.font = `600 ${h * 0.11}px ${F_SANS}`;
+      c.fillText("burpees · squat jumps · plank", w * 0.06, h * 0.84);
+      c.fillStyle = "#c3262d";
+      c.fillRect(w * 0.06, h * 0.9, w * 0.62, h * 0.04);
+    }, 512, 288, 1.5, 0.85, X(6.06), Y(1.75), Z(8.9), -Math.PI / 2, 0.8);
+    this.bx(L1, "dark", 0.06, 0.9, 1.55, X(6.08), Y(1.75), Z(8.9), black);
+    this.cy(L1, "fabric", 0.15, 0.15, 0.95, X(0.3), Y(0.48), Z(8.75), "#eef2f4", 16);
+    this.cy(L1, "glow", 0.13, 0.13, 0.36, X(0.3), Y(1.14), Z(8.75), "#7fd2ff", 16);
   }
 
   private plant(lv: Level, x: number, y: number, z: number) {

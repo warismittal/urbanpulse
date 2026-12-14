@@ -15,6 +15,7 @@ import { Heritage, lanternLamp } from "./heritage3d";
 import { at, tint, type Part } from "./parts";
 import { buildVehicle, mergeParts } from "./vehicles";
 import { GolfLinks } from "./golf3d";
+import { GrandLibrary, LIBRARY } from "./library3d";
 
 export const NEWTOWN = { x0: 78, x1: 330, z0: -212, z1: -8, causeway: { x0: 43, z: -27.5 } };
 const EW = [-27.5, -75, -122, -169]; // east–west street centrelines (z)
@@ -39,6 +40,8 @@ export class NewTown {
   homeRect!: { x0: number; x1: number; z0: number; z1: number };
   /** Waris Golf Links (off the west coast, beside the forest; built here so it shares New Town's collision and update loop). */
   golf!: GolfLinks;
+  /** The Grand Library (library3d), south of New Town on its own square. */
+  library!: GrandLibrary;
   policeRect!: { x0: number; x1: number; z0: number; z1: number };
   heritage!: Heritage;
   /** Mall, hotels, school, playway, nursery, sports park, billboards. */
@@ -73,7 +76,9 @@ export class NewTown {
       B.add("m_white_trim", tint(at(g, (ax + bx) / 2, 1.15, (az + bz) / 2), "#fff"));
       for (let k = 0; k <= len; k += 2.5) B.box("m_white_trim", 0.08, 1.1, 0.08, ax + ((bx - ax) * k) / len, 0.6, az + ((bz - az) * k) / len);
     };
-    rail(x0 + 0.3, z0 + 0.3, x1 - 0.3, z0 + 0.3);
+    // South promenade: open where the fourth avenue runs on to the Grand Library.
+    rail(x0 + 0.3, z0 + 0.3, LIBRARY.avenueX - 8.5, z0 + 0.3);
+    rail(LIBRARY.avenueX + 8.5, z0 + 0.3, x1 - 0.3, z0 + 0.3);
     rail(x1 - 0.3, z0 + 0.3, x1 - 0.3, z1 - 0.3);
     rail(x1 - 0.3, z1 - 0.3, x0 + 0.3, z1 - 0.3);
     rail(x0 + 0.3, z1 - 0.3, x0 + 0.3, NEWTOWN.causeway.z + 8);
@@ -219,6 +224,10 @@ export class NewTown {
     this.golf = new GolfLinks();
     this.group.add(this.golf.group);
     this.meshes.push(...this.golf.meshes);
+    // The Grand Library on its square at the south end of the fourth avenue.
+    this.library = new GrandLibrary();
+    this.group.add(this.library.group);
+    this.meshes.push(...this.library.meshes);
 
     // Build one mesh per material, using the city's own (palette-driven) materials.
     for (const [name, parts] of B.parts) {
@@ -296,7 +305,8 @@ export class NewTown {
     this.home.update(t, night);
     const dt = this.lastT < 0 ? 0 : Math.min(0.25, Math.max(0, t - this.lastT));
     this.lastT = t;
-    this.golf.update(dt, t);
+    this.golf.update(dt, t, night);
+    this.library.update(dt, night);
   }
   private lastT = -1;
 }

@@ -23,7 +23,7 @@ import { Avatar, WARIS_GYM, WARIS_HOODIE, prewarmHero, type AvatarLook, type Ava
 import { supercar } from "./supercar";
 import { Cockpit } from "./cockpit3d";
 import { CoachInterior } from "./coach3d";
-import { CLUBS, HOLES } from "./golf3d";
+import { CLUBS, HOLES, LINKS } from "./golf3d";
 import { Friends } from "./net";
 
 /** New Town Museum (see heritage3d / museum3d): body, doors and galleries. */
@@ -876,6 +876,11 @@ export class Ride {
       if (k === "q" && this.mode === "walk") return this.shoot();
       if (k === "q" && this.mode === "car" && this.obj === this.golf.cart) return this.golfCartToBall();
       if (k === "y" && this.mode === "walk" && this.golfInfo) return this.golfRideCart();
+      const inCart = this.mode === "car" && this.obj === this.golf.cart;
+      if (inCart && ["1", "2", "3"].includes(k)) return this.golfCartTo(`tee${k}`);
+      if (inCart && k === "n") return this.toggleCartCine();
+      if (inCart && k === "x") return this.setCartSpeed(this.cartSpeed === "relaxed" ? "normal" : this.cartSpeed === "normal" ? "fast" : "relaxed");
+      if (k === "o" && this.mode === "walk" && this.golfInfo) return this.golfFlyover();
       if ((k === "enter" || k === "h") && this.mode === "walk" && this.golfInfo) return this.golfAuto();
       if (k === "t" && this.mode === "walk" && this.golfInfo) return this.golfCallCart();
       if (k === "p" && this.mode === "car") return this.repaint();
@@ -1248,7 +1253,34 @@ export class Ride {
   /** Driving the golf cart (and whether it's driving itself to the ball). */
   get golfCartInfo() {
     if (this.mode !== "car" || !this.life?.newtown?.golf || this.obj !== this.golf.cart) return null;
-    return { auto: this.cartAuto, toBall: Math.hypot(this.golf.bp.x - this.pos.x, this.golf.bp.z - this.pos.z), onCourse: this.golf.on(this.pos.x, this.pos.z) };
+    const D = this.cartDest, dest = D ? this.cartDestXZ() : null;
+    return {
+      auto: this.cartAuto,
+      toBall: Math.hypot(this.golf.bp.x - this.pos.x, this.golf.bp.z - this.pos.z),
+      onCourse: this.golf.on(this.pos.x, this.pos.z),
+      dest: D ? D.label : "",
+      toDest: dest ? Math.hypot(dest.x - this.pos.x, dest.z - this.pos.z) : 0,
+      speed: this.cartSpeed,
+      cine: this.cartCine,
+      spots: this.golf.spots(),
+    };
+  }
+  /** Course map for the tap-to-drive minimap: the holes, your ball, the cart, you and your friends. */
+  get golfMap() {
+    const g = this.golf;
+    if (!this.life?.newtown?.golf) return null;
+    const D = this.cartDest ? this.cartDestXZ() : null;
+    return {
+      links: { x0: LINKS.x0, x1: LINKS.x1, z0: LINKS.z0, z1: LINKS.z1 },
+      holes: HOLES.map((h) => ({ n: h.n, tee: h.tee, green: h.green, cup: h.cup })),
+      hole: g.current.n,
+      ball: { x: g.bp.x, z: g.bp.z },
+      cart: { x: g.cart.position.x, z: g.cart.position.z },
+      me: { x: this.pos.x, z: this.pos.z, yaw: this.yaw },
+      dest: D,
+      wind: g.wind,
+      friends: this.friends.active ? [...this.friends.players.values()].map((p) => ({ x: p.root.position.x, z: p.root.position.z, name: p.name })).filter((p) => g.on(p.x, p.z)) : [],
+    };
   }
   /** For the HUD and touch controls: are we on the course, addressing a ball, with what club / power. */
   get golfInfo() {
@@ -1273,6 +1305,13 @@ export class Ride {
       toBall: Math.hypot(g.bp.x - this.pos.x, g.bp.z - this.pos.z),
       swinging: !!this.golfSwing,
       note: g.noteT > 0 ? g.note : "",
+      wind: (() => {
+        // Relative to the line to the pin: along > 0 helps (tailwind), cross > 0 blows left-to-right.
+        const th = A ? A.aim : g.aimAtPin(), fx = Math.sin(th), fz = Math.cos(th);
+        return { speed: g.windSpeed, along: g.wind.x * fx + g.wind.z * fz, cross: -g.wind.x * Math.cos(th) + g.wind.z * Math.sin(th) };
+      })(),
+      stats: g.stats,
+      flyover: this.flyT >= 0,
     };
   }
   setGolfAssist(on: boolean) {
@@ -1297,7 +1336,7 @@ export class Ride {
     const A = this.golfAddr;
     if (!A) return;
     if (!CLUBS[A.club].putt || g.distToPin() > 9) A.club = g.suggestClub();
-    A.aim = g.aimAtPin();
+    A.aim = g.aimForWind(A.club);
     // A touch of human error, so even assisted shots aren't all identical.
     const power = THREE.MathUtils.clamp(g.autoPower(A.aim, A.club) * (1 + (Math.random() - 0.5) * 0.08), 0.03, 1);
     this.golfStartSwing(A.aim, power, A.club, 0.7);
@@ -1334,10 +1373,71 @@ export class Ride {
     const g = this.golf;
     if (this.mode !== "car" || this.obj !== g.cart) return;
     if (g.state === "holed") g.nextHole();
+    this.startCart({ label: "your ball", ball: true });
+  }
+  /**
+   * Drive the cart somewhere you choose: one of the course spots (a tee, a green, the clubhouse,
+   * the gate, the forest bridge) by id, or any point on the course (tap the minimap).
+   * If you're on foot it comes to you first and you hop in.
+   */
+  golfCartTo(target: string | { x: number; z: number }) {
+    const g = this.golf;
+    if (target === "ball") return this.mode === "car" && this.obj === g.cart ? this.golfCartToBall() : this.golfRideCart();
+    let D: { label: string; x: number; z: number } | null = null;
+    if (typeof target === "string") {
+      const s = g.spots().find((q) => q.id === target);
+      if (s) D = { label: s.label, x: s.x, z: s.z };
+    } else if (g.on(target.x, target.z)) D = { label: "your pin on the map", x: target.x, z: target.z };
+    if (!D) return;
+    if (!(this.mode === "car" && this.obj === g.cart)) {
+      if (this.mode !== "walk" || this.golfSwing) return;
+      this.golfAddr = null;
+      g.showAim(false);
+      if (!g.on(this.pos.x, this.pos.z)) {
+        this.hud.status = "Walk onto the course to call the cart";
+        return this.onChange?.();
+      }
+      this.golfCallCart();
+      const i = this.loaners.findIndex((l) => l.obj === g.cart);
+      if (i < 0) return;
+      this.takeCar({ loaner: i, label: "golf cart" });
+    }
+    this.startCart({ ...D, ball: false });
+  }
+  /** Autopilot pace: relaxed, normal or fast. */
+  setCartSpeed(s: "relaxed" | "normal" | "fast") {
+    this.cartSpeed = s;
+    this.hud.status = `🛺 Cart pace: ${s}`;
+    this.onChange?.();
+  }
+  /** Cinematic cart camera: a slow orbiting, low-angle shot while the autopilot drives. */
+  toggleCartCine() {
+    this.cartCine = !this.cartCine;
+    this.hud.status = this.cartCine ? "🎬 Cinematic cart camera on" : "🎬 Cinematic camera off";
+    this.onChange?.();
+  }
+  cartSpeed: "relaxed" | "normal" | "fast" = "normal";
+  cartCine = false;
+  private cartDest: { label: string; x?: number; z?: number; ball: boolean } | null = null;
+  private cartDestXZ() {
+    const D = this.cartDest!;
+    return D.ball ? { x: this.golf.bp.x, z: this.golf.bp.z } : { x: D.x!, z: D.z! };
+  }
+  /** Waypoints still to drive through (round the pond, bunkers and greens) before the destination. */
+  private cartVia: { x: number; z: number }[] = [];
+  private startCart(D: { label: string; x?: number; z?: number; ball: boolean }) {
+    this.cartDest = D;
+    const T = this.cartDestXZ();
+    this.cartVia = this.golf.route(this.pos, T).slice(0, -1);
     this.cartAuto = true;
     this.cartAutoT = this.cartStuckT = 0;
-    this.hud.status = "🛺 Driving you to your ball… (steer or brake to take over)";
+    this.hud.status = `🛺 Driving you to ${D.label}… (steer or brake to take over)`;
     this.onChange?.();
+  }
+  private stopCart() {
+    this.cartAuto = false;
+    this.cartAutoT = this.cartStuckT = 0;
+    this.golf.showRoute(null, null);
   }
   /** Cart autopilot: drive to just short of the ball, then hop out and line up the shot. */
   private cartAuto = false;
@@ -1346,24 +1446,33 @@ export class Ride {
   private cartAutoStep(dt: number): { thr: number; st: number } | null {
     if (!this.cartAuto) return null;
     const g = this.golf;
-    if (this.obj !== g.cart || this.mode !== "car") return ((this.cartAuto = false), null);
-    const dx = g.bp.x - this.pos.x, dz = g.bp.z - this.pos.z, d = Math.hypot(dx, dz);
+    if (this.obj !== g.cart || this.mode !== "car" || !this.cartDest) return (this.stopCart(), null);
+    const D = this.cartDest, T = this.cartDestXZ();
+    // Through the waypoints first (round the hazards), then to the destination.
+    while (this.cartVia.length && Math.hypot(this.cartVia[0].x - this.pos.x, this.cartVia[0].z - this.pos.z) < 3.2) this.cartVia.shift();
+    const W = this.cartVia[0];
+    const dT = Math.hypot(T.x - this.pos.x, T.z - this.pos.z);
+    const dx = (W ?? T).x - this.pos.x, dz = (W ?? T).z - this.pos.z, d = W ? Math.max(dT, 20) : dT;
     this.cartAutoT += dt;
     this.cartStuckT = Math.abs(this.v) < 0.3 ? this.cartStuckT + dt : 0;
-    // There, or blocked by a tree / the fence, or taking too long: stop and walk the rest.
-    const arrived = d < 3.4 && Math.abs(this.v) < 0.4;
-    const giveUp = this.cartAutoT > 25 || this.cartStuckT > 2.5;
+    g.showRoute(this.pos, T, this.cartVia);
+    const near = D.ball ? 3.4 : 2.2;
+    // There, or blocked by a tree / the fence, or taking too long: stop (and walk the rest to a ball).
+    const arrived = d < near && Math.abs(this.v) < 0.4;
+    const giveUp = this.cartAutoT > 60 || this.cartStuckT > 2.5;
     if (arrived || giveUp) {
-      this.cartAuto = false;
-      this.cartAutoT = this.cartStuckT = 0;
+      this.stopCart();
       this.v = 0;
-      this.enterOrExit();
-      if ((this.mode as RideMode) === "walk") this.golfPlay();
-      else this.hud.status = "🛺 At your ball — press E to get out, then Q to play";
+      if (D.ball) {
+        this.enterOrExit();
+        if ((this.mode as RideMode) === "walk") this.golfPlay();
+        else this.hud.status = "🛺 At your ball — press E to get out, then Q to play";
+      } else this.hud.status = arrived ? `🛺 Arrived at ${D.label} — E to get out, or pick another stop` : `🛺 Stopped short of ${D.label} (blocked) — steer round, or pick it again`;
+      this.cartDest = null;
       this.onChange?.();
       return { thr: 0, st: 0 };
     }
-    if (d < 3.4) {
+    if (d < near) {
       this.v *= Math.exp(-dt * 6);
       return { thr: 0, st: 0 };
     }
@@ -1532,6 +1641,31 @@ export class Ride {
     return true;
   }
 
+  /** Hole flyover: the camera glides from the tee down the fairway to the green, then hands back. */
+  golfFlyover() {
+    if (this.mode !== "walk" || !this.golf.on(this.pos.x, this.pos.z)) return;
+    this.flyT = this.flyT >= 0 ? -1 : 0;
+    if (this.flyT >= 0) this.hud.status = `👁 Hole ${this.golf.current.n} flyover — par ${this.golf.current.par}, ${this.golf.windSpeed < 0.5 ? "no wind" : `wind ${this.golf.windSpeed.toFixed(1)} m/s`}`;
+    this.onChange?.();
+  }
+  /** Seconds into the flyover (-1 = not flying). */
+  private flyT = -1;
+  private cineA = 0;
+  private flyStep(dt: number) {
+    if (this.flyT < 0) return null;
+    this.flyT += dt;
+    const D = 7, u = Math.min(1, this.flyT / D), e = u * u * (3 - 2 * u);
+    const h = this.golf.current;
+    if (u >= 1 || this.mode !== "walk") {
+      this.flyT = -1;
+      this.onChange?.();
+      return null;
+    }
+    const x = h.tee.x + (h.green.x - h.tee.x) * e, z = h.tee.z + (h.green.z - h.tee.z) * e;
+    const dir = Math.atan2(h.green.x - h.tee.x, h.green.z - h.tee.z);
+    return { pos: new THREE.Vector3(x - Math.sin(dir) * 14, 16 - e * 8, z - Math.cos(dir) * 14), look: new THREE.Vector3(x + Math.sin(dir) * 10, 0, z + Math.cos(dir) * 10) };
+  }
+
   /** While the ball is in the air (and a moment after it stops) the camera watches it. */
   private golfFocus(dt: number) {
     const g = this.golf;
@@ -1693,10 +1827,12 @@ export class Ride {
   }
 
   /** Walk mode: jump to a place — home (the palace hall) or the museum (its lobby). */
-  goTo(where: "home" | "museum" | "museumWest" | "dino" | "living" | "kitchen" | "security" | "upstairs" | "bedroom" | "gym" | "golf" | "golfCart") {
+  goTo(where: "home" | "museum" | "museumWest" | "dino" | "treasury" | "living" | "kitchen" | "security" | "upstairs" | "bedroom" | "gym" | "golf" | "golfCart" | "library" | "libraryRotunda" | "libraryStacks" | "police") {
     if (this.mode !== "walk") this.start("walk");
     const s = this.home.spots();
     const M = MUSEUM;
+    const L = this.life.newtown.library.spots;
+    const P = this.life.newtown.policeRect;
     const at = {
       home: { ...s.door, label: "Home · Waris Palace — drag to look round, scroll / pinch to zoom" },
       museum: { x: M.cx, z: M.lobbyZ, yaw: Math.PI, label: "New Town Museum · lobby — Ancient Worlds ahead, Dinosaur Hall beyond" },
@@ -1710,6 +1846,11 @@ export class Ride {
       gym: { ...s.gym, label: "Home · home gym" },
       golf: { x: HOLES[0].tee.x + 2.5, z: HOLES[0].tee.z + 2.5, yaw: Math.PI * 1.25, label: "⛳ Waris Golf Links · hole 1 tee — press Q to play" },
       golfCart: { x: this.golf.cartHome.x - 2.2, z: this.golf.cartHome.z, yaw: Math.PI / 2, label: "The golf cart — press E to drive it" },
+      treasury: { x: M.cx + 3, z: -76.5, yaw: -Math.PI / 2 - 0.4, label: "Royal Treasury — the Star of New Town and the crown jewels" },
+      library: { ...L.steps, label: "Grand Library · walk up the steps and in through the great doors" },
+      libraryRotunda: { ...L.rotunda, y: 1.2, label: "Grand Library · the Rotunda Reading Room under the dome" },
+      libraryStacks: { ...L.stacks, y: 1.2, label: "Grand Library · West Stacks — history, literature, the arts" },
+      police: { x: P.x0 - 3, z: (P.z0 + P.z1) / 2, yaw: Math.PI / 2, label: "New Town Police Station · walk in through the glass doors" },
     }[where] as { x: number; z: number; yaw: number; y?: number; label: string };
     const idx = this.index!;
     this.pos.set(at.x, 0, at.z);
@@ -1958,7 +2099,7 @@ export class Ride {
     let thr = THREE.MathUtils.clamp(this.key("w", "arrowup") - this.key("s", "arrowdown") + this.touch.throttle, -1, 1);
     let st = THREE.MathUtils.clamp(this.key("d", "arrowright") - this.key("a", "arrowleft") + this.touch.steer, -1, 1);
     if (this.cartAuto) {
-      if (thr !== 0 || st !== 0 || this.keys.has(" ")) this.cartAuto = false; // you took the wheel
+      if (thr !== 0 || st !== 0 || this.keys.has(" ")) (this.stopCart(), (this.cartDest = null)); // you took the wheel
       else {
         const ap = this.cartAutoStep(dt);
         if (ap) ((thr = ap.thr), (st = ap.st));
@@ -1966,7 +2107,8 @@ export class Ride {
     }
     const boost = this.keys.has("shift");
     const handbrake = this.keys.has(" ");
-    const vmax = boost ? spec.boost : spec.vmax;
+    const pace = this.cartAuto ? (this.cartSpeed === "relaxed" ? 0.6 : this.cartSpeed === "fast" ? 1.3 : 1) : 1;
+    const vmax = (boost ? spec.boost : spec.vmax) * pace;
     // Engine, brakes and drag.
     if (thr > 0) this.v += (this.v < 0 ? 14 : spec.accel * (1 - (this.v / vmax) ** 2)) * thr * dt;
     else if (thr < 0) this.v += (this.v > 0.5 ? -14 : -4 * (1 + this.v / 9)) * -thr * dt;
@@ -2246,6 +2388,14 @@ export class Ride {
     }
     const base = this.camYaw + this.look.yaw;
     // Golf: follow the ball in flight.
+    const fly = this.flyStep(dt);
+    if (fly) {
+      this.camPos.lerp(fly.pos, this.flyT < 0.05 ? 1 : 1 - Math.exp(-dt * 4));
+      cam.position.copy(this.camPos);
+      cam.up.copy(UP);
+      cam.lookAt(fly.look);
+      return;
+    }
     const F = this.golfFocus(dt) ?? this.pos;
     // Orbit: drag to swing round and up (to a bird's-eye view), scroll / pinch / + − to zoom.
     // Indoors (the roof stays on), the camera keeps inside the room: walls pull it in.
@@ -2484,6 +2634,17 @@ export class Ride {
     const baseFov = this.view === "cockpit" ? 70 : 62;
     cam.fov += (baseFov + Math.min(16, speed * 0.3) - cam.fov) * Math.min(1, dt * 2);
     cam.updateProjectionMatrix();
+    if (this.cartCine && this.mode === "car" && obj === this.golf.cart && this.view !== "cockpit") {
+      // Cinematic: a slow orbit at bumper height, framing the cart against the course.
+      this.cineA += dt * 0.22;
+      const a = this.yaw + Math.PI * 0.75 + Math.sin(this.cineA) * 1.1;
+      const want = new THREE.Vector3(this.pos.x + Math.sin(a) * 7.5, this.pos.y + 1.6 + Math.sin(this.cineA * 0.7) * 0.6, this.pos.z + Math.cos(a) * 7.5);
+      this.camPos.lerp(want, this.camPos.distanceTo(want) > 30 ? 1 : 1 - Math.exp(-dt * 2.5));
+      cam.position.copy(this.camPos);
+      cam.up.copy(UP);
+      cam.lookAt(this.pos.x, this.pos.y + 1.1, this.pos.z);
+      return;
+    }
     if (this.view === "cockpit") {
       const seat =
         this.mode === "car" ? new THREE.Vector3(-0.4, 1.14, -0.3) : this.mode === "bike" ? new THREE.Vector3(0, 1.62, 0.3) : this.mode === "plane" ? new THREE.Vector3(-0.26, 2.04, 0.78) : new THREE.Vector3(-0.45, 1.75, -0.2);

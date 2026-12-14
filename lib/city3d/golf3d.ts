@@ -15,6 +15,7 @@
  * club and power for a shot at the pin, for one-button play.
  */
 import * as THREE from "three";
+import { Avatar } from "./avatar3d";
 import { at, canvasTexture, tint, type Part } from "./parts";
 import { mergeParts } from "./vehicles";
 import { patchFoliage } from "./shaders";
@@ -441,6 +442,21 @@ export class GolfLinks {
     }
     // The cart.
     this.cart = golfCart();
+    g.add(this.routeLine, this.beacon);
+    {
+      // Headlights that glow at night, and Caddie Meera in the passenger seat.
+      this.lights = new THREE.MeshBasicMaterial({ color: "#fff6c8", toneMapped: false });
+      for (const x of [-0.45, 0.45]) {
+        const l = new THREE.Mesh(new THREE.CircleGeometry(0.07, 12), this.lights);
+        l.position.set(x, 0.62, 1.185);
+        this.cart.add(l);
+      }
+      const cad = new Avatar({ detail: "crowd", look: { body: "female", outfit: "bomber", hair: "#2a1a12", beard: "#2a1a12", earrings: true, jacket: "#2f5d3a", trim: "#f4f1ea", tee: "#f4f1ea", jeans: "#e9e2cf", shoes: "#f4f4f0", laces: "#f4f4f0", sole: "#cfcfcf", hairStyle: "ponytail", glasses: false, beardOn: false, skin: "#c98e66", shoeStyle: "sneaker" } });
+      cad.root.position.set(0.27, -0.06, -0.1);
+      cad.update(0.016, "drive", 0, 0);
+      this.cart.add(cad.root);
+      this.caddie = cad;
+    }
     this.parkCart();
     g.add(this.cart);
     // Ball, trail and aim guide.
@@ -565,6 +581,28 @@ export class GolfLinks {
   private dry = false;
   private dryEnd = "";
 
+  /**
+   * Assist's aim: starts at the pin and allows for the crosswind — plays the shot out,
+   * sees which side of the pin it finishes, and aims off by that much (a few passes).
+   */
+  aimForWind(club: number) {
+    let yaw = this.aimAtPin();
+    if (CLUBS[club].putt || this.windSpeed < 0.3) return yaw;
+    const cup = this.current.cup;
+    let best = yaw, bestMiss = Infinity;
+    for (let k = 0; k < 4; k++) {
+      const b = this.bestShot(yaw, club);
+      const r = this.simulate(yaw, b.power, club);
+      if (b.miss < bestMiss) ((bestMiss = b.miss), (best = yaw));
+      const want = Math.atan2(cup.x - this.bp.x, cup.z - this.bp.z), got = Math.atan2(r.x - this.bp.x, r.z - this.bp.z);
+      let e = want - got;
+      e = Math.atan2(Math.sin(e), Math.cos(e));
+      if (Math.abs(e) < 0.003) break;
+      yaw += THREE.MathUtils.clamp(e, -0.25, 0.25);
+    }
+    return best;
+  }
+
   /** Straight-line yaw from the ball to the pin. */
   aimAtPin() {
     const c = this.current.cup;
@@ -597,7 +635,7 @@ export class GolfLinks {
     }
     for (let i = 0; i < 1200; i++) {
       v.y -= G * h;
-      v.multiplyScalar(1 - DRAG * v.length() * h);
+      this.drag(v, h);
       p.addScaledVector(v, h);
       if (i % 3 === 0) pts.push(p.clone());
       if (p.y <= Y0 + R && v.y < 0) break;
@@ -634,10 +672,39 @@ export class GolfLinks {
     (this.trail.material as THREE.LineBasicMaterial).opacity = 0.75;
     this.showAim(false);
     this.lastShot = { club, power, from: this.bp.clone() };
+    this.carryAt = null;
     golfSfx(C.putt ? "putt" : club === 0 ? "drive" : "iron", 0.4 + power * 0.6);
   }
   /** The shot in progress (for the "carry" read-out). */
   lastShot: { club: number; power: number; from: THREE.Vector3 } | null = null;
+  private carryAt: THREE.Vector3 | null = null;
+  /** The last finished shot: club, power, carry (m), total (m), distance left to the pin (m) and the lie. */
+  stats: { club: string; power: number; carry: number; total: number; left: number; lie: string } | null = null;
+
+  /**
+   * Wind for this hole (m/s, blowing towards +x / +z). Air drag acts on the ball's speed
+   * relative to the air, so a headwind knocks a shot down and a crosswind drifts it.
+   */
+  wind = (() => {
+    const a = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 3;
+    return { x: Math.sin(a) * sp, z: Math.cos(a) * sp };
+  })();
+  private newWind() {
+    const sp = Math.random() < 0.15 ? 0 : 1 + Math.random() * 5, a = Math.random() * Math.PI * 2;
+    this.wind = { x: Math.sin(a) * sp, z: Math.cos(a) * sp };
+    this.autoKey = "";
+  }
+  get windSpeed() {
+    return Math.hypot(this.wind.x, this.wind.z);
+  }
+  private drag(v: THREE.Vector3, h: number) {
+    // Wind is stronger up where the ball flies than at the flag (×1.6).
+    const rx = v.x - this.wind.x * 1.6, rz = v.z - this.wind.z * 1.6, ry = v.y;
+    const k = DRAG * Math.hypot(rx, ry, rz) * h;
+    v.x -= rx * k;
+    v.y -= ry * k;
+    v.z -= rz * k;
+  }
 
   private say(s: string, t = 3.5) {
     if (this.dry) return;
@@ -687,6 +754,8 @@ export class GolfLinks {
     const t = this.current.tee;
     this.bp.set(t.x, Y0 + R, t.z);
     this.state = "rest";
+    this.stats = null;
+    this.newWind();
   }
 
   /** Start over from the first tee. */
@@ -696,9 +765,115 @@ export class GolfLinks {
     this.bp.set(HOLES[0].tee.x, Y0 + R, HOLES[0].tee.z);
     this.bv.set(0, 0, 0);
     this.state = "rest";
+    this.stats = null;
+    this.newWind();
   }
 
-  update(dt: number, t: number) {
+  /** Places the cart can drive you to. */
+  spots(): { id: string; label: string; icon: string; x: number; z: number }[] {
+    const out: { id: string; label: string; icon: string; x: number; z: number }[] = [];
+    for (const h of HOLES) {
+      const dx = h.green.x - h.tee.x, dz = h.green.z - h.tee.z, L = Math.hypot(dx, dz);
+      out.push({ id: `tee${h.n}`, label: `Hole ${h.n} tee`, icon: "🏌️", x: h.tee.x - (dx / L) * 3, z: h.tee.z - (dz / L) * 3 });
+      out.push({ id: `green${h.n}`, label: `Hole ${h.n} green`, icon: "⛳", x: h.green.x - (dx / L) * (h.green.r + 3), z: h.green.z - (dz / L) * (h.green.r + 3) });
+    }
+    out.push({ id: "clubhouse", label: "Clubhouse", icon: "🏠", x: this.cartHome.x, z: this.cartHome.z - 2 });
+    out.push({ id: "gate", label: "Main gate", icon: "🚪", x: LINKS.gate.x, z: LINKS.z1 - 5 });
+    out.push({ id: "bridge", label: "Forest footbridge", icon: "🌲", x: LINKS.x1 - 5, z: LINKS.east.z });
+    return out;
+  }
+
+  /**
+   * A cart route from a to b that keeps off the pond, the bunkers and the greens (as a
+   * greenkeeper would want) and inside the fence: the shortest path through waypoints
+   * set round each hazard. Returns the waypoints after `a`, ending at `b`.
+   */
+  route(a: { x: number; z: number }, b: { x: number; z: number }): { x: number; z: number }[] {
+    type O = { x: number; z: number; r: number };
+    const obs: O[] = [];
+    for (const h of HOLES) {
+      for (const p of h.ponds) obs.push({ x: p.x, z: p.z, r: p.r + 2 });
+      for (const q of h.bunkers) obs.push({ x: q.x, z: q.z, r: q.r + 1.4 });
+      obs.push({ x: h.green.x, z: h.green.z, r: h.green.r + 1.4 });
+    }
+    // A hazard you're starting in, or heading into (a ball in a bunker), doesn't count.
+    const live = obs.filter((o) => Math.hypot(a.x - o.x, a.z - o.z) > o.r && Math.hypot(b.x - o.x, b.z - o.z) > o.r);
+    const m = 2.5, { x0, x1, z0, z1 } = LINKS;
+    const inside = (p: { x: number; z: number }) => p.x > x0 + m && p.x < x1 - m && p.z > z0 + m && p.z < z1 - m;
+    const clear = (p: { x: number; z: number }, q: { x: number; z: number }) => live.every((o) => segDist(o.x, o.z, p, q) >= o.r - 0.05);
+    const nodes = [a, b];
+    for (const o of live)
+      for (let k = 0; k < 8; k++) {
+        const t = (k / 8) * Math.PI * 2, rr = o.r * 1.1 + 0.6;
+        const p = { x: o.x + Math.cos(t) * rr, z: o.z + Math.sin(t) * rr };
+        if (inside(p) && live.every((w) => Math.hypot(p.x - w.x, p.z - w.z) >= w.r)) nodes.push(p);
+      }
+    if (clear(a, b)) return [b];
+    const N = nodes.length, dist = new Array(N).fill(Infinity), prev = new Array(N).fill(-1), done = new Array(N).fill(false);
+    dist[0] = 0;
+    for (;;) {
+      let u = -1;
+      for (let i = 0; i < N; i++) if (!done[i] && (u < 0 || dist[i] < dist[u])) u = i;
+      if (u < 0 || dist[u] === Infinity || u === 1) break;
+      done[u] = true;
+      for (let v = 0; v < N; v++) {
+        if (done[v]) continue;
+        const d = dist[u] + Math.hypot(nodes[v].x - nodes[u].x, nodes[v].z - nodes[u].z);
+        if (d < dist[v] && clear(nodes[u], nodes[v])) ((dist[v] = d), (prev[v] = u));
+      }
+    }
+    if (prev[1] < 0) return [b];
+    const out: { x: number; z: number }[] = [];
+    for (let v = 1; v > 0; v = prev[v]) out.unshift(nodes[v]);
+    return out;
+  }
+
+  /** Show (or hide) the cart's route: a dotted line on the grass and a beacon at the destination. */
+  showRoute(from: { x: number; z: number } | null, to: { x: number; z: number } | null, via: { x: number; z: number }[] = []) {
+    if (!from || !to) {
+      this.routeLine.visible = this.beacon.visible = false;
+      return;
+    }
+    const pts: THREE.Vector3[] = [];
+    let p = from;
+    for (const q of [...via, to]) {
+      const n = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / 2));
+      for (let k = pts.length ? 1 : 0; k <= n; k++) pts.push(new THREE.Vector3(p.x + ((q.x - p.x) * k) / n, Y0 + 0.06, p.z + ((q.z - p.z) * k) / n));
+      p = q;
+    }
+    this.routeLine.geometry.dispose();
+    this.routeLine.geometry = new THREE.BufferGeometry().setFromPoints(pts);
+    this.routeLine.computeLineDistances();
+    this.routeLine.visible = true;
+    this.beacon.position.set(to.x, Y0, to.z);
+    this.beacon.visible = true;
+  }
+  private routeLine = (() => {
+    const l = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({ color: "#5ad1ff", dashSize: 0.8, gapSize: 0.6, transparent: true, opacity: 0.95 }));
+    l.visible = false;
+    return l;
+  })();
+  private beacon = (() => {
+    const g = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.25, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#5ad1ff", transparent: true, opacity: 0.85, toneMapped: false, side: THREE.DoubleSide }));
+    ring.position.y = 0.05;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 8).translate(0, 1.3, 0), new THREE.MeshBasicMaterial({ color: "#5ad1ff", toneMapped: false }));
+    const flag = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.5, 4).rotateX(Math.PI).translate(0, 2.9, 0), new THREE.MeshBasicMaterial({ color: "#5ad1ff", toneMapped: false }));
+    g.add(ring, pole, flag);
+    g.visible = false;
+    return g;
+  })();
+  /** Caddie Meera rides along in the cart's passenger seat. */
+  private caddie: Avatar | null = null;
+  private lights: THREE.MeshBasicMaterial | null = null;
+
+  update(dt: number, t: number, night = 0) {
+    if (this.caddie) this.caddie.update(dt, "drive", 0, 0);
+    if (this.lights) this.lights.color.setRGB(1, 0.96, 0.8).multiplyScalar(0.35 + night * 2.2);
+    if (this.beacon.visible) {
+      this.beacon.rotation.y += dt * 1.5;
+      this.beacon.children[0].scale.setScalar(1 + Math.sin(t * 4) * 0.12);
+    }
     for (const [i, f] of this.flags.entries()) {
       const pos = (f as THREE.Mesh).geometry.getAttribute("position") as THREE.BufferAttribute;
       for (let k = 0; k < pos.count; k++) {
@@ -752,9 +927,10 @@ export class GolfLinks {
     const px = p.x, pz = p.z;
     if (this.state === "flight") {
       v.y -= G * h;
-      v.multiplyScalar(1 - DRAG * v.length() * h);
+      this.drag(v, h);
       p.addScaledVector(v, h);
       this.fence(px, pz);
+      if (this.carryAt === null && p.y <= Y0 + R + 0.02 && v.y < 0) this.carryAt = p.clone();
       const s = surfaceAt(p.x, p.z);
       if (s === "out") {
         if (p.y < -0.6) return this.penalty("Out of bounds — into the sea");
@@ -803,6 +979,11 @@ export class GolfLinks {
       const d = this.distToPin();
       const lie = s === "green" ? "on the green" : s === "fringe" ? "on the fringe" : s === "fairway" ? "on the fairway" : s === "bunker" ? "in the bunker" : "in the rough";
       this.say(`Ball ${lie} · ${d < 1 ? `${Math.round(d * 100)} cm` : `${d.toFixed(1)} m`} from the pin`, 3);
+      if (!this.dry && this.lastShot) {
+        const f = this.lastShot.from;
+        const carry = this.carryAt && !CLUBS[this.lastShot.club].putt ? Math.hypot(this.carryAt.x - f.x, this.carryAt.z - f.z) : 0;
+        this.stats = { club: CLUBS[this.lastShot.club].label, power: this.lastShot.power, carry, total: Math.hypot(p.x - f.x, p.z - f.z), left: d, lie };
+      }
       return;
     }
     v.x *= nsp / sp;

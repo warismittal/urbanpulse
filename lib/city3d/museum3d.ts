@@ -5,9 +5,14 @@
  *  - Ancient Worlds: a gilded Egyptian sarcophagus, glass cases of amphorae,
  *    coins, a bronze sword, a gold funerary mask and clay tablets, marble and
  *    bronze statues on plinths, busts, a carved stele.
+ *  - Royal Treasury (the back of Ancient Worlds): "The Star of New Town", a
+ *    great cut diamond turning under a spotlight, and cases of crown jewels —
+ *    an imperial crown, a diamond tiara, a ruby-and-emerald necklace on a
+ *    velvet bust, a sceptre and orb, and trays of rings and earrings.
  *  - Dinosaur Hall, under the great dome: a full Tyrannosaurus rex skeleton on
- *    its steel armature, a Velociraptor, a Triceratops skull and fossil slabs
- *    (ammonite, fish, fern) on the walls.
+ *    its steel armature, a Stegosaurus and an Ankylosaurus, two Pteranodons
+ *    flying overhead on cables, a Velociraptor, a Triceratops skull, a nest of
+ *    fossil eggs, and fossil slabs (ammonite, fish, fern) on the walls.
  *  - Earth & Stones: an iron meteorite, a giant amethyst geode, a quartz
  *    cluster, basalt columns, boulders and cases of gemstones.
  *
@@ -74,6 +79,7 @@ function cone(out: Part[], c: string, a: THREE.Vector3, b: THREE.Vector3, r: num
 }
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+const V2 = (x: number, y: number) => new THREE.Vector2(x, y);
 
 /**
  * A theropod skeleton facing +z, feet on y = 0: T. rex at s = 1 (≈12 m),
@@ -215,6 +221,148 @@ function theropod(s: number, raptor = false): { bone: Part[]; steel: Part[] } {
   return { bone, steel };
 }
 
+/**
+ * A four-legged dinosaur skeleton facing +z, feet on y = 0, standing on a steel
+ * armature: a Stegosaurus (plates down the back, a spiked tail) or an
+ * Ankylosaurus (low and wide, an armoured back, a club on the tail).
+ */
+function quadruped(kind: "stego" | "anky", s: number): { bone: Part[]; steel: Part[] } {
+  const bone: Part[] = [];
+  const steel: Part[] = [];
+  const P = (x: number, y: number, z: number) => V(x * s, y * s, z * s);
+  const steg = kind === "stego";
+  const hip = steg ? 2.3 : 1.55, sh = steg ? 1.55 : 1.4;
+  const spine = new THREE.CatmullRomCurve3(
+    steg
+      ? [P(0, 0.95, 3.55), P(0, 1.2, 2.9), P(0, sh, 2.0), P(0, 2.15, 0.9), P(0, hip, -0.2), P(0, 2.05, -1.5), P(0, 1.55, -2.7), P(0, 1.05, -3.6), P(0, 0.75, -4.3)]
+      : [P(0, 0.95, 3.0), P(0, 1.15, 2.45), P(0, sh, 1.7), P(0, 1.6, 0.6), P(0, hip, -0.4), P(0, 1.42, -1.6), P(0, 1.15, -2.8), P(0, 0.95, -3.8)],
+  );
+  const N = 38;
+  const pts = spine.getSpacedPoints(N);
+  for (let i = 0; i < N; i++) {
+    const a = pts[i], b = pts[i + 1], f = i / N;
+    const r = (f < 0.15 ? 0.07 : f < 0.6 ? 0.11 : 0.11 * (1 - (f - 0.6) / 0.5)) * s + 0.008;
+    bone.push(tint(rod(a.clone().lerp(b, 0.1), a.clone().lerp(b, 0.85), r, r * 0.92, 9), BONE));
+    const c = a.clone().lerp(b, 0.5);
+    if (f > 0.12 && f < 0.85) bone.push(tint(rod(c, c.clone().add(V(0, (steg ? 0.26 : 0.14) * s, 0)), r * 0.4, r * 0.2, 5), BONE_D));
+  }
+  // Ribs: a deep barrel for the Stegosaurus, wide and low for the Ankylosaurus.
+  for (let i = 0; i < 10; i++) {
+    const a = spine.getPointAt(0.22 + i * 0.03);
+    const L = (0.55 + Math.sin((i / 9) * Math.PI) * 0.45) * s;
+    for (const sd of [-1, 1]) {
+      const q: THREE.Vector3[] = [];
+      for (let k = 0; k <= 6; k++) {
+        const u = k / 6, ang = u * (steg ? 2.1 : 1.7);
+        q.push(a.clone().add(V(sd * Math.sin(ang) * L * (steg ? 0.55 : 0.95), -(1 - Math.cos(ang)) * L * (steg ? 0.6 : 0.38), -u * 0.12 * s)));
+      }
+      tube(bone, q, 0.035 * s + 0.004, 0.015 * s + 0.003, BONE, 6);
+    }
+  }
+  // Skull: small and narrow (Stegosaurus) or broad with corner horns (Ankylosaurus).
+  const head = pts[0];
+  if (steg) {
+    ell(bone, BONE, head.x, head.y, head.z + 0.18 * s, 0.13 * s, 0.13 * s, 0.32 * s);
+    ell(bone, BONE_D, head.x, head.y - 0.1 * s, head.z + 0.2 * s, 0.1 * s, 0.05 * s, 0.28 * s);
+  } else {
+    ell(bone, BONE, head.x, head.y, head.z + 0.15 * s, 0.3 * s, 0.17 * s, 0.32 * s);
+    for (const sd of [-1, 1]) for (const dz of [0, 0.28]) cone(bone, BONE_D, V(head.x + sd * 0.24 * s, head.y + 0.05 * s, head.z + dz * s), V(head.x + sd * 0.42 * s, head.y + 0.1 * s, head.z + (dz - 0.12) * s), 0.06 * s, 6);
+  }
+  // Legs: column-like; the Stegosaurus has short front legs and tall back legs.
+  const legs: [number, number, boolean][] = [
+    [steg ? 1.9 : 1.6, sh, true],
+    [steg ? -0.2 : -0.4, hip, false],
+  ];
+  for (const [lz, ly, front] of legs)
+    for (const sd of [-1, 1]) {
+      const top = P(sd * (steg ? 0.42 : 0.62), ly - 0.15, lz);
+      const knee = P(sd * (steg ? 0.48 : 0.7), ly * 0.52, lz + (front ? -0.05 : 0.18));
+      const ankle = P(sd * (steg ? 0.48 : 0.7), 0.22, lz + (front ? 0.02 : -0.05));
+      const foot = P(sd * (steg ? 0.5 : 0.72), 0.06, lz + 0.22);
+      tube(bone, [top, knee, ankle, foot], (front ? 0.1 : 0.14) * s, 0.07 * s, BONE, 8);
+      ell(bone, BONE_D, foot.x, 0.05 * s, foot.z + 0.06 * s, 0.14 * s, 0.05 * s, 0.18 * s);
+      ell(bone, BONE, top.x, top.y, top.z, (front ? 0.2 : 0.32) * s, (front ? 0.24 : 0.3) * s, (front ? 0.18 : 0.42) * s); // scapula / ilium
+    }
+  if (steg) {
+    // Two staggered rows of kite-shaped plates, tallest over the hips, and the four-spike thagomizer.
+    for (let k = 0; k < 17; k++) {
+      const f = 0.1 + k * 0.042;
+      const a = spine.getPointAt(f);
+      const hgt = (0.25 + Math.sin(Math.min(1, (f - 0.1) / 0.62) * Math.PI) * 0.62) * s;
+      const sh2 = new THREE.Shape();
+      sh2.moveTo(-hgt * 0.42, 0);
+      sh2.quadraticCurveTo(-hgt * 0.45, hgt * 0.62, 0, hgt);
+      sh2.quadraticCurveTo(hgt * 0.45, hgt * 0.62, hgt * 0.42, 0);
+      sh2.lineTo(-hgt * 0.42, 0);
+      const g = new THREE.ExtrudeGeometry(sh2, { depth: 0.035 * s, bevelEnabled: false, curveSegments: 6 });
+      g.translate(0, 0, -0.0175 * s);
+      g.rotateY(Math.PI / 2);
+      g.rotateZ((k % 2 ? 1 : -1) * 0.12);
+      bone.push(tint(at(g, a.x + (k % 2 ? 0.05 : -0.05) * s, a.y + 0.12 * s, a.z), k % 3 ? "#c4ae86" : BONE_D));
+    }
+    const tip = pts[N - 1];
+    for (const sd of [-1, 1]) for (const dz of [0.15, 0.55]) cone(bone, IVORY, V(tip.x, tip.y + 0.05 * s, tip.z + dz * s), V(tip.x + sd * 0.55 * s, tip.y + 0.32 * s, tip.z + (dz - 0.25) * s), 0.06 * s, 7);
+  } else {
+    // Armour: rows of bony scutes over the back and hips, spikes on the flanks, the tail club.
+    for (let k = 0; k < 14; k++) {
+      const a = spine.getPointAt(0.18 + k * 0.042);
+      for (const ox of [-0.45, -0.2, 0.2, 0.45]) {
+        const yy = a.y + 0.22 * s - Math.abs(ox) * 0.25 * s;
+        cone(bone, k % 2 ? BONE_D : "#c4ae86", V(a.x + ox * s, yy, a.z), V(a.x + ox * 1.1 * s, yy + 0.16 * s, a.z), 0.075 * s, 6);
+      }
+      if (k % 3 === 0) for (const sd of [-1, 1]) cone(bone, IVORY, V(a.x + sd * 0.8 * s, a.y - 0.15 * s, a.z), V(a.x + sd * 1.15 * s, a.y - 0.05 * s, a.z - 0.1 * s), 0.07 * s, 6);
+    }
+    const tip = pts[N - 1];
+    ell(bone, BONE_D, tip.x, tip.y, tip.z - 0.15 * s, 0.38 * s, 0.18 * s, 0.32 * s);
+    for (const sd of [-1, 1]) ell(bone, BONE, tip.x + sd * 0.22 * s, tip.y, tip.z - 0.12 * s, 0.2 * s, 0.15 * s, 0.24 * s);
+  }
+  // Steel armature: posts from the base to the spine.
+  for (const f of [0.3, 0.55, 0.78]) {
+    const a = spine.getPointAt(f);
+    steel.push(tint(rod(V(a.x, 0, a.z), V(a.x, a.y - 0.1 * s, a.z), 0.035, 0.03, 8), STEEL));
+    steel.push(tint(at(new THREE.CylinderGeometry(0.22, 0.25, 0.05, 16), a.x, 0.025, a.z), STEEL));
+  }
+  return { bone, steel };
+}
+
+/** A Pteranodon in flight, wings spread: centred on the torso, nose to +z. */
+function pteranodon(s: number): { bone: Part[]; skin: Part[] } {
+  const bone: Part[] = [];
+  const skin: Part[] = [];
+  const P = (x: number, y: number, z: number) => V(x * s, y * s, z * s);
+  ell(bone, BONE, 0, 0, 0, 0.16 * s, 0.14 * s, 0.38 * s); // torso
+  tube(bone, [P(0, 0.05, 0.3), P(0, 0.2, 0.62), P(0, 0.25, 0.9)], 0.06 * s, 0.045 * s, BONE, 8); // neck
+  // Long toothless beak, and the swept-back crest.
+  const skull = P(0, 0.27, 0.95);
+  ell(bone, BONE, skull.x, skull.y, skull.z + 0.12 * s, 0.07 * s, 0.09 * s, 0.2 * s);
+  cone(bone, BONE, V(skull.x, skull.y - 0.02 * s, skull.z + 0.25 * s), V(skull.x, skull.y - 0.08 * s, skull.z + 1.3 * s), 0.06 * s, 8);
+  cone(bone, BONE_D, V(skull.x, skull.y + 0.06 * s, skull.z), V(skull.x, skull.y + 0.3 * s, skull.z - 0.85 * s), 0.07 * s, 8);
+  for (const sd of [-1, 1]) {
+    // Arm: humerus, forearm, then the enormous wing finger, swept and slightly drooped.
+    const sh = P(sd * 0.12, 0.05, 0.22);
+    const el = P(sd * 0.75, 0.12, 0.35);
+    const wr = P(sd * 1.65, 0.05, 0.2);
+    const tip = P(sd * 3.55, -0.25, -0.45);
+    const kn = P(sd * 2.6, -0.05, -0.05);
+    tube(bone, [sh, el, wr], 0.055 * s, 0.035 * s, BONE, 8);
+    tube(bone, [wr, kn, tip], 0.035 * s, 0.012 * s, BONE, 6);
+    for (let k = 0; k < 3; k++) cone(bone, BONE_D, wr, wr.clone().add(P(sd * 0.12, 0.02, 0.18 + k * 0.03)), 0.012 * s, 4);
+    // Legs trailing behind.
+    const hip = P(sd * 0.1, -0.05, -0.32);
+    tube(bone, [hip, P(sd * 0.32, -0.12, -0.8), P(sd * 0.38, -0.16, -1.15)], 0.04 * s, 0.025 * s, BONE, 6);
+    // The wing membrane (cast), from the wing finger back to the ankle.
+    const quad = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute([a, b, c, a, c, d].flatMap((v) => [v.x, v.y, v.z]), 3));
+      g.computeVertexNormals();
+      skin.push(tint(g, "#b5946a"));
+    };
+    quad(sh, wr, kn, P(sd * 0.95, -0.12, -0.75));
+    quad(P(sd * 0.95, -0.12, -0.75), kn, tip, P(sd * 0.38, -0.16, -1.15));
+  }
+  return { bone, skin };
+}
+
 function triceratopsSkull(out: Part[]) {
   // Facing +z, resting on y = 0, about 2 m long.
   ell(out, BONE, 0, 0.45, 0, 0.5, 0.45, 0.6);
@@ -327,6 +475,11 @@ export class MuseumHall {
   meshes: THREE.Mesh[] = [];
   private visitors: { a: Avatar; state: AvatarState; path?: [number, number][]; s: number }[] = [];
   private oculus: THREE.MeshBasicMaterial;
+  /** The great diamond turns slowly under its spotlight; the Pteranodons sway on their cables. */
+  private diamond: THREE.Mesh | null = null;
+  private flyers: { g: THREE.Group; ph: number; y: number }[] = [];
+  private sparkle: THREE.MeshBasicMaterial | null = null;
+  private tt = 0;
   private glow: THREE.MeshBasicMaterial;
 
   constructor(h: HallSpec) {
@@ -592,6 +745,151 @@ export class MuseumHall {
       "#6f6a60",
     );
 
+    /* ------------------------------------------------- Royal Treasury */
+    // The back of Ancient Worlds: crown jewels in lit cases, the great diamond in the middle.
+    const J: Part[] = []; // cut stones (glassy, sparkling)
+    const gem = (x: number, y: number, z: number, r: number, c: string, rot = 0) => {
+      const g = new THREE.OctahedronGeometry(r, 0);
+      g.scale(1, 0.75, 1);
+      if (rot) g.rotateY(rot);
+      J.push(tint(at(g, x, y, z), c));
+    };
+    const RUBY = "#d1102c", SAPPHIRE = "#1c4fd6", EMERALD = "#109a54", DIAMOND = "#eef6ff", PEARL = "#f4efe6", GOLD = "#d9b24c";
+    const velvet = (x: number, y: number, z: number, w: number, d: number, c = "#3d0f2e") => box(S, w, 0.05, d, x, y + 0.025, z, c);
+    const crown = (x: number, y: number, z: number) => {
+      velvet(x, y, z, 0.9, 0.6);
+      ell(S, "#4b1060", x, y + 0.1, z, 0.26, 0.07, 0.26, 0, 0, 0, 20); // cushion
+      for (const [ox, oz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) ell(M, "#d4a548", x + ox * 0.2, y + 0.08, z + oz * 0.2, 0.02, 0.03, 0.02, 0, 0, 0, 8); // tassels
+      const by = y + 0.17;
+      ell(S, "#5a1470", x, by + 0.07, z, 0.14, 0.13, 0.14, 0, 0, 0, 20); // velvet cap, under the arches
+      const band = new THREE.CylinderGeometry(0.155, 0.155, 0.07, 32, 1, true);
+      M.push(tint(at(band, x, by + 0.04, z), GOLD));
+      lathe(S, [[0.001, 0], [0.16, 0], [0.16, 0.025], [0.001, 0.025]], x, by - 0.01, z, "#f4f1ea", 32); // ermine
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2, ex = Math.cos(a) * 0.157, ez = Math.sin(a) * 0.157;
+        gem(x + ex, by + 0.04, z + ez, 0.022, [RUBY, SAPPHIRE, EMERALD, DIAMOND][k % 4], a);
+        if (k % 2 === 0) {
+          // Arches rising to the monde, studded with pearls.
+          const q: THREE.Vector3[] = [];
+          for (let t = 0; t <= 6; t++) {
+            const u = t / 6;
+            q.push(V(x + ex * (1 - u * 0.95), by + 0.07 + Math.sin(u * Math.PI * 0.5) * 0.2, z + ez * (1 - u * 0.95)));
+          }
+          tube(M, q, 0.009, 0.009, GOLD, 6);
+          for (const t of [1, 3, 5]) ell(S, PEARL, q[t].x, q[t].y + 0.012, q[t].z, 0.011, 0.011, 0.011, 0, 0, 0, 8);
+        } else {
+          // Fleurs-de-lis / crosses on the rim.
+          cone(M, GOLD, V(x + ex, by + 0.07, z + ez), V(x + ex, by + 0.14, z + ez), 0.02, 4);
+        }
+      }
+      ell(M, GOLD, x, by + 0.29, z, 0.035, 0.035, 0.035); // monde
+      box(M, 0.012, 0.09, 0.012, x, by + 0.36, z, GOLD);
+      box(M, 0.05, 0.012, 0.012, x, by + 0.37, z, GOLD);
+      gem(x, by + 0.12, z + 0.16, 0.04, SAPPHIRE); // the great sapphire at the front
+    };
+    const tiara = (x: number, y: number, z: number) => {
+      velvet(x, y, z, 0.9, 0.6, "#0f2a4d");
+      lathe(S, [[0.001, 0], [0.1, 0], [0.12, 0.18], [0.09, 0.32], [0.001, 0.34]], x, y + 0.05, z, "#2a3e5c", 24); // stand
+      const ty = y + 0.33;
+      for (let k = 0; k <= 12; k++) {
+        const a = Math.PI * 0.1 + (k / 12) * Math.PI * 0.8, r = 0.13;
+        const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r * 0.9;
+        const hgt = 0.04 + Math.sin((k / 12) * Math.PI) * 0.09;
+        box(M, 0.008, hgt, 0.008, px, ty + hgt / 2, pz, "#e6e9ee");
+        gem(px, ty + hgt + 0.012, pz, 0.014 + (k === 6 ? 0.02 : 0), k === 6 ? SAPPHIRE : DIAMOND, a);
+        if (k < 12) ell(S, PEARL, px, ty + 0.01, pz, 0.01, 0.01, 0.01, 0, 0, 0, 8);
+      }
+    };
+    const necklace = (x: number, y: number, z: number) => {
+      velvet(x, y, z, 0.9, 0.6, "#1a1a1a");
+      // A velvet bust form with the necklace draped round the neck.
+      ell(S, "#141414", x, y + 0.25, z, 0.2, 0.18, 0.12);
+      cyl(S, 0.06, 0.07, 0.22, x, y + 0.48, z, "#141414", 16);
+      for (let k = 0; k <= 18; k++) {
+        const a = Math.PI * 0.15 + (k / 18) * Math.PI * 0.7;
+        const px = x + Math.cos(a) * 0.12, pz = z + Math.sin(a) * 0.1, py = y + 0.42 - Math.sin((k / 18) * Math.PI) * 0.08;
+        gem(px, py, pz + 0.02, 0.012, k % 3 === 0 ? EMERALD : DIAMOND, a);
+      }
+      gem(x, y + 0.29, z + 0.13, 0.045, RUBY); // pendant
+      for (const sd of [-1, 1]) gem(x + sd * 0.05, y + 0.34, z + 0.12, 0.018, EMERALD);
+    };
+    const regalia = (x: number, y: number, z: number) => {
+      velvet(x, y, z, 1.1, 0.7, "#3d0f2e");
+      // Sceptre lying on the velvet; the orb on a little stand; a tray of rings and earrings.
+      const sc = new THREE.CylinderGeometry(0.012, 0.014, 0.75, 10);
+      sc.rotateZ(Math.PI / 2);
+      M.push(tint(at(sc, x - 0.08, y + 0.07, z - 0.12), GOLD));
+      gem(x + 0.32, y + 0.07, z - 0.12, 0.035, DIAMOND);
+      ell(M, GOLD, x - 0.45, y + 0.07, z - 0.12, 0.025, 0.025, 0.025);
+      cyl(S, 0.05, 0.06, 0.05, x + 0.3, y + 0.075, z + 0.12, "#4b1060", 16);
+      ell(M, GOLD, x + 0.3, y + 0.17, z + 0.12, 0.07, 0.07, 0.07);
+      box(M, 0.14, 0.008, 0.008, x + 0.3, y + 0.17, z + 0.12, "#e6e9ee");
+      box(M, 0.008, 0.06, 0.008, x + 0.3, y + 0.25, z + 0.12, GOLD);
+      gem(x + 0.3, y + 0.17, z + 0.19, 0.016, EMERALD);
+      box(S, 0.36, 0.03, 0.22, x - 0.15, y + 0.065, z + 0.15, "#14243e");
+      for (let k = 0; k < 6; k++) {
+        const rx = x - 0.29 + (k % 3) * 0.14, rz = z + 0.1 + Math.floor(k / 3) * 0.1;
+        const ring = new THREE.TorusGeometry(0.022, 0.005, 6, 18);
+        ring.rotateX(Math.PI / 2 - 0.5);
+        M.push(tint(at(ring, rx, y + 0.1, rz), k % 2 ? GOLD : "#e6e9ee"));
+        gem(rx, y + 0.125, rz - 0.005, 0.012, [RUBY, SAPPHIRE, DIAMOND, EMERALD, DIAMOND, RUBY][k], k);
+      }
+    };
+    const tz0 = aw1 + 11.5, tz1 = aw1 + 5.5;
+    for (const [x, z, fill] of [
+      [cx - 6.5, tz0, crown],
+      [cx + 6.5, tz0, tiara],
+      [cx - 6.5, tz1, necklace],
+      [cx + 6.5, tz1, regalia],
+    ] as [number, number, (x: number, y: number, z: number) => void][]) {
+      box(S, 1.3, 0.95, 0.9, x, FY + 0.475, z, "#20140c");
+      box(M, 1.32, 0.04, 0.92, x, FY + 0.97, z, "#d4a548");
+      fill(x, FY + 0.99, z);
+      box(G, 1.24, 0.95, 0.84, x, FY + 1.46, z, "#ffffff");
+      box(Gl, 1.0, 0.03, 0.12, x, FY + 1.92, z, "#ffffff"); // case light
+    }
+    panel(signDraw("ROYAL TREASURY", "crown jewels · tiaras · regalia of the old kingdoms", "#3d0f2e"), 1024, 256, 4.2, 1.05, cx - 6.5, FY + 2.75, tz0 - 0.05, 0, "#3d0f2e");
+    panel(signDraw("ROYAL TREASURY", "the necklace of the Nizam · the coronation sceptre", "#3d0f2e"), 1024, 256, 4.2, 1.05, cx + 6.5, FY + 2.75, tz0 - 0.05, 0, "#3d0f2e");
+    // "The Star of New Town": a brilliant-cut diamond turning under a spotlight in a glass bell.
+    {
+      const dzs = (tz0 + tz1) / 2 - 0.3;
+      const ty = plinth(cx, dzs, 1.1, 1.1, 1.0, "#1a1a2a");
+      box(M, 1.14, 0.04, 1.14, cx, ty + 0.02, dzs, "#d4a548");
+      cyl(S, 0.32, 0.36, 0.08, cx, ty + 0.08, dzs, "#3d0f2e", 32);
+      cyl(G, 0.48, 0.48, 1.1, cx, ty + 0.6, dzs, "#ffffff", 32);
+      const prof: THREE.Vector2[] = [V2(0.001, -0.28), V2(0.3, 0), V2(0.3, 0.03), V2(0.18, 0.12), V2(0.001, 0.12)];
+      const dg = new THREE.LatheGeometry(prof, 16);
+      dg.computeVertexNormals();
+      const dm = new THREE.Mesh(
+        dg.toNonIndexed(),
+        new THREE.MeshPhysicalMaterial({ color: "#f4fbff", roughness: 0.02, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0, iridescence: 1, iridescenceIOR: 1.8, emissive: "#9fd8ff", emissiveIntensity: 0.25, flatShading: true }),
+      );
+      dm.geometry.computeVertexNormals();
+      dm.position.set(cx, ty + 0.62, dzs);
+      dm.scale.setScalar(0.55);
+      this.group.add(dm);
+      this.diamond = dm;
+      // Spotlight from the ceiling: a soft beam.
+      this.sparkle = new THREE.MeshBasicMaterial({ color: "#fff6dc", transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.65, H - ty - 1.2, 24, 1, true), this.sparkle);
+      beam.position.set(cx, (H - 0.4 + ty + 0.6) / 2, dzs);
+      this.group.add(beam);
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        cyl(M, 0.03, 0.03, 0.9, cx + Math.cos(a) * 1.25, FY + 0.45, dzs + Math.sin(a) * 1.25, "#d4a548", 10);
+      }
+      for (let k = 0; k < 8; k++) {
+        const a0 = (k / 8) * Math.PI * 2, a1 = ((k + 1) / 8) * Math.PI * 2;
+        const q: THREE.Vector3[] = [];
+        for (let t = 0; t <= 4; t++) {
+          const a = a0 + ((a1 - a0) * t) / 4;
+          q.push(V(cx + Math.cos(a) * 1.25, FY + 0.84 - Math.sin((t / 4) * Math.PI) * 0.12, dzs + Math.sin(a) * 1.25));
+        }
+        tube(S, q, 0.018, 0.018, "#3d0f2e", 6);
+      }
+      panel(signDraw("The Star of New Town", "D-flawless · 105.6 carats · cut 1852", "#1a1a2a"), 512, 128, 1.05, 0.26, cx, FY + 0.55, dzs + 0.57, 0, "#1a1a2a");
+    }
+
     /* --------------------------------------------------- Dinosaur Hall */
     const ptop = plinth(cx, dz, 6.4, 15.5, 0.75, "#3a3631");
     box(S, 6.2, 0.04, 15.3, cx, ptop + 0.02, dz, "#b8a383"); // sand
@@ -647,6 +945,56 @@ export class MuseumHall {
       const sd = x < cx ? 1 : -1;
       box(S, 0.2, 2.6, 2.6, x, FY + 2.9, z, "#8f7c5c");
       panel(fossilDraw(k), 512, 512, 2.3, 2.3, x + sd * 0.11, FY + 2.9, z, (sd * Math.PI) / 2, "#b9a47e");
+    }
+
+    // Stegosaurus (west side) and Ankylosaurus (east side), each on its own platform.
+    for (const [kind, x, label, sub] of [
+      ["stego", cx - 7.6, "Stegosaurus", "roof lizard · 9 m · 17 plates · Morrison Formation, Colorado"],
+      ["anky", cx + 7.6, "Ankylosaurus", "fused lizard · 8 m · armoured back, club tail · Montana"],
+    ] as ["stego" | "anky", number, string, string][]) {
+      const z = dz + 2.7;
+      const yb = plinth(x, z, 2.7, 8.2, 0.55, "#3a3631");
+      box(S, 2.6, 0.03, 8.1, x, yb + 0.015, z, "#b8a383");
+      const q = quadruped(kind, kind === "stego" ? 0.88 : 0.82);
+      for (const g of [...q.bone, ...q.steel]) g.translate(x, yb, z);
+      Bn.push(...q.bone);
+      M.push(...q.steel);
+      panel(signDraw(label, sub, "#3b2a1c"), 1024, 256, 2.2, 0.55, x, FY + 0.32, z + 4.18, 0, "#3b2a1c");
+    }
+    // A nest of fossil eggs, half buried in sand, by the Velociraptor.
+    {
+      const nx = cx + 7.2, nz = dz - 5.3;
+      const ny = plinth(nx, nz, 1.8, 1.8, 0.5, "#3a3631");
+      cyl(S, 0.75, 0.8, 0.12, nx, ny + 0.06, nz, "#b8a383", 24);
+      lathe(S, [[0.55, 0], [0.75, 0.02], [0.78, 0.14], [0.6, 0.12], [0.5, 0.05]], nx, ny + 0.08, nz, "#a8977a", 32);
+      for (let k = 0; k < 9; k++) {
+        const a = (k / 9) * Math.PI * 2, r = k === 8 ? 0 : 0.36;
+        const eg = new THREE.SphereGeometry(0.12, 14, 10);
+        eg.scale(0.85, 1.3, 0.85);
+        eg.rotateZ(Math.cos(a) * 0.35);
+        eg.rotateX(Math.sin(a) * 0.35);
+        S.push(tint(at(eg, nx + Math.cos(a) * r, ny + 0.24, nz + Math.sin(a) * r), k % 2 ? "#cdbb98" : "#bda886"));
+      }
+      panel(signDraw("Dinosaur eggs", "Maiasaura nest · 'good mother lizard' · 76 Ma", "#3b2a1c"), 512, 128, 1.4, 0.35, nx, FY + 0.35, nz + 0.93, 0, "#3b2a1c");
+    }
+    // Two Pteranodons flying overhead, hung from the dome on fine cables.
+    {
+      const memb = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false });
+      const boneMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
+      for (const [x, y, z, ry, sc, ph] of [
+        [cx - 4.5, 11.2, dz + 4.5, 0.5, 1.0, 0],
+        [cx + 5.0, 9.6, dz - 4.0, -2.4, 0.85, 1.7],
+      ] as [number, number, number, number, number, number][]) {
+        const ptr = pteranodon(sc);
+        const grp = new THREE.Group();
+        grp.add(new THREE.Mesh(mergeParts(ptr.bone), boneMat));
+        grp.add(new THREE.Mesh(mergeParts(ptr.skin), memb));
+        grp.position.set(x, y, z);
+        grp.rotation.set(0, ry, 0.12);
+        this.group.add(grp);
+        this.flyers.push({ g: grp, ph, y });
+        for (const sd of [-1, 1]) D.push(tint(rod(V(x + sd * 2.2 * Math.cos(ry), y - 0.1, z - sd * 2.2 * Math.sin(ry)), V(x + sd * 2.2 * Math.cos(ry), H - 0.4, z - sd * 2.2 * Math.sin(ry)), 0.006, 0.006, 4), "#9aa0a6"));
+      }
     }
 
     /* ------------------------------------------------- Earth & Stones */
@@ -754,6 +1102,7 @@ export class MuseumHall {
     mk(Bn, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }), false);
     mk(G, new THREE.MeshPhysicalMaterial({ color: "#e6f3f7", roughness: 0.04, metalness: 0, transparent: true, opacity: 0.16, depthWrite: false }), true, false);
     mk(Gl, this.glow, false, false);
+    mk(J, new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.04, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02, iridescence: 0.6, emissive: "#ffffff", emissiveIntensity: 0.06, flatShading: true }), false, false);
     for (const p of planes) {
       const t = canvasTexture(p.tw, p.th, p.draw);
       const m = new THREE.Mesh(new THREE.PlaneGeometry(p.w, p.h), new THREE.MeshStandardMaterial({ map: t, color: t ? "#ffffff" : p.fb, roughness: 0.6 }));
@@ -810,6 +1159,13 @@ export class MuseumHall {
     if (Math.abs(night - this.litNight) > 0.02) {
       this.litNight = night;
       for (const m of this.lit) m.emissiveIntensity = night * (m.metalness > 0.5 ? 0.1 : 0.28);
+    }
+    this.tt += dt;
+    if (this.diamond) this.diamond.rotation.y += dt * 0.6;
+    if (this.sparkle) this.sparkle.opacity = 0.1 + 0.04 * Math.sin(this.tt * 2.3) + night * 0.06;
+    for (const f of this.flyers) {
+      f.g.position.y = f.y + Math.sin(this.tt * 0.5 + f.ph) * 0.08;
+      f.g.rotation.z = 0.12 + Math.sin(this.tt * 0.35 + f.ph) * 0.05;
     }
     this.oculus.color.setRGB(1, 0.95, 0.82).multiplyScalar(1.1 - night * 0.45);
     this.glow.color.setRGB(1, 0.96, 0.86).multiplyScalar(0.8 + night * 0.6);

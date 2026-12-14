@@ -24,6 +24,7 @@ official).
 - [Stakeholder sign-in](#stakeholder-sign-in)
 - [Connecting real data](#connecting-real-data)
 - [Deploying](#deploying)
+- [Documentation](#documentation)
 
 ---
 
@@ -52,8 +53,9 @@ official).
   night.
 
 **City detail**
-- Every tree has its own shade of green, from deep forest to sunlit yellow-green, and leaves and
-  flowers sway in the wind.
+- Trees look natural: deep greens in the shade, a muted olive in the light and a faint warm
+  yellow where the sun catches the top. Every tree has its own shade, and leaves and flowers sway
+  in the wind.
 - Building colours drift slightly from block to block.
 - Rooftop AC condensers and ventilators, wall-mounted AC units, and balconies with railings and
   pot plants.
@@ -65,9 +67,20 @@ official).
 
 **New Town**
 - A planned district with a school, mall, hotel, sports park, nursery and heritage quarter.
-- A two-hall museum with a Tyrannosaurus rex, lit from inside at night.
-- **New Town Police Station**: a two-storey station with patrol cars, a jeep, bikes, a sentry box,
-  a boom barrier, a flag and officers on the beat.
+- **Museum**, lit from inside at night:
+  - **Dinosaur Hall:** a Tyrannosaurus rex, a plated Stegosaurus, a club-tailed Ankylosaurus,
+    two flocks of Pteranodons swaying on cables overhead and a Maiasaura egg nest.
+  - **Royal Treasury:** a jewelled crown, a tiara, a necklace on a velvet bust, a sceptre, orb and
+    rings, and the **Star of New Town** diamond turning under a spotlight in a glass bell.
+- **Grand Library** 📚, on its own platform south of New Town: a fountain drop-off, an eight-column
+  portico and a copper dome. Inside: a domed rotunda lined with three tiers of books, balconies,
+  a spiral stair and an oculus; radial reading desks with green lamps; east and west stacks with
+  rolling ladders; readers, librarians and visitors.
+- **New Town Police Station**: patrol cars, a jeep, bikes, a sentry box, a boom barrier and
+  officers on the beat. Walk in through the front doors to the duty desk, the CCTV control room,
+  the briefing room and the lock-up. A K9 officer patrols with his dog, a searchlight sweeps from
+  the roof at night, and the **police helicopter** takes off from the roof, patrols over New Town
+  and lands again.
 
 ### Ride the city (🎮 *Ride the city*)
 
@@ -119,11 +132,22 @@ outfits, and the choice is saved.
 - Fairways, greens, bunkers, a pond, flags and a clubhouse.
 
 **The golf cart**
-- Parked by the clubhouse. Press **E** next to it to drive.
+- Parked by the clubhouse. Press **E** next to it to drive. Caddie Meera rides along, and the
+  headlights come on at night.
 - 🛺 **Ride the cart to my ball** (**Y**) brings the cart to you, puts you in it and drives you to
   your ball, where you hop out ready to play. Steer or brake to take over.
-- In the cart, **Q** (🛺 **Drive me to my ball**) does the same from wherever you are.
+- **Choose where it goes** (🧭): any hole's tee or green, the clubhouse, the main gate, the forest
+  footbridge, or tap anywhere on the 🗺 course map. **1 2 3** drive to the hole tees.
+- It plans a route round the pond, bunkers and greens, shown as a blue dotted line with a beacon.
+- **X** sets the pace (🐢 relaxed, 🚶 normal, 🐇 fast). **N** turns on a 🎬 cinematic camera.
 - Press **T** (📣 **Call the cart**) to bring it to you anywhere on the course.
+
+**Reading the hole**
+- 💨 **Wind** changes every hole and bends the ball's flight. An arrow on the golf pad shows it
+  relative to your shot ("into you, left → right").
+- 👁 **Hole flyover** (**O**) glides the camera from tee to green.
+- After every shot: carry, total distance, the lie and the distance left.
+- The 🗺 **course map** shows the holes, your ball, you, the cart and friends on the course.
 
 **Playing a shot**
 - **Q** walks you straight to your ball and addresses it.
@@ -135,8 +159,8 @@ outfits, and the choice is saved.
 
 **Assist (on by default)**
 - **Enter** or 🎯 **Auto shot** plays a full swing with the club and power picked for the pin.
-  Assist plays each candidate shot out in full (carry, bounces, roll, pond, fence) and picks
-  the one that finishes closest to the hole.
+  Assist plays each candidate shot out in full (carry, bounces, roll, pond, fence, wind) and picks
+  the one that finishes closest to the hole, aiming off for a crosswind.
 - A white mark on the power meter shows the power that reaches the pin.
 - Turn Assist off on the golf pad to judge the power yourself.
 
@@ -174,20 +198,20 @@ outfits, and the choice is saved.
 - Stored in this browser (like the rest of the demo). To see both sides, sign in as a citizen in
   one tab and an officer in another.
 
-### Sign in 👤
+### Your player 👤
 
-- In the city you play under your UrbanPulse account name. Tap the chip next to **Ride the
-  city** to change the name friends see or who you play as (👦 Waris or 👧 Her).
-  Change it or sign out from the chip next to **Ride the city**.
-- The profile is saved on this device; there's no password or account server.
-- Your name is what friends see in rooms and on the golf course. You can also just look around
-  as a guest.
+- In the city you play under your UrbanPulse account name.
+- Tap the name chip next to **Ride the city** to change the name friends see, or who you play as
+  (👦 Waris or 👧 Her).
+- The player profile is saved on this device. Signing in to UrbanPulse itself is covered under
+  [Stakeholder sign-in](#stakeholder-sign-in).
 
 ### Ride with friends 👥
 
 **Start a room**
-- While riding, open 👥 **Friends**, set your name, and press **Create a room**.
+- While riding, open 👥 **Friends** and press **Create a room**. Your player name is filled in.
 - Share the invite link (`/?join=CODE`). Whoever opens it gets a **Join & ride** card.
+- ⛳ **Golf invite** shares `/?join=CODE&at=golf`, which drops your friend on the first tee.
 
 **What everyone sees**
 - Each other's characters (his or hers, in your outfits) with name tags.
@@ -215,6 +239,11 @@ outfits, and the choice is saved.
 **Services**
 - Gate, helicopter tour, lights, and AC with temperature control.
 
+**Home gym**
+- A power rack with a loaded barbell, a cable crossover with weight stacks, a rowing machine, an
+  exercise bike, a punching bag, kettlebells, medicine balls, a Swiss ball, yoga mats, a pull-up
+  bar and a wall screen running a HIIT round.
+
 **CCTV with object detection**
 - Four live camera feeds with YOLO-style detection boxes: class colour, label, confidence and a
   track id that stays on each object.
@@ -230,6 +259,7 @@ outfits, and the choice is saved.
 | `/surveillance` | 7 analytics cameras: illegal parking, accidents, number plates, crowding, dumping, unattended objects, intrusion; event feed with escalation |
 | `/environment` | AQI (CPCB), PM2.5/PM10 from 16 stations (IDW), source identification, noise, urban heat island, green cover, in-browser ridge-regression forecast |
 | `/citizen` | Report potholes, garbage and leaks; track resolution; air and traffic near home; nearby services; live buses; alerts |
+| `/queries` | Residents raise queries with a department and follow the conversation; officers answer from their department's inbox (see [Queries](#queries-)) |
 
 ---
 
@@ -248,11 +278,14 @@ outfits, and the choice is saved.
 | Emotes: wave, dance, sit, phone | **1 2 3 4** |
 | Pet trick · shoot hoops / play golf | **G** · **Q** |
 | Golf (addressing the ball): aim · club · swing | **A D** · **W S** · hold **Space** |
-| Golf: auto shot (Assist) · call the cart | **Enter** · **T** |
+| Golf: auto shot (Assist) · call the cart · ride the cart to your ball | **Enter** · **T** · **Y** |
+| Golf: hole flyover | **O** |
+| Golf cart: to your ball · hole 1–3 tee · pace · cinematic camera | **Q** · **1 2 3** · **X** · **N** |
 | Mute | **M** |
 | Leave the ride | **Esc** |
 
-The 📍 **Go to** menu jumps to home rooms, the museum and the dinosaur hall. 🏠 **Home** opens the
+The 📍 **Go to** menu jumps to home rooms, the museum (Dinosaur Hall, Treasury), the Grand
+Library (steps, rotunda, stacks), the police station and the golf links. 🏠 **Home** opens the
 palace services and CCTV. 👕 opens the wardrobe.
 
 ---
@@ -316,7 +349,7 @@ Code: `lib/city3d/vision.ts`.
 ## Project structure
 
 ```
-app/                        Next.js routes (3D city at /, dashboards, auth)
+app/                        Next.js routes (3D city at /, dashboards, queries, auth)
 components/city3d/          CityView (canvas + panels), RideUI (ride HUD, home panel, wardrobe)
 lib/city3d/
   engine.ts                 scene, models, sky/water/beach shaders, lights, post-processing, camera
@@ -329,11 +362,12 @@ lib/city3d/
   avatar3d.ts, sculpt3d.ts  sculpted character, poses, outfits
   home3d.ts                 Waris Palace: rooms, activities, services, CCTV
   vision.ts                 CCTV object detection (YOLOv8 ONNX or scene tracker) + tracking
-  golf3d.ts                 Waris Golf Links: course, golf cart, ball physics, scorecard
+  golf3d.ts                 Waris Golf Links: course, fence, causeway, cart, ball physics, assist
   net.ts                    Friends mode: PeerJS rooms, invite links, remote players, chat
   district3d.ts             New Town layout, streets, trees, buildings
-  heritage3d.ts, museum3d.ts  heritage quarter and the museum halls
-  police3d.ts               New Town Police Station
+  heritage3d.ts, museum3d.ts  heritage quarter; museum halls, dinosaurs and the treasury
+  library3d.ts              the Grand Library: platform, portico, dome, rotunda, stacks, readers
+  police3d.ts               New Town Police Station: interior, K9, searchlight, helicopter
   amenities3d.ts, artads.ts school, mall, hotel, parks, billboards and their artwork
   aircon3d.ts               AC units, ventilators and balconies placed on building surfaces
   world3d.ts                lamps, steam train, airliner, fair, boats, birds, horizon
@@ -341,7 +375,9 @@ lib/city3d/
   daynight.ts, config.ts    24 h palette, places, road graph
 lib/sim/                    2D simulations behind the dashboards (traffic, forecast, vision,
                             emergency, surveillance, environment)
-lib/auth/, lib/store/       roles and access, alerts and complaints (localStorage)
+lib/auth/                   accounts, sessions, roles and which areas each role opens
+lib/store/                  city store (alerts, complaints), queries (localStorage)
+docs/                       in-depth documentation (see below)
 ```
 
 ---
@@ -369,6 +405,8 @@ lib/auth/, lib/store/       roles and access, alerts and complaints (localStorag
 | Hospital & Ambulance | hospital@urbanpulse.gov.in | 3D, emergency, environment |
 | Citizen | citizen@urbanpulse.in (or register) | 3D, citizen app |
 
+Every role also opens **Queries**: citizens raise them, and officers answer for their department.
+
 Also available: the **Ctrl/⌘ + K** command palette, the **SOS** button, and the notification bell.
 
 ---
@@ -380,6 +418,8 @@ Also available: the **Ctrl/⌘ + K** command palette, the **SOS** button, and th
   same shapes.
 - **Sensors:** replace `stationReading` with CPCB or IoT readings.
 - **Complaints and alerts:** `CityStoreProvider` is the single place to swap localStorage for an API.
+- **Queries:** every read and write goes through `lib/store/queries.ts`, so pointing it at a
+  `/api/queries` endpoint changes nothing in the UI. See [docs/queries.md](docs/queries.md).
 
 ---
 
@@ -387,6 +427,26 @@ Also available: the **Ctrl/⌘ + K** command palette, the **SOS** button, and th
 
 The app deploys to **Vercel** as a standard Next.js project. Push to `main` and Vercel builds it.
 No environment variables are required.
+
+Optional: `NEXT_PUBLIC_CITY_ASSETS` sets where the 3D models load from (see
+[Getting started](#getting-started)).
+
+---
+
+## Documentation
+
+In-depth guides live in [`docs/`](docs/README.md):
+
+| Guide | What's in it |
+|---|---|
+| [User guide](docs/user-guide.md) | Using every part of UrbanPulse, role by role |
+| [Architecture](docs/architecture.md) | How the app fits together: routes, 3D engine, simulations, stores, auth |
+| [Golf](docs/golf.md) | Course layout, ball physics and wind, Assist, cart routes and autopilot, adding a hole |
+| [Queries](docs/queries.md) | Data model, lifecycle, departments, connecting a real API |
+| [Multiplayer](docs/multiplayer.md) | Friends rooms: PeerJS, messages, what's shared |
+| [Characters](docs/characters.md) | The sculpted avatar, wardrobe, dresses, adding an outfit |
+| [Development](docs/development.md) | Setup, conventions, testing, storage keys, troubleshooting |
+| [Changelog](CHANGELOG.md) | What changed in each update |
 
 ---
 
