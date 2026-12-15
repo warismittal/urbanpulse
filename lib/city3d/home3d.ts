@@ -1050,6 +1050,12 @@ export class Home {
       m.position.set(wx - 0.67, FL1 + 1.15, zb + 0.55);
       m.rotation.y = -Math.PI / 2;
       this.levels[L1].add(m);
+      // A slim gold frame round it.
+      const fx0 = wx - 0.69, fx1 = wx - 0.655;
+      this.bb(L1, "metal", fx0, fx1, FL1 + 2.05, FL1 + 2.1, zb + 0.15, zb + 0.95, "#c9a24a");
+      this.bb(L1, "metal", fx0, fx1, FL1 + 0.2, FL1 + 0.25, zb + 0.15, zb + 0.95, "#c9a24a");
+      this.bb(L1, "metal", fx0, fx1, FL1 + 0.2, FL1 + 2.1, zb + 0.15, zb + 0.2, "#c9a24a");
+      this.bb(L1, "metal", fx0, fx1, FL1 + 0.2, FL1 + 2.1, zb + 0.9, zb + 0.95, "#c9a24a");
       this.bb(L1, "fabric", wx - 2.1, wx - 1.5, FL1, FL1 + 0.45, (za + zb) / 2 - 0.6, (za + zb) / 2 + 0.6, "#6b2e3a");
       this.actSpots.wardrobe = { x: wx - 1.0, y: FL1, z: (za + zb) / 2, yaw: Math.PI / 2, state: "idle", stand: { x: wx - 1.0, z: (za + zb) / 2 + 1.0 }, label: "Walk-in wardrobe — pick your outfit" };
     }

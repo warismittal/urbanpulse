@@ -87,12 +87,17 @@ export class GrandLibrary {
   private water: THREE.MeshStandardMaterial | null = null;
   private t = 0;
 
+  /** Reading chairs at the radial desks you can sit in (E) to read; NPC readers take a few. */
+  readonly seats: { x: number; z: number; yaw: number; y: number; taken?: boolean }[] = [];
+  /** Where the stacks are (E there to browse the shelves). */
+  readonly shelves: { x: number; z: number }[] = [];
   /** Where to stand (for "Go to"). */
   readonly spots = {
     steps: { x: LIBRARY.cx, z: -238, yaw: Math.PI },
     hall: { x: LIBRARY.cx, z: -252, yaw: Math.PI },
     rotunda: { x: LIBRARY.cx, z: -259, yaw: Math.PI },
     stacks: { x: 216, z: -273.7, yaw: -Math.PI / 2 },
+    desks: { x: LIBRARY.cx + 4.4, z: -270, yaw: Math.PI / 2 },
   };
 
   constructor() {
@@ -535,6 +540,7 @@ export class GrandLibrary {
         Lm.push(tint(at(shade, lx, FL + 1.2, lz), "#ffffff"));
         for (const sd of [-1, 1]) {
           const px = lx - Math.sin(a) * sd * 0.95, pz = lz + Math.cos(a) * sd * 0.95;
+          this.seats.push({ x: px, z: pz, yaw: Math.atan2(lx - px, lz - pz), y: FL });
           box(S, 0.45, 0.06, 0.45, px, FL + 0.46, pz, "#6b2e3a", -a);
           box(Sd, 0.45, 0.5, 0.06, px - Math.sin(a) * sd * 0.22, FL + 0.75, pz + Math.cos(a) * sd * 0.22, WOOD, -a);
           for (const o of [-0.18, 0.18]) box(Sd, 0.04, 0.44, 0.04, px + Math.cos(a) * o, FL + 0.22, pz + Math.sin(a) * o, WOOD, -a);
@@ -552,6 +558,7 @@ export class GrandLibrary {
         [-275.5, -285.5],
       ]) {
         for (let x = wx0 + 2.2; x < wx1 - 2.4; x += 2.6) {
+          this.shelves.push({ x, z: (za + zb) / 2 });
           bb(S, x - 0.35, x + 0.35, FL, FL + 4.6, za > zb ? zb : za, za > zb ? za : zb, WOOD);
           for (const sd of [-1, 1]) books(Math.abs(zb - za) - 0.2, 4.3, x + sd * 0.36, FL + 2.3, (za + zb) / 2, (sd * Math.PI) / 2);
           bb(Sd, x - 0.4, x + 0.4, FL + 4.6, FL + 4.75, Math.min(za, zb) - 0.05, Math.max(za, zb) + 0.05, WOOD2);
@@ -671,6 +678,7 @@ export class GrandLibrary {
       const lx = cx + Math.cos(a) * rr, lz = rcz + Math.sin(a) * rr;
       const px = lx - Math.sin(a) * sd * 0.95, pz = lz + Math.cos(a) * sd * 0.95;
       person(px, pz, Math.atan2(lx - px, lz - pz), "read", undefined, k % 3 === 0);
+      for (const st of this.seats) if (Math.hypot(st.x - px, st.z - pz) < 0.1) st.taken = true;
     });
     person(cx, rcz - 3.6, 0, "type"); // librarian at the enquiry desk
     person(cx + 9, hallZ - 1.1, 0, "type", undefined, true); // at the circulation desk

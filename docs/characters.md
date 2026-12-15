@@ -113,10 +113,27 @@ it reads as shadow). A silver chain and a hoop earring are optional.
   `neutral`, `smile`, `grin`, `smoulder`, `wink`, `smirk`, `pout`, `surprised` (shapes plus
   eyelids and a head tilt). Her neutral face has a soft smile.
 
+**Update 32 (new references):**
+- **His hair** `hairStyle: "flow"`: the wavy sculpted cap plus ~400 strands (`buildWaves`,
+  `length: "collar"`) from the back and sides to the collar, close to the head; colour from the
+  Style row (dark, brown, caramel) with lighter ends (`tips`).
+- **His build** `muscle` (default on): big shoulders, arms and chest in any top; an open shirt
+  gets a standing collar and open collar points; a curb chain of 84 links lying on the chest.
+- **Her hair:** `framing` adds ~70 face-framing lengths from the temples, past the cheeks and over
+  the front of the shoulders. **Nose pin**, rosier cheeks.
+- **Kurtas:** a dress with `leggings` (churidar under the kurta, painted in `pal.jeans`) and a
+  `dupatta` (`buildDupatta`: two pleated sheer panels over the shoulders with a lace border and
+  embroidered flowers, transparent, swaying with the walk).
+- **Eyelids:** the lid's rest angle tucks it behind the eye, so expressions use ~1.4 (relaxed,
+  hooded), ~1.8 (half-closed) and 2.3 (shut); hers sit a little more open.
+- **Props:** `Avatar.prop("phone" | "book" | "box", on)` (the phone's screen colour and torch
+  too); `Avatar.arms` keeps the arms busy (carry, call, look at the phone) over a walk or idle.
+
 ## Poses
 
 `Avatar.target(state)` returns joint rotations for each `AvatarState` (`idle`, `walk`, `run`,
-`drive`, `wave`, `dance`, `sit`, `golfaddr`, `golfhit`, `ride`, `flex`…). `apply()` blends toward
+`drive`, `wave`, `dance`, `sit`, `golfaddr`, `golfhit`, `ride`, `flex`, `call`, `selfie`,
+`racing`, `chess`, `readbook`, `readstand`, `carry`…). `apply()` blends toward
 them, with a faster blend for the golf swing. See [golf.md](golf.md#the-swing) for the swing.
 
 - **Her walk:** feet placed on one line, a shorter, lighter step with less heel strike, more hip

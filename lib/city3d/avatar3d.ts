@@ -19,10 +19,10 @@ import * as THREE from "three";
 import { at, tint } from "./parts";
 import { furShells, mergeAttrs, setFur, type FurOpts } from "./fur3d";
 import { BIND_POSE, BODY_BONES, bindTransforms, faceMorphs, sculptHero, type JointDef, type Paint, type Part } from "./sculpt3d";
-import { buildWaves, wavesMaterial } from "./hair3d";
+import { buildDupatta, buildWaves, dupattaMaterial, wavesMaterial } from "./hair3d";
 import { mergeParts } from "./vehicles";
 
-export type AvatarState = "idle" | "walk" | "run" | "jump" | "wave" | "dance" | "sit" | "drive" | "bike" | "pockets" | "phone" | "shoot" | "swing" | "kick" | "golfaddr" | "golfhit" | "cook" | "eat" | "sleep" | "shower" | "read" | "sitphone" | "type" | "ride" | "flex";
+export type AvatarState = "idle" | "walk" | "run" | "jump" | "wave" | "dance" | "sit" | "drive" | "bike" | "pockets" | "phone" | "shoot" | "swing" | "kick" | "golfaddr" | "golfhit" | "cook" | "eat" | "sleep" | "shower" | "read" | "sitphone" | "type" | "ride" | "flex" | "call" | "selfie" | "racing" | "chess" | "readbook" | "readstand" | "carry";
 
 export interface AvatarLook {
   skin: string;
@@ -45,7 +45,17 @@ export interface AvatarLook {
   /** Sneakers (default), ballet flats, or knee boots. */
   shoeStyle?: "sneaker" | "flats" | "boots";
   /** "swept": his thick hair swept back and to the side; "waves": her waist-length waves. */
-  hairStyle?: "quiff" | "curly" | "long" | "ponytail" | "wavy" | "swept" | "waves";
+  hairStyle?: "quiff" | "curly" | "long" | "ponytail" | "wavy" | "swept" | "waves" | "flow";
+  /** Her face-framing lengths in front of the shoulders (with "waves"). */
+  framing?: boolean;
+  /** A sheer dupatta over both shoulders: chiffon colour and its lace / embroidery colour. */
+  dupatta?: { color: string; accent: string };
+  /** Her nose pin (a small gold stud). */
+  nosePin?: boolean;
+  /** Her legs in fitted trousers under a dress (churidar under a kurta). */
+  leggings?: boolean;
+  /** His muscular build filling his clothes (default on). */
+  muscle?: boolean;
   /** Iris colour (his references: light grey-green). */
   eyes?: string;
   /** Lighter colour the long waves fade to at the ends (balayage). */
@@ -152,16 +162,18 @@ const SATIN_S: Surf = [0.38, 0, 0.35];
 export type Expression = "neutral" | "soft" | "smile" | "grin" | "smoulder" | "wink" | "smirk" | "pout" | "surprised";
 const EXPR_SHAPES = ["smile", "grin", "browUp", "browDown", "smirk", "pout"] as const;
 const EXPRESSIONS: Record<Expression, { m: Partial<Record<(typeof EXPR_SHAPES)[number], number>>; lidL: number; lidR: number; head: [number, number, number] }> = {
-  neutral: { m: {}, lidL: 0, lidR: 0, head: [0, 0, 0] },
+  // Lid values: the lid's rest angle tucks it behind the eye; ~1.5 brings its edge just over the
+  // top of the iris (a relaxed, slightly hooded look), ~1.8 is half-closed, 2.3 shut.
+  neutral: { m: { browDown: 0.25 }, lidL: 1.42, lidR: 1.42, head: [0, 0, 0] },
   /** Her resting face: the hint of a smile. */
-  soft: { m: { smile: 0.3, browUp: 0.15 }, lidL: 0.08, lidR: 0.08, head: [0, 0, 0.03] },
-  smile: { m: { smile: 1 }, lidL: 0.15, lidR: 0.15, head: [0.02, 0, 0.04] },
-  grin: { m: { grin: 1, browUp: 0.3 }, lidL: 0.5, lidR: 0.5, head: [-0.06, 0, 0.06] },
-  smoulder: { m: { browDown: 0.8, smirk: 0.35 }, lidL: 0.75, lidR: 0.75, head: [0.1, 0.12, -0.05] },
-  wink: { m: { smirk: 1, smile: 0.3 }, lidL: 2.3, lidR: 0.1, head: [0.03, -0.08, 0.1] },
-  smirk: { m: { smirk: 1, browDown: 0.25 }, lidL: 0.3, lidR: 0.3, head: [0.05, 0.1, -0.04] },
-  pout: { m: { pout: 1, browUp: 0.4 }, lidL: 0.1, lidR: 0.1, head: [0.03, 0, 0.12] },
-  surprised: { m: { browUp: 1, pout: 0.3 }, lidL: -0.25, lidR: -0.25, head: [-0.08, 0, 0] },
+  soft: { m: { smile: 0.3, browUp: 0.15 }, lidL: 1.12, lidR: 1.12, head: [0, 0, 0.03] },
+  smile: { m: { smile: 1 }, lidL: 1.45, lidR: 1.45, head: [0.02, 0, 0.04] },
+  grin: { m: { grin: 1, browUp: 0.3 }, lidL: 1.75, lidR: 1.75, head: [-0.06, 0, 0.06] },
+  smoulder: { m: { browDown: 0.8, smirk: 0.35 }, lidL: 1.8, lidR: 1.8, head: [0.1, 0.12, -0.05] },
+  wink: { m: { smirk: 1, smile: 0.3 }, lidL: 2.3, lidR: 1.45, head: [0.03, -0.08, 0.1] },
+  smirk: { m: { smirk: 1, browDown: 0.25 }, lidL: 1.6, lidR: 1.6, head: [0.05, 0.1, -0.04] },
+  pout: { m: { pout: 1, browUp: 0.4 }, lidL: 1.38, lidR: 1.38, head: [0.03, 0, 0.12] },
+  surprised: { m: { browUp: 1, pout: 0.3 }, lidL: 0.95, lidR: 0.95, head: [-0.08, 0, 0] },
 };
 
 export function paint(g: THREE.BufferGeometry, c: string, s: Surf) {
@@ -322,7 +334,9 @@ function heroSculpt(L: AvatarLook, defs: Record<string, JointDef>) {
       gym: L.outfit === "gym" && !female,
       dress: dress ? { hem: dress.hem, flare: dress.flare, sleeve: dress.sleeve, dots: !!dress.dots } : undefined,
       curly: L.hairStyle === "curly",
-      wavy: L.hairStyle === "wavy" && !female,
+      wavy: (L.hairStyle === "wavy" || L.hairStyle === "flow") && !female,
+      muscle: !female && L.muscle !== false,
+      leggings: female && !!L.leggings,
       swept: L.hairStyle === "swept" && !female,
       chestHair: !female && L.chestHair !== false,
       veins: !female,
@@ -422,12 +436,12 @@ export class Avatar {
   /** The face: set an expression and it eases in (morphs, lids, a tilt of the head). */
   expression: Expression = "neutral";
   private exprW = EXPR_SHAPES.map(() => 0);
-  private lidBase = [0, 0];
+  private lidBase = [1.4, 1.4];
   private headTilt: [number, number, number] = [0, 0, 0];
   private morphMeshes: THREE.Mesh[] = [];
   private morphShells: THREE.InstancedMesh[] = [];
   private flowU: { value: THREE.Vector4 } | null = null;
-  private hairU: { value: THREE.Vector4 } | null = null;
+  private hairU: { value: THREE.Vector4 }[] = [];
   /** Spring state for the skirt and hair (figure space, metres) and its velocity. */
   private sw = { x: 0, z: 0, vx: 0, vz: 0, hx: 0, hz: 0, hvx: 0, hvz: 0 };
   /** A hand joint, to hold things (a phone, a cup). */
@@ -621,11 +635,12 @@ export class Avatar {
     if (L.chain && this.j.chest) {
       const fem = L.body === "female";
       const col = L.chain === "gold" ? "#d8b24a" : "#d3d6da";
-      const n = fem ? 46 : 38, rx = fem ? 0.066 : 0.084, y0 = fem ? 0.292 : 0.296, drop = fem ? 0.06 : 0.078, zf = fem ? 0.086 : 0.124, zb = fem ? -0.058 : -0.084;
+      // His: a curb chain of interlocking links lying on the chest (closer links read as a chain, not beads).
+      const n = fem ? 60 : 84, rx = fem ? 0.066 : 0.086, y0 = fem ? 0.292 : 0.298, drop = fem ? 0.06 : 0.088, zf = fem ? 0.086 : 0.13, zb = fem ? -0.058 : -0.084;
       for (let k = 0; k < n; k++) {
         const t = (k / n) * Math.PI * 2, c = Math.cos(t);
         const x = Math.sin(t) * rx, y = y0 - drop * Math.max(0, c) ** 1.6, z = c > 0 ? 0.012 + (zf - 0.012) * c : 0.012 + (0.012 - zb) * c;
-        add("chest", new THREE.TorusGeometry(fem ? 0.0028 : 0.0042, fem ? 0.0008 : 0.0013, 4, q(8)), col, STEEL, x, y, z, 1, 1.4, 1, k % 2 ? Math.PI / 2 : 0, 0, t);
+        add("chest", new THREE.TorusGeometry(fem ? 0.0024 : 0.0034, fem ? 0.0007 : 0.0012, 4, q(8)), col, STEEL, x, y, z, 1, 1.5, 1, k % 2 ? Math.PI / 2 : 0.25, 0, t);
       }
       if (fem) add("chest", new THREE.OctahedronGeometry(0.007), col, STEEL, 0, y0 - drop - 0.01, zf + 0.002, 1, 1.2, 0.5);
     }
@@ -785,6 +800,10 @@ export class Avatar {
     else if (L.body === "female" && L.earrings !== false)
       for (const s of [-1, 1]) add("head", new THREE.TorusGeometry(0.011, 0.0018, 6, q(18)), GOLD, STEEL, s * 0.081, 0.054, -0.006, 1, 1, 1, 0, 0, Math.PI / 2); // small gold hoops
     if (L.hoop && L.body !== "female") add("head", new THREE.TorusGeometry(0.0068, 0.0013, 6, q(16)), "#d9dce0", STEEL, -0.081, 0.05, -0.004, 1, 1, 1, 0, 0, Math.PI / 2); // his silver hoop
+    if (L.nosePin && L.body === "female") {
+      add("head", sph(0.0017, 8, 6), GOLD, STEEL, -0.0104, 0.0675, 0.0985); // a tiny gold stud on the left nostril
+      add("head", sph(0.0008, 6, 4), "#ffffff", EYEBALL, -0.0104, 0.0682, 0.1003);
+    }
     if (L.bindi && L.body === "female") add("head", sph(0.0028, 8, 6), "#b3122e", EYEBALL, 0, 0.122, 0.0915, 1, 1, 0.4);
     if (L.clip && L.body === "female") {
       // Tortoiseshell claw clip holding the hair half-up at the back.
@@ -894,10 +913,13 @@ export class Avatar {
     const skeleton = new THREE.Skeleton(BODY_BONES.map((n) => this.j[n] as THREE.Bone));
     body.bind(skeleton);
     this.flowU = (mat as THREE.MeshStandardMaterial).userData?.uFlow ?? null;
-    // Her long waves: real strands to the waist, skinned to the same skeleton.
-    if (L.hairStyle === "waves") {
-      const W = bindTransforms(defs);
+    // Strand hair: her long waves to the waist (with face-framing lengths), his medium-length
+    // waves to the collar — real strands, skinned to the same skeleton.
+    const W = bindTransforms(defs);
+    if (L.hairStyle === "waves" || (L.hairStyle === "flow" && L.body !== "female")) {
       const hg = buildWaves({
+        length: L.hairStyle === "flow" ? "collar" : "waist",
+        front: L.hairStyle === "waves" && L.framing !== false ? 70 : 0,
         head: W.head.t,
         neckY: W.neck.t[1],
         chestY: W.chest.t[1],
@@ -909,12 +931,32 @@ export class Avatar {
         tips: L.tips,
       });
       const hm = wavesMaterial();
-      this.hairU = hm.userData.uHair;
+      this.hairU.push(hm.userData.uHair);
       const waves = new THREE.SkinnedMesh(hg, hm);
       waves.castShadow = true;
       waves.frustumCulled = false;
       this.root.add(waves);
       waves.bind(skeleton);
+    }
+    // Her dupatta: sheer chiffon over both shoulders.
+    if (L.dupatta && L.body === "female") {
+      const dg = buildDupatta({
+        chestY: W.chest.t[1],
+        spineY: W.spine.t[1],
+        hipsY: W.hips.t[1],
+        neckY: W.neck.t[1],
+        shoulderL: W.shoulderL.t,
+        shoulderR: W.shoulderR.t,
+        body: H.body.pos,
+        bones: { neck: BODY_BONES.indexOf("neck"), chest: BODY_BONES.indexOf("chest"), spine: BODY_BONES.indexOf("spine"), hips: BODY_BONES.indexOf("hips") },
+      });
+      const dm = dupattaMaterial(L.dupatta.color, L.dupatta.accent);
+      this.hairU.push(dm.userData.uHair);
+      const d = new THREE.SkinnedMesh(dg, dm);
+      d.frustumCulled = false;
+      d.renderOrder = 2;
+      this.root.add(d);
+      d.bind(skeleton);
     }
     for (const n in BIND_POSE) this.j[n].rotation.z = 0;
     this.root.updateMatrixWorld(true);
@@ -980,8 +1022,10 @@ export class Avatar {
       if (Math.abs(w - this.exprW[i]) > 1e-4) moved = true;
       this.exprW[i] = w;
     });
-    this.lidBase[0] += (E.lidL - this.lidBase[0]) * k;
-    this.lidBase[1] += (E.lidR - this.lidBase[1]) * k;
+    // Her eyes stay a little more open than his (wider, softer).
+    const off = (v: number) => (this.fem && this.expression !== "neutral" && v < 2.2 ? v - 0.22 : v);
+    this.lidBase[0] += (off(E.lidL) - this.lidBase[0]) * k;
+    this.lidBase[1] += (off(E.lidR) - this.lidBase[1]) * k;
     for (let i = 0; i < 3; i++) this.headTilt[i] += (E.head[i] - this.headTilt[i]) * k;
     if (!moved) return;
     for (const m of this.morphMeshes) if (m.morphTargetInfluences) for (let i = 0; i < EXPR_SHAPES.length; i++) m.morphTargetInfluences[i] = this.exprW[i];
@@ -995,7 +1039,7 @@ export class Avatar {
 
   /** Skirt and hair swing: damped springs driven by speed and turning, fed to the shaders. */
   private flowStep(dt: number) {
-    if (!this.flowU && !this.hairU) return;
+    if (!this.flowU && !this.hairU.length) return;
     const moving = this.state === "walk" || this.state === "run";
     const v = moving ? this.speed : 0;
     const S = this.sw;
@@ -1019,13 +1063,92 @@ export class Avatar {
       S.hz += S.hvz * h;
     }
     if (this.flowU) this.flowU.value.set(S.x, S.z, this.t, v);
-    if (this.hairU) this.hairU.value.set(this.t, S.hz - 0.01, S.hx, 0.4 + Math.sin(this.t * 0.31) * 0.3);
+    for (const u of this.hairU) u.value.set(this.t, S.hz - 0.01, S.hx, 0.4 + Math.sin(this.t * 0.31) * 0.3);
   }
 
   /** Hide the head (first-person views). */
   set headVisible(v: boolean) {
     if (this.headMesh) this.headMesh.visible = v;
     for (const k of ["lidL", "lidR"]) if (this.j[k]) this.j[k].visible = v;
+  }
+
+  /* ------------------------------------------------------------------ props */
+
+  /** What the arms are doing over a walk or idle: "carry", "call" or "phone" (null = free). */
+  arms: AvatarState | null = null;
+
+  private props: Partial<Record<"phone" | "book" | "box", THREE.Object3D>> = {};
+  private torch: THREE.SpotLight | null = null;
+  /** The phone's screen (its colour follows the app you have open). */
+  phoneScreen: THREE.MeshBasicMaterial | null = null;
+  /**
+   * Hold a prop: your phone (right hand), an open book (both hands, in front), a delivery box
+   * (both hands). Pass null to put it away. Several can be shown at once (a phone and a box).
+   */
+  prop(kind: "phone" | "book" | "box", on: boolean) {
+    let o = this.props[kind];
+    if (!on) {
+      if (o) o.visible = false;
+      if (kind === "phone" && this.torch) this.torch.visible = false;
+      return;
+    }
+    if (!o) {
+      o = new THREE.Group();
+      if (kind === "phone") {
+        // A slim phone: dark body, rounded look, a bright screen and a camera bump.
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.152, 0.008), new THREE.MeshStandardMaterial({ color: "#1a1b1f", roughness: 0.35, metalness: 0.6 }));
+        this.phoneScreen = new THREE.MeshBasicMaterial({ color: "#7fb6ff", toneMapped: false });
+        const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.066, 0.144), this.phoneScreen);
+        scr.position.z = 0.0042;
+        const cam = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.026, 0.003), new THREE.MeshStandardMaterial({ color: "#2a2b30", roughness: 0.3, metalness: 0.7 }));
+        cam.position.set(-0.018, 0.055, -0.005);
+        o.add(body, scr, cam);
+        // In the right hand, screen towards the palm side / face.
+        o.position.set(0.0, -0.075, 0.025);
+        o.rotation.set(-0.2, 0, 0);
+        this.j.handR?.add(o);
+      } else if (kind === "book") {
+        // An open hardback: two covers and two page blocks, slightly V-shaped.
+        const cover = new THREE.MeshStandardMaterial({ color: "#6b2433", roughness: 0.7 });
+        const pages = new THREE.MeshStandardMaterial({ color: "#f3ead6", roughness: 0.9 });
+        for (const s of [-1, 1]) {
+          const half = new THREE.Group();
+          const c = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.22, 0.004), cover);
+          c.position.set(s * 0.075, 0, -0.004);
+          const pg = new THREE.Mesh(new THREE.BoxGeometry(0.142, 0.21, 0.012), pages);
+          pg.position.set(s * 0.073, 0, 0.004);
+          half.add(c, pg);
+          half.rotation.y = -s * 0.22;
+          o.add(half);
+        }
+        o.position.set(0, 0.06, 0.26);
+        o.rotation.set(-0.85, 0, 0);
+        this.j.chest?.add(o);
+      } else {
+        // A delivery box (a pizza box on top of a paper bag).
+        const bx = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.05, 0.34), new THREE.MeshStandardMaterial({ color: "#d9b27a", roughness: 0.9 }));
+        const bag = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.14), new THREE.MeshStandardMaterial({ color: "#b9895a", roughness: 0.95 }));
+        bag.position.set(0.04, 0.115, 0.02);
+        o.add(bx, bag);
+        o.position.set(0, -0.06, 0.3);
+        this.j.chest?.add(o);
+      }
+      this.props[kind] = o;
+    }
+    o.visible = true;
+  }
+  /** The phone's flashlight (a spot light from the back of the phone). */
+  setTorch(on: boolean) {
+    if (on && !this.torch && this.props.phone) {
+      const l = new THREE.SpotLight("#fff6e8", 6, 22, 0.5, 0.6, 1.5);
+      l.position.set(-0.018, 0.055, -0.01);
+      const tgt = new THREE.Object3D();
+      tgt.position.set(0, 0.6, -2);
+      this.props.phone.add(l, tgt);
+      l.target = tgt;
+      this.torch = l;
+    }
+    if (this.torch) this.torch.visible = on && !!this.props.phone?.visible;
   }
 
   /** Attach something (a racket, a ball) to a joint, e.g. "handR". */
@@ -1312,6 +1435,102 @@ export class Avatar {
         p.chest = [0.1, 0, 0];
         p.__hip = [0, 0.17, -0.05];
         break;
+      case "racing": {
+        // In a racing-cabinet bucket seat: hands at ten-to-two on the wheel, leaning into the bends.
+        const steer = Math.sin(t * 1.3) * 0.25 + Math.sin(t * 3.1) * 0.08;
+        p.thighL = [-1.35, 0, 0.12];
+        p.thighR = [-1.35, 0, -0.12];
+        p.shinL = [1.15, 0, 0];
+        p.shinR = [1.15, 0, 0];
+        p.spine = [-0.22, 0, steer * 0.15];
+        p.chest = [-0.06, 0, steer * 0.1];
+        p.armL = [-1.15, 0, 0.18 - steer * 0.3];
+        p.armR = [-1.15, 0, -0.18 - steer * 0.3];
+        p.foreL = [-0.7, 0.2, 0];
+        p.foreR = [-0.7, -0.2, 0];
+        p.head = [0.1, 0, -steer * 0.2];
+        p.__hip = [0, 0.58, -0.04];
+        break;
+      }
+      case "chess": {
+        // On a stool at the chess table, leaning in, chin on one hand; now and then a move.
+        const reach = Math.max(0, Math.sin(t * 0.55) - 0.85) * 6;
+        p.thighL = [-1.45, 0, 0.12];
+        p.thighR = [-1.45, 0, -0.12];
+        p.shinL = [1.5, 0, 0];
+        p.shinR = [1.5, 0, 0];
+        p.spine = [0.25, 0, 0];
+        p.chest = [0.12, 0, 0];
+        p.armL = [-0.9, 0, 0.35];
+        p.foreL = [-2.2, 0.5, 0];
+        p.handL = [0.3, 0, 0.4];
+        p.armR = [-0.6 - reach * 0.4, 0, -0.15];
+        p.foreR = [-0.9 + reach * 0.5, -0.3, 0];
+        p.head = [0.45, Math.sin(t * 0.3) * 0.1, 0.08];
+        p.__hip = [0, 0.48, 0];
+        break;
+      }
+      case "readbook": {
+        // At a reading desk: the open book held in both hands, head bowed, a page turned now and then.
+        const turn = Math.max(0, Math.sin(t * 0.4) - 0.93) * 10;
+        p.thighL = [-1.5, 0, 0.1];
+        p.thighR = [-1.5, 0, -0.1];
+        p.shinL = [1.55, 0, 0];
+        p.shinR = [1.5, 0, 0];
+        p.spine = [0.08, 0, 0];
+        p.chest = [0.06, 0, 0];
+        p.armL = [-0.55, 0, 0.32];
+        p.armR = [-0.55 - turn * 0.1, 0, -0.32 + turn * 0.15];
+        p.foreL = [-1.45, 0.5, 0];
+        p.foreR = [-1.45 - turn * 0.2, -0.5 - turn * 0.3, 0];
+        p.handL = [0.2, 0, 0.3];
+        p.handR = [0.2, 0, -0.3];
+        p.head = [0.42, Math.sin(t * 0.25) * 0.05, 0];
+        p.__hip = [0, 0.5, 0];
+        break;
+      }
+      case "readstand":
+        // Standing with an open book in both hands.
+        p.armL = [-0.55, 0, 0.3];
+        p.armR = [-0.55, 0, -0.3];
+        p.foreL = [-1.45, 0.5, 0];
+        p.foreR = [-1.45, -0.5, 0];
+        p.handL = [0.2, 0, 0.3];
+        p.handR = [0.2, 0, -0.3];
+        p.head = [0.4, 0, 0];
+        p.chest = [0.04, 0, 0];
+        break;
+      case "call": {
+        // Phone to the right ear, the other hand talking.
+        const talk = Math.sin(t * 1.7) * 0.5 + Math.sin(t * 0.7) * 0.3;
+        p.armR = [-0.45, 0, 0.95];
+        p.foreR = [-2.45, -0.35, 0];
+        p.handR = [0.2, 0.3, 0.3];
+        p.armL = [-0.35 + Math.max(0, talk) * 0.4, 0, 0.18];
+        p.foreL = [-0.9 - Math.max(0, talk) * 0.6, 0.3, 0];
+        p.head = [0.06, Math.sin(t * 0.5) * 0.2, -0.12];
+        p.hips = [0, Math.sin(t * 0.3) * 0.08, 0];
+        break;
+      }
+      case "selfie":
+        // Arm out and up, phone facing you; a little head tilt for the camera.
+        p.armR = [-1.3, 0.3, 0.35];
+        p.foreR = [-0.5, 0, 0];
+        p.handR = [-0.3, Math.PI * 0.85, 0];
+        p.armL = [-0.15, 0, 0.25];
+        p.foreL = [-0.4, 0.2, 0];
+        p.head = [-0.06, -0.25, 0.12];
+        p.chest = [-0.04, -0.15, 0];
+        break;
+      case "carry":
+        // A box held in front in both hands.
+        p.armL = [-0.6, 0, 0.18];
+        p.armR = [-0.6, 0, -0.18];
+        p.foreL = [-1.2, 0.3, 0];
+        p.foreR = [-1.2, -0.3, 0];
+        p.handL = [0, 0, 0.6];
+        p.handR = [0, 0, -0.6];
+        break;
       case "drive":
         p.thighL = [-1.4, 0, 0.1];
         p.thighR = [-1.4, 0, -0.1];
@@ -1533,6 +1752,12 @@ export class Avatar {
         p.chest = [-0.15 * fwd, 0, 0];
         break;
       }
+    }
+    // Arms busy while walking or standing: carrying a box, on a call, or looking at your phone.
+    if (this.arms && this.arms !== state && (state === "walk" || state === "run" || state === "idle")) {
+      const o = this.target(this.arms);
+      for (const k of ["armL", "armR", "foreL", "foreR", "handL", "handR"] as const) if (o[k]) p[k] = o[k];
+      if (this.arms !== "carry" && o.head) p.head = [o.head[0] * 0.7, o.head[1], o.head[2]];
     }
     return p;
   }

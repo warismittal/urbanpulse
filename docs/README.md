@@ -14,6 +14,7 @@ you want to use UrbanPulse, or with the architecture guide if you want to change
 | [Queries](queries.md) | Developers | Data model, lifecycle, departments, routing, connecting a real API |
 | [Multiplayer](multiplayer.md) | Developers | Friends rooms over PeerJS: messages, shared state, limits |
 | [Characters](characters.md) | Developers | Sculpted avatars, poses, wardrobe, dresses, adding an outfit |
+| [Games, reading & phone](games.md) | Developers | Waris Game Zone, chess engine, Pulse Racer, the reading shelf, the phone and PulseEats deliveries |
 | [Horses](horses.md) | Developers | The riding meadow, sculpted horses, gaits, tack, riding controls, adding a horse |
 | [Development](development.md) | Developers | Setup, conventions, testing, storage keys, deploying, troubleshooting |
 | [Changelog](../CHANGELOG.md) | Everyone | What changed in each update |

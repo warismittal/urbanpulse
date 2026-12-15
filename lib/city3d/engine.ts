@@ -1089,7 +1089,24 @@ export class CityEngine {
       this.stars.position.copy(this.camera.position);
     }
     this.composer.render(dt);
+    // One-shot captures (a selfie): read the canvas right after drawing, before it's presented.
+    if (this.captures.length) {
+      const list = this.captures;
+      this.captures = [];
+      for (const f of list) {
+        try {
+          f(this.renderer.domElement);
+        } catch {
+          /* ignore */
+        }
+      }
+    }
   };
+  private captures: ((c: HTMLCanvasElement) => void)[] = [];
+  /** Run `f` with the canvas just after the next frame is drawn (for screenshots / selfies). */
+  capture(f: (c: HTMLCanvasElement) => void) {
+    this.captures.push(f);
+  }
 
   /* ---------------------------------------------------------------- utils */
 

@@ -11,6 +11,8 @@ import * as THREE from "three";
 
 export class Mirror extends THREE.Mesh {
   static before: (() => void)[] = [];
+  /** One reflection pass at a time (mirrors don't reflect each other's passes). */
+  static rendering = false;
   static after: (() => void)[] = [];
   private rt: THREE.WebGLRenderTarget;
   private cam = new THREE.PerspectiveCamera();
@@ -28,24 +30,40 @@ export class Mirror extends THREE.Mesh {
       vertexShader: `
 uniform mat4 textureMatrix;
 varying vec4 vUv;
+varying vec2 vLocal;
+varying vec3 vWorld;
+varying vec3 vNormalW;
 #include <common>
 #include <logdepthbuf_pars_vertex>
 void main() {
   vUv = textureMatrix * vec4(position, 1.0);
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  vLocal = position.xy;
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vWorld = w.xyz;
+  vNormalW = normalize(mat3(modelMatrix) * vec3(0.0, 0.0, 1.0));
+  gl_Position = projectionMatrix * viewMatrix * w;
   #include <logdepthbuf_vertex>
 }`,
       fragmentShader: `
 uniform sampler2D tDiffuse;
 uniform vec3 tint;
 varying vec4 vUv;
+varying vec2 vLocal;
+varying vec3 vWorld;
+varying vec3 vNormalW;
 #include <logdepthbuf_pars_fragment>
+float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
 void main() {
   #include <logdepthbuf_fragment>
-  vec4 c = texture2DProj(tDiffuse, vUv);
-  // A faint silvering tint and a touch of edge darkening, like real glass.
-  vec2 e = abs(vUv.xy / vUv.w - 0.5);
-  gl_FragColor = vec4(c.rgb * tint * (1.0 - 0.08 * smoothstep(0.38, 0.5, max(e.x, e.y))), 1.0);
+  vec3 c = texture2DProj(tDiffuse, vUv).rgb;
+  // Real silvered glass: about 90 % reflective with a faint green-grey cast, a little darker
+  // when seen at a grazing angle, and the softest haze of smudges catching the light.
+  vec3 V = normalize(cameraPosition - vWorld);
+  float graze = 1.0 - abs(dot(V, vNormalW));
+  float smudge = smoothstep(0.55, 0.9, n2(vLocal * 7.0)) * smoothstep(0.4, 0.8, n2(vLocal * 2.3 + 5.0));
+  vec3 col = c * tint * (0.92 - 0.08 * graze * graze) + vec3(0.035) * smudge + vec3(0.012);
+  gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`,
@@ -61,8 +79,9 @@ void main() {
     const view = new THREE.Vector3(), look = new THREE.Vector3(), target = new THREE.Vector3();
     const plane = new THREE.Plane(), clip = new THREE.Vector4(), q = new THREE.Vector4();
     let busy = false;
+    const size = new THREE.Vector2();
     this.onBeforeRender = (renderer, scene, camera) => {
-      if (busy) return;
+      if (busy || Mirror.rendering) return;
       P.setFromMatrixPosition(this.matrixWorld);
       C.setFromMatrixPosition(camera.matrixWorld);
       if (P.distanceTo(C) > this.range) return;
@@ -98,7 +117,13 @@ void main() {
       e[6] = clip.y;
       e[10] = clip.z + 1 - 0.003;
       e[14] = clip.w;
+      // The reflection is sampled in screen space, so render it at (most of) the screen's
+      // resolution: a sharp, natural image rather than a blurry, blocky one.
+      renderer.getDrawingBufferSize(size);
+      const tw = Math.min(2048, Math.round(size.x * 0.85)), th = Math.min(2048, Math.round(size.y * 0.85));
+      if (Math.abs(this.rt.width - tw) > 16 || Math.abs(this.rt.height - th) > 16) this.rt.setSize(tw, th);
       busy = true;
+      Mirror.rendering = true;
       this.visible = false;
       for (const f of Mirror.before) f();
       const prevRT = renderer.getRenderTarget();
@@ -117,6 +142,7 @@ void main() {
       for (const f of Mirror.after) f();
       this.visible = true;
       busy = false;
+      Mirror.rendering = false;
     };
   }
 

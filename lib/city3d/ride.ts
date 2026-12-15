@@ -513,6 +513,8 @@ export const WARDROBE = {
     { id: "lavender", label: "Lavender sweatshirt", swatch: "#a993d6", look: { outfit: "bomber", jacket: "#a993d6", trim: "#9580c4", tee: "#a993d6", zip: "#a993d6" } },
     { id: "kurti", label: "Teal kurti", swatch: "#1f8a8a", look: { outfit: "bomber", jacket: "#1f8a8a", trim: "#d9b24a", tee: "#1f8a8a", zip: "#d9b24a" } },
     { id: "shirt-white", label: "Open white shirt (his)", swatch: "#f4f2ec", look: { outfit: "shirt", jacket: "#f4f2ec", trim: "#f4f2ec", tee: "#f4f2ec", chain: "silver" } },
+    { id: "shirt-butter", label: "Fitted butter-yellow shirt, open (his)", swatch: "#efe3a2", look: { outfit: "shirt", jacket: "#efe3a2", trim: "#efe3a2", tee: "#efe3a2", jeans: "#17171a" } },
+    { id: "shirt-crisp", label: "Fitted crisp white shirt, open (his)", swatch: "#f6f5f1", look: { outfit: "shirt", jacket: "#f6f5f1", trim: "#f6f5f1", tee: "#f6f5f1", chain: "silver" } },
     { id: "shirt-noir", label: "Open black shirt (his)", swatch: "#151417", look: { outfit: "shirt", jacket: "#19181b", trim: "#19181b", tee: "#19181b", chain: "silver" } },
     { id: "shirt-stripe", label: "Open pinstripe shirt (his)", swatch: "#7a7466", look: { outfit: "shirt", jacket: "#8a8474", trim: "#8a8474", tee: "#8a8474", chain: "silver", pattern: { kind: "stripes", color: "#5e5a4e" } } },
     { id: "tee-charcoal", label: "Charcoal tee", swatch: "#3a3b3f", look: { outfit: "knit", jacket: "#3a3b3f", trim: "#3a3b3f", tee: "#3a3b3f" } },
@@ -543,6 +545,10 @@ export const WARDROBE = {
   ],
   /** Her frocks and dresses (jacket = fabric, trim = sash). hem: metres below the hips; flare: skirt spread. */
   dresses: [
+    // Kurtas (from the references): a straight kurta to the knee with an embroidered V yoke,
+    // fitted churidar underneath, and a sheer dupatta over both shoulders.
+    { id: "kurta-rose", label: "Ivory kurta with pink roses & pink dupatta", swatch: "#f1e7dc", look: { outfit: "dress", jacket: "#f3ebe0", trim: "#e7c7b3", leggings: true, jeans: "#f1e7dc", pattern: { kind: "floral", color: "#e48b9a", accent: "#8fae7e" }, dress: { hem: 0.42, flare: 0.1, sleeve: "long" }, dupatta: { color: "#f3a6b6", accent: "#f9dbe2" } } },
+    { id: "kurta-sky", label: "Powder-blue chikankari kurta & dupatta", swatch: "#bcd6ea", look: { outfit: "dress", jacket: "#bcd6ea", trim: "#d9e8f3", leggings: true, jeans: "#bcd6ea", pattern: { kind: "eyelet", color: "#eef5fb" }, dress: { hem: 0.45, flare: 0.12, sleeve: "long" }, dupatta: { color: "#c5dcef", accent: "#f2f7fb" } } },
     { id: "cream-flow", label: "Cream flowing maxi dress", swatch: "#f3ead8", look: { outfit: "dress", jacket: "#f3ead8", trim: "#efe4cf", dress: { hem: 0.78, flare: 0.3, sleeve: "long" }, pattern: { kind: "eyelet", color: "#e7dcc6" } } },
     { id: "renaissance", label: "Green renaissance gown", swatch: "#3e5a3a", look: { outfit: "dress", jacket: "#3e5a3a", trim: "#efe6d2", offShoulder: true, dress: { hem: 0.86, flare: 0.36, sleeve: "long" } } },
     { id: "floral-gown", label: "White floral gown, pink bodice", swatch: "#f4ecec", look: { outfit: "dress", jacket: "#f5f0ee", trim: "#e9a9b6", offShoulder: true, pattern: { kind: "floral", color: "#e9a9b6", accent: "#8fb08a" }, dress: { hem: 0.84, flare: 0.34, sleeve: "long" } } },
@@ -582,13 +588,21 @@ export type WardrobePick = {
   herBottom: string;
   herShoes: string;
   /** His hair: natural waves, curls or a quiff; stubble or a full beard; a chain; a hoop earring. */
-  hisHair?: "wavy" | "curly" | "quiff" | "swept";
+  hisHair?: "wavy" | "curly" | "quiff" | "swept" | "flow";
+  /** His hair colour: near-black, dark brown or caramel. */
+  hisHairColor?: "dark" | "brown" | "caramel";
+  /** Her face-framing lengths (with the waist-length waves). */
+  framing?: boolean;
+  /** Her nose pin. */
+  nosePin?: boolean;
   /** His chest hair (with an open shirt or shirtless). */
   chestHair?: boolean;
   /** Her satin hair bow. */
   bow?: boolean;
   /** Set once the saved look has been moved to the update-31 characters. */
   v31?: boolean;
+  /** Set once the saved look has been moved to the update-32 characters. */
+  v32?: boolean;
   stubble?: boolean;
   chain?: boolean;
   hoop?: boolean;
@@ -600,26 +614,30 @@ export type WardrobePick = {
   sunnies?: boolean;
 };
 const DEFAULT_PICK: WardrobePick = {
-  top: "hoodie-red",
+  top: "shirt-crisp",
   bottom: "jeans-dark",
   shoes: "black",
-  glasses: true,
+  glasses: false,
   curly: true,
   beard: true,
   body: "male",
   herHair: "waves",
-  herTop: "cream-flow",
+  herTop: "kurta-rose",
   herBottom: "jeans-blue",
   herShoes: "flats-blush",
-  hisHair: "swept",
+  hisHair: "flow",
+  hisHairColor: "dark",
+  framing: true,
+  nosePin: true,
+  v32: true,
   chestHair: true,
-  bow: true,
+  bow: false,
   v31: true,
   stubble: false,
   chain: true,
   hoop: false,
   herBangs: true,
-  herEarrings: "hoops",
+  herEarrings: "jhumka",
   bindi: false,
   clip: false,
   sunnies: false,
@@ -1001,6 +1019,12 @@ export class Ride {
     const down = (e: KeyboardEvent) => {
       if (typing(e)) return; // typing a name or a chat message
       const k = e.key.toLowerCase();
+      // A book or a game is open: it has the keyboard (Esc closes it).
+      if (this.overlay) {
+        if (k === "escape") this.closeOverlay();
+        return;
+      }
+      if (k === "p" && (this.mode === "walk" || this.mode === "horse") && !this.portrait) return this.togglePhone();
       if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
       if (k === "escape") {
         // Esc first releases the first-person mouse look; it only ends the ride after that.
@@ -1249,7 +1273,14 @@ export class Ride {
     try {
       const v = JSON.parse(localStorage.getItem("urbanpulse:wardrobe") || "null");
       // Saved before update 31: move to the new characters (swept hair, waist-length waves and a bow).
-      if (v && typeof v === "object") return { ...DEFAULT_PICK, ...v, ...(v.v31 ? {} : { hisHair: "swept", herHair: "waves", bow: true, chestHair: true, v31: true }) };
+      // …and before update 32: his medium-length waves, her face-framing lengths, the rose kurta, jhumkas.
+      if (v && typeof v === "object")
+        return {
+          ...DEFAULT_PICK,
+          ...v,
+          ...(v.v31 ? {} : { herHair: "waves", bow: true, chestHair: true, v31: true }),
+          ...(v.v32 ? {} : { hisHair: "flow", framing: true, nosePin: true, herTop: "kurta-rose", herEarrings: "jhumka", bow: false, glasses: false, ...(v.top === "hoodie-red" || !v.top ? { top: "shirt-crisp" } : {}), v32: true }),
+        };
     } catch {
       /* storage unavailable */
     }
@@ -1287,9 +1318,12 @@ export class Ride {
         glasses: hGym ? false : p.sunnies || p.glasses,
         eyewear: p.sunnies ? "rect" : "round",
         hairStyle: p.herHair === "ponytail" || hGym ? "ponytail" : p.herHair === "waves" ? "waves" : "long",
-        tips: "#7a4e2c",
+        tips: "#5a3826",
         bow: p.bow && p.herHair !== "ponytail" && !hGym ? "#f1e6cf" : undefined,
-        eyes: "#5a3519",
+        eyes: "#4a2c17",
+        framing: p.framing !== false,
+        nosePin: p.nosePin !== false,
+        hair: "#1c120c",
       } as AvatarLook;
     }
     const hair = p.hisHair ?? (p.curly ? "curly" : "quiff");
@@ -1300,14 +1334,16 @@ export class Ride {
       ...(shoes.look as Partial<AvatarLook>),
       glasses: gym ? false : p.glasses,
       hairStyle: hair,
+      hair: { dark: "#1b120d", brown: "#3b2516", caramel: "#7a4a24" }[p.hisHairColor ?? "dark"],
+      tips: { dark: "#2a1b12", brown: "#5a3a22", caramel: "#a0703c" }[p.hisHairColor ?? "dark"],
       beardOn: p.beard,
       stubble: !!p.stubble,
       chain: p.chain !== false && (gym || (top.look as Partial<AvatarLook>).outfit === "shirt") ? "silver" : undefined,
       hoop: !!p.hoop,
       chestHair: p.chestHair !== false,
       // From the references: light grey-green eyes, a deeper beard.
-      eyes: "#71806a",
-      beard: "#140d09",
+      eyes: p.hisHairColor === "caramel" ? "#6f9a63" : "#71806a",
+      beard: p.hisHairColor === "caramel" ? "#4a2e18" : "#140d09",
     };
   }
   /** Change clothes (rebuilds your figure; takes a moment the first time for each look). */
@@ -1898,6 +1934,7 @@ export class Ride {
   /** Emotes while on foot (press again to stop). */
   act(e: AvatarState) {
     if (this.mode !== "walk") return;
+    if (this.carrying) return this.putDown();
     this.emote = this.emote === e ? null : e;
     this.onChange?.();
   }
@@ -2241,6 +2278,7 @@ export class Ride {
     if (this.mode === "horse") return this.dismount();
     if (this.mode === "walk") {
       if (this.nearHorse) return this.mount(this.nearHorse);
+      if (this.nearSpot) return this.nearSpot.act();
       if (!this.nearby && this.nearTake) return this.takeCar(this.nearTake);
       if (!this.nearby) return;
       const g = this.garage.get(this.nearby)!;
@@ -2306,7 +2344,7 @@ export class Ride {
   }
 
   /** Walk mode: jump to a place — home (the palace hall) or the museum (its lobby). */
-  goTo(where: "home" | "museum" | "museumWest" | "dino" | "treasury" | "living" | "kitchen" | "security" | "upstairs" | "bedroom" | "gym" | "golf" | "golfCart" | "library" | "libraryRotunda" | "libraryStacks" | "police" | "meadow" | "stable" | "arena") {
+  goTo(where: "home" | "museum" | "museumWest" | "dino" | "treasury" | "living" | "kitchen" | "security" | "upstairs" | "bedroom" | "gym" | "golf" | "golfCart" | "library" | "libraryRotunda" | "libraryStacks" | "police" | "meadow" | "stable" | "arena" | "gamezone" | "readingRoom") {
     if (this.mode !== "walk") this.start("walk");
     const R = this.life.newtown.meadow.spots;
     const s = this.home.spots();
@@ -2331,6 +2369,8 @@ export class Ride {
       libraryRotunda: { ...L.rotunda, y: 1.2, label: "Grand Library · the Rotunda Reading Room under the dome" },
       libraryStacks: { ...L.stacks, y: 1.2, label: "Grand Library · West Stacks — history, literature, the arts" },
       meadow: { ...R.meadow, label: "🐴 Waris Riding Meadow — walk up to a horse and press E to ride" },
+      gamezone: { ...this.life.newtown.arcade.spots.door, label: "🎮 Waris Game Zone — racing cabinets and chess tables inside; sit at one and press E" },
+      readingRoom: { ...this.life.newtown.library.spots.desks, label: "📖 The reading desks — sit at a free chair and press E to read" },
       stable: { ...R.stable, label: "🐴 The stable — Toofan and Rani are tied up at the rail · E to ride" },
       arena: { ...R.arena, label: "🐴 The riding arena — sand, rails and two jumps" },
       police: { x: P.x0 - 3, z: (P.z0 + P.z1) / 2, yaw: Math.PI / 2, label: "New Town Police Station · walk in through the glass doors" },
@@ -2353,6 +2393,204 @@ export class Ride {
 
   /** At home: sit and watch TV, take a shower, read the newspaper, sleep, or open the wardrobe. */
   private homeSeat: (Home["actSpots"][string] & { kind: string }) | null = null;
+
+  /* ------------------------------------------- reading, the game zone, overlays */
+
+  /** A full-screen activity on top of the city: reading a book, chess, or Pulse Racer. */
+  overlay: null | "book" | "chess" | "racing" = null;
+  /** Where the overlay was opened: a seat in the world, or your phone. */
+  overlayFrom: "seat" | "phone" | "stand" | null = null;
+  /** Something you can do here with E (sit and read, browse the shelves, play a game). */
+  private nearSpot: { label: string; act: () => void } | null = null;
+  openOverlay(kind: "book" | "chess" | "racing", from: "seat" | "phone" | "stand" = "phone") {
+    this.overlay = kind;
+    this.overlayFrom = from;
+    this.keys.clear();
+    if (from === "phone" && this.avatar) this.avatar.arms = "phone";
+    this.onChange?.();
+  }
+  closeOverlay() {
+    const was = this.overlayFrom;
+    this.overlay = null;
+    this.overlayFrom = null;
+    if (was === "seat") this.leaveSeat();
+    if (was === "stand" && this.emote === "readstand") this.emote = null;
+    if (this.avatar) {
+      this.avatar.prop("book", false);
+      if (was === "phone" && !this.phoneOpen) this.avatar.arms = null;
+    }
+    this.onChange?.();
+  }
+  /** Sit at a spot (reading chair, racing seat, chess stool) facing `yaw`, then open the activity. */
+  private sitAt(x: number, y: number, z: number, yaw: number, state: AvatarState, kind: string, label: string, overlay: "book" | "chess" | "racing") {
+    this.leaveSeat();
+    const back = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)).multiplyScalar(0.9);
+    this.pos.set(x + back.x, y, z + back.z);
+    this.v = this.vy = 0;
+    this.emote = null;
+    this.yaw = this.moveYaw = yaw;
+    this.homeSeat = { x, y, z, yaw, state, stand: { x: x + back.x, z: z + back.z }, label, kind };
+    if (overlay === "book") this.ensureAvatar().prop("book", true);
+    // Camera: over the shoulder, close.
+    this.camYaw = yaw;
+    this.look.yaw = 0.6;
+    this.look.pitch = -0.2;
+    this.look.dist = 2.6;
+    this.hud.status = `${label} — close the ${overlay === "book" ? "book" : "game"} to get up`;
+    this.openOverlay(overlay, "seat");
+  }
+  /** Things to do with E where you're standing (the library and the Game Zone). */
+  private scanSpots() {
+    this.nearSpot = null;
+    const nt = this.life?.newtown;
+    if (!nt) return;
+    const P = this.pos;
+    const L = nt.library;
+    if (L && Math.abs(P.y - 1.2) < 0.8 && P.x > 190 && P.x < 290 && P.z < -212 && P.z > -300) {
+      let best: (typeof L.seats)[number] | null = null, bd = 1.3;
+      for (const st of L.seats) {
+        if (st.taken) continue;
+        const d = Math.hypot(st.x - P.x, st.z - P.z);
+        if (d < bd) (bd = d), (best = st);
+      }
+      if (best) {
+        const st = best;
+        this.nearSpot = { label: "📖 E to sit and read", act: () => this.sitAt(st.x, st.y, st.z, st.yaw, "readbook", "readbook", "Reading at the Grand Library", "book") };
+        return;
+      }
+      for (const sh of L.shelves)
+        if (Math.abs(sh.x - P.x) < 1.4 && Math.abs(sh.z - P.z) < 5.5) {
+          this.nearSpot = {
+            label: "📚 E to browse the shelves",
+            act: () => {
+              this.ensureAvatar().prop("book", true);
+              this.emote = "readstand";
+              this.openOverlay("book", "stand");
+            },
+          };
+          return;
+        }
+    }
+    const G = nt.arcade;
+    if (G && G.on(P.x, P.z)) {
+      const st = G.stationNear(P.x, P.z, 1.5);
+      if (st) this.nearSpot = { label: st.kind === "racing" ? "🏎️ E to play Pulse Racer" : "♟️ E to play chess", act: () => this.sitAt(st.x, st.y - 0.0, st.z, st.yaw, st.kind === "racing" ? "racing" : "chess", st.kind, st.kind === "racing" ? "In the racing seat" : "At the chess table", st.kind === "racing" ? "racing" : "chess") };
+    }
+  }
+
+  /* ---------------------------------------------------------------- phone */
+
+  /** Your phone is out (in your hand, the phone UI open). */
+  phoneOpen = false;
+  /** On a call with… (name), and since when. */
+  call: { name: string; since: number } | null = null;
+  torchOn = false;
+  /** Your PulseEats orders. */
+  get orders() {
+    return this.life?.deliveries?.orders ?? [];
+  }
+  togglePhone(on = !this.phoneOpen) {
+    if (this.mode !== "walk" && this.mode !== "horse") on = false;
+    this.phoneOpen = on;
+    const a = this.avatar;
+    if (a) {
+      a.prop("phone", on);
+      a.arms = on ? (this.call ? "call" : "phone") : null;
+      if (!on) a.setTorch(false);
+    }
+    if (!on) {
+      this.call = null;
+      this.torchOn = false;
+      if (this.portrait && this.selfieCam) this.setPortrait(null);
+      this.selfieCam = false;
+    }
+    this.onChange?.();
+  }
+  /** Phone screen colour (follows the app). */
+  phoneGlow(color: string) {
+    this.avatar?.phoneScreen?.color.set(color);
+  }
+  startCall(name: string) {
+    this.call = { name, since: Date.now() };
+    if (this.avatar) this.avatar.arms = "call";
+    // A friend online gets a ring in the chat.
+    if ([...this.friends.players.values()].some((p) => p.name === name)) this.friends.say(`📞 calling ${name}…`);
+    this.onChange?.();
+  }
+  endCall() {
+    this.call = null;
+    if (this.avatar && this.phoneOpen) this.avatar.arms = "phone";
+    this.onChange?.();
+  }
+  setTorch(on: boolean) {
+    this.torchOn = on;
+    this.avatar?.setTorch(on);
+    this.onChange?.();
+  }
+  /** Selfie camera: the phone's front camera (a close portrait), and the selfie pose. */
+  selfieCam = false;
+  setSelfie(on: boolean) {
+    this.selfieCam = on;
+    if (on) {
+      this.emote = "selfie";
+      this.setPortrait("close");
+      this.portraitOrbit = 0;
+      this.portraitPitch = 0.12;
+    } else {
+      if (this.emote === "selfie") this.emote = null;
+      this.setPortrait(null);
+    }
+    this.onChange?.();
+  }
+  /** Take a picture of what the camera sees now (a selfie, or the view): a small JPEG data URL. */
+  snap(done: (url: string) => void) {
+    this.engine.capture((c) => {
+      const W = 540, H = 720;
+      const out = document.createElement("canvas");
+      out.width = W;
+      out.height = H;
+      const g = out.getContext("2d");
+      if (!g) return;
+      // Centre crop to 3:4.
+      const r = Math.min(c.width / W, c.height / H);
+      const sw = W * r, sh = H * r;
+      g.drawImage(c, (c.width - sw) / 2, (c.height - sh) / 2, sw, sh, 0, 0, W, H);
+      done(out.toDataURL("image/jpeg", 0.82));
+    });
+  }
+  /** Order food (or flowers…) to where you are: a PulseEats rider (or a drone) brings it. */
+  orderItem(item: string, emoji: string) {
+    const d = this.life?.deliveries;
+    if (!d) return null;
+    const me = () => (this.avatar?.root.parent ? this.avatar.root.getWorldPosition(new THREE.Vector3()) : this.pos.clone());
+    const o = d.order(
+      item,
+      emoji,
+      me,
+      () => {
+        // It's here: you take the box (E or the phone puts it away).
+        const a = this.ensureAvatar();
+        a.prop("box", true);
+        a.arms = "carry";
+        this.carrying = `${emoji} ${item}`;
+        this.hud.status = `${emoji} Your ${item} is here! (1–5 to put it down and enjoy)`;
+        this.onChange?.();
+      },
+      () => this.onChange?.(),
+    );
+    this.onChange?.();
+    return o;
+  }
+  /** What you're carrying (a delivery). */
+  carrying: string | null = null;
+  putDown() {
+    if (!this.carrying || !this.avatar) return;
+    this.avatar.prop("box", false);
+    this.avatar.arms = this.phoneOpen ? "phone" : null;
+    this.carrying = null;
+    this.emote = "eat";
+    this.onChange?.();
+  }
   get doing() {
     return this.homeSeat?.kind ?? null;
   }
@@ -2388,6 +2626,11 @@ export class Ride {
     if (!this.homeSeat) return;
     const k = this.homeSeat.kind;
     this.homeSeat = null;
+    if (this.overlay && this.overlayFrom === "seat") {
+      this.overlay = null;
+      this.overlayFrom = null;
+    }
+    this.avatar?.prop("book", false);
     if (k === "read") this.home.news.visible = false;
     if (k === "shower") this.home.showering = null;
     if (this.avatar) this.avatar.root.rotation.x = 0;
@@ -2823,6 +3066,8 @@ export class Ride {
     // Any other vehicle within reach — in traffic, parked at an emergency, or one you left — can be taken over.
     if (!this.nearby && !this.homeSeat) this.scanTakeovers();
     else ((this.nearTake = null), (this.takeList = []), (this.marker.group.visible = false));
+    if (!this.homeSeat) this.scanSpots();
+    else this.nearSpot = null;
     // A horse close by (in the riding meadow) can be mounted.
     this.nearHorse = null;
     const horses = this.life?.newtown?.meadow?.horses ?? [];
@@ -2835,6 +3080,7 @@ export class Ride {
     const gi = this.golfInfo;
     if (gi && this.golf.noteT > 0) this.hud.status = this.golf.note;
     else if (this.nearHorse) this.hud.status = `🐴 Press E to ride ${this.nearHorse.name}`;
+    else if (this.nearSpot) this.hud.status = this.nearSpot.label;
     else if (this.nearby) this.hud.status = this.nearby === "car" ? `Press E to drive your ${this.carModel.label.toLowerCase()}` : "Press E to ride the bike";
     else if (this.nearTake) this.hud.status = `${this.nearTake.prof.icon} E to take over the ${this.nearTake.label}${this.nearTake.v > 1 ? ` (moving, ${Math.round(this.nearTake.v * 3.6)} km/h)` : ""}${this.takeList.length > 1 ? ` · Tab: next of ${this.takeList.length}` : ""}`;
     else if (gi && this.actT <= 0 && performance.now() - this.golfWalkAsk > 3500)

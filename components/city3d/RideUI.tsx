@@ -5,6 +5,11 @@ import { CAR_MODELS, CAR_PAINTS, CAR_RIMS, CAR_TRIMS, WARDROBE, type Ride, type 
 import { useCity3D } from "@/components/city3d/CityView";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth/auth-context";
+import { PhoneUI } from "@/components/city3d/PhoneUI";
+import dynamic from "next/dynamic";
+const BookReader = dynamic(() => import("@/components/city3d/BookReader"), { ssr: false });
+const ChessGame = dynamic(() => import("@/components/city3d/games/ChessGame"), { ssr: false });
+const Racer = dynamic(() => import("@/components/city3d/games/Racer"), { ssr: false });
 
 const MODES: { id: RideMode; label: string; icon: string; blurb: string }[] = [
   { id: "walk", label: "Walk around", icon: "🚶", blurb: "Start at home · museum, hop in a car" },
@@ -430,6 +435,8 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
               ["museumWest", "🚪", "Museum west gate", "Walk in through the open doors"],
               ["golf", "⛳", "Golf links", "Hole 1 tee · Q to play"],
               ["golfCart", "🛺", "Golf cart", "By the clubhouse · E to drive"],
+              ["gamezone", "🎮", "Game Zone", "Racing & chess · E at a seat"],
+              ["readingRoom", "📖", "Reading desks", "Grand Library · E to read"],
               ["stable", "🐴", "Stable", "Saddled horses · E to ride"],
               ["meadow", "🌾", "Riding meadow", "Grassy fields, bridle path"],
               ["arena", "🏇", "Riding arena", "Sand school with jumps"],
@@ -501,7 +508,15 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
       {isWalk && ride.golfInfo ? <GolfPad ride={ride} /> : null}
       {ride.golfCartInfo ? <CartPanel ride={ride} /> : null}
       {ride.horseInfo ? <HorsePanel ride={ride} /> : null}
-      {ride.portrait ? <PortraitPanel ride={ride} /> : null}
+      {ride.portrait && !ride.selfieCam ? <PortraitPanel ride={ride} /> : null}
+      {ride.selfieCam ? <SelfieFaces ride={ride} /> : null}
+      {ride.phoneOpen ? <PhoneUI ride={ride} /> : null}
+      {ride.overlay ? <GameOverlay ride={ride} /> : null}
+      {ride.carrying ? (
+        <button className={cn(dark, "absolute bottom-56 left-1/2 -translate-x-1/2 px-4 py-2.5 text-[14px] font-semibold active:scale-95 md:bottom-52")} onClick={() => ride.putDown()}>
+          {ride.carrying} — put it down & enjoy
+        </button>
+      ) : null}
       {ride.horseNear ? (
         <button className={cn(dark, "absolute bottom-56 left-1/2 -translate-x-1/2 px-4 py-2.5 text-[14px] font-semibold active:scale-95 md:bottom-52")} onClick={() => ride.enterOrExit()}>
           🐴 Ride {ride.horseNear}
@@ -515,12 +530,58 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
               {icon}
             </button>
           ))}
+          <button aria-label="Phone" title="Your phone (P)" className={cn(dark, "grid h-11 w-11 place-items-center text-[20px] active:scale-95", ride.phoneOpen ? "ring-2 ring-white/70" : "")} onClick={() => ride.togglePhone()}>
+            📱
+          </button>
           <button aria-label="Portrait" title="Portrait close-up (K)" className={cn(dark, "grid h-11 w-11 place-items-center text-[20px] active:scale-95")} onClick={() => ride.setPortrait(ride.portrait ? null : "close")}>
             📸
           </button>
         </div>
       ) : null}
       {!isTrain ? <TouchControls ride={ride} plane={isPlane} walk={isWalk} /> : null}
+    </div>
+  );
+}
+
+/** A full-screen activity: a book from the library, chess, or Pulse Racer. */
+function GameOverlay({ ride }: { ride: Ride }) {
+  const close = () => ride.closeOverlay();
+  const title = ride.overlay === "book" ? "📖 Grand Library" : ride.overlay === "chess" ? "♟️ Chess" : "🏎️ Pulse Racer";
+  return (
+    <div className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-black/55 p-2 backdrop-blur-sm sm:p-6">
+      <div className="relative flex h-full max-h-[760px] w-full max-w-[1100px] flex-col overflow-hidden rounded-2xl bg-[#111216] shadow-2xl ring-1 ring-white/10">
+        <div className="flex items-center justify-between border-b border-white/10 px-4 py-2 text-white">
+          <div className="text-[14px] font-semibold">{title}</div>
+          <button className="rounded-md bg-white/10 px-3 py-1 text-[13px]" onClick={close}>
+            ✕ Close {ride.overlayFrom === "seat" ? "& get up" : ""}
+          </button>
+        </div>
+        <div className="relative min-h-0 flex-1">
+          {ride.overlay === "book" ? <BookReader onClose={close} /> : ride.overlay === "chess" ? <ChessGame /> : <Racer onClose={close} />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The selfie camera's expression picker (front camera on your phone). */
+function SelfieFaces({ ride }: { ride: Ride }) {
+  const faces = [
+    ["neutral", "😐"],
+    ["smile", "🙂"],
+    ["grin", "😁"],
+    ["smirk", "😏"],
+    ["wink", "😉"],
+    ["smoulder", "🔥"],
+    ["pout", "😗"],
+  ] as const;
+  return (
+    <div className="pointer-events-auto absolute left-3 top-20 flex flex-col gap-1.5">
+      {faces.map(([id, icon]) => (
+        <button key={id} className={cn(dark, "grid h-10 w-10 place-items-center text-[20px]", ride.expression === id ? "ring-2 ring-white/70" : "")} onClick={() => ride.setExpression(id)}>
+          {icon}
+        </button>
+      ))}
     </div>
   );
 }
@@ -1285,6 +1346,8 @@ function Wardrobe({ ride, onClose }: { ride: Ride; onClose: () => void }) {
             {tog("🌊 Waist-length waves", p.herHair === "waves", { herHair: "waves" })}
             {tog("💁‍♀️ Shoulder length", p.herHair === "long", { herHair: "long" })}
             {tog("🎀 Bow", !!p.bow, { bow: !p.bow })}
+            {tog("Face-framing", p.framing !== false, { framing: p.framing === false })}
+            {tog("Nose pin", p.nosePin !== false, { nosePin: p.nosePin === false })}
             {tog("🎀 Ponytail", p.herHair === "ponytail", { herHair: "ponytail" })}
             {tog("✨ Curtain bangs", p.herBangs !== false, { herBangs: p.herBangs === false })}
             {tog("🪷 Jhumkas", p.herEarrings === "jhumka", { herEarrings: p.herEarrings === "jhumka" ? "hoops" : "jhumka" })}
@@ -1295,7 +1358,11 @@ function Wardrobe({ ride, onClose }: { ride: Ride; onClose: () => void }) {
           </>
         ) : (
           <>
+            {tog("🌊 Medium waves", (p.hisHair ?? "") === "flow", { hisHair: "flow" })}
             {tog("💈 Swept back", (p.hisHair ?? "") === "swept", { hisHair: "swept" })}
+            {tog("Dark", (p.hisHairColor ?? "dark") === "dark", { hisHairColor: "dark" })}
+            {tog("Brown", p.hisHairColor === "brown", { hisHairColor: "brown" })}
+            {tog("Caramel", p.hisHairColor === "caramel", { hisHairColor: "caramel" })}
             {tog("🌊 Wavy hair", (p.hisHair ?? "") === "wavy", { hisHair: "wavy" })}
             {tog("Chest hair", p.chestHair !== false, { chestHair: p.chestHair === false })}
             {tog("🌀 Curls", p.hisHair === "curly" || (!p.hisHair && p.curly), { hisHair: "curly", curly: true })}

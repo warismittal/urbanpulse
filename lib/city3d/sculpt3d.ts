@@ -407,6 +407,10 @@ export interface HeroOpts {
   chestHair?: boolean;
   /** Veins on his forearms and biceps (shows when bare). */
   veins?: boolean;
+  /** His build in clothes too: big shoulders, chest and arms filling a fitted shirt. */
+  muscle?: boolean;
+  /** Her legs under a dress in fitted trousers (churidar under a kurta), in pal.jeans. */
+  leggings?: boolean;
   /** Linear colours + surfaces: skin, lips, hair, beard, top, trim, tee, jeans, belt, steel, nail. */
   pal: Record<string, Paint>;
 }
@@ -485,6 +489,8 @@ export function sculptHero(joints: Record<string, JointDef>, o: HeroOpts, res = 
   /* An athletic build: broad chest and shoulders, a narrow waist, a flat stomach (his),
      or narrower shoulders, a defined waist and fuller hips and bust (hers). */
   const gym = !!o.gym;
+  /** Big arms and shoulders: bare at the gym, or his muscular build in any top. */
+  const big = gym || (!!o.muscle && !o.female);
   const fem = !!o.female;
   const torso: Field[] = fem ? [
     // Hers: soft, narrow shoulders, a slim ribcage, a small waist, and full, rounded hips and seat.
@@ -534,7 +540,7 @@ export function sculptHero(joints: Record<string, JointDef>, o: HeroOpts, res = 
   } else {
     // His chest: broad pecs with a clear lower edge.
     // Bare, they're fuller and squarer, with a sharp lower edge (the references: heavy, rounded pecs).
-    for (const s of [-1, 1]) defs.push(E("chest", [s * 0.062, 0.163, bare ? 0.062 : 0.058], bare ? [0.088, 0.066, 0.064] : [0.082, 0.062, 0.058], "chest", "torso"));
+    for (const s of [-1, 1]) defs.push(E("chest", [s * 0.062, 0.163, bare || o.muscle ? 0.062 : 0.058], bare || o.muscle ? [0.088, 0.066, 0.064] : [0.082, 0.062, 0.058], "chest", "torso"));
     if (bare) {
       // A six-pack in three rows, the lowest a touch smaller; obliques and the V at the hips;
       // serratus along the ribs; traps sloping into the neck; collarbones.
@@ -549,6 +555,12 @@ export function sculptHero(joints: Record<string, JointDef>, o: HeroOpts, res = 
         defs.push(E("chest", [s * 0.115, 0.1, -0.07], [0.05, 0.11, 0.04], "chest", "torso")); // lats
       }
     }
+    // An open shirt's collar: standing round the back of the neck, spread open at the front.
+    if (o.openShirt)
+      for (const s of [-1, 1]) {
+        defs.push(K("chest", [s * 0.04, 0.282, 0.082], [s * 0.072, 0.306, -0.03], 0.0075, 0.0065, [["chest", 0.6], ["neck", 0.4]], "sleeve"));
+        defs.push(E("chest", [s * 0.072, 0.252, 0.094], [0.028, 0.036, 0.005], "chest", "sleeve")); // the collar point lying open
+      }
   }
   const dress = fem ? o.dress : undefined;
   const belt = dress ? E("spine", [0, 0.085, 0.007], [0.108, 0.018, 0.095], "spine", "sash") : E("hips", [0, 0.034, 0], [0.162, 0.022, 0.138], "hips", "belt");
@@ -610,14 +622,14 @@ export function sculptHero(joints: Record<string, JointDef>, o: HeroOpts, res = 
         // A dress: puff / cap sleeve at the shoulder (or straps), bare arms below.
         dress && dress.sleeve !== "strap" && dress.sleeve !== "long"
           ? E("arm" + S, [0, -0.035, 0], dress.sleeve === "puff" ? [0.066, 0.062, 0.068] : [0.054, 0.06, 0.056], [["arm" + S, 0.6], ["shoulder" + S, 0.4]], "puff")
-          : Ea("arm" + S, [0, -0.04, 0], fem ? [0.062, 0.078, 0.066] : gym ? [0.078, 0.09, 0.08] : [0.068, 0.085, 0.072], [["arm" + S, 0.6], ["shoulder" + S, 0.4]], armTag), // shoulder (his deltoid)
+          : Ea("arm" + S, [0, -0.04, 0], fem ? [0.062, 0.078, 0.066] : big ? [0.078, 0.09, 0.08] : [0.068, 0.085, 0.072], [["arm" + S, 0.6], ["shoulder" + S, 0.4]], armTag), // shoulder (his deltoid)
         Ka("arm" + S, [0, -0.02, 0], [0, -0.29, 0], 0.05, 0.042, "arm" + S, armTag),
-        Ea("arm" + S, [0, -0.15, 0.016], gym ? [0.05, 0.09, 0.052] : [0.045, 0.085, 0.045], "arm" + S, armTag), // biceps
-        Ea("arm" + S, [0, -0.13, -0.02], gym ? [0.05, 0.105, 0.048] : [0.046, 0.1, 0.044], "arm" + S, armTag), // triceps
+        Ea("arm" + S, [0, -0.15, 0.016], big ? [0.05, 0.09, 0.052] : [0.045, 0.085, 0.045], "arm" + S, armTag), // biceps
+        Ea("arm" + S, [0, -0.13, -0.02], big ? [0.05, 0.105, 0.048] : [0.046, 0.1, 0.044], "arm" + S, armTag), // triceps
         Ea("fore" + S, [0, 0, -0.006], [0.043, 0.04, 0.043], [["arm" + S, 0.5], ["fore" + S, 0.5]], armTag),
         Ka("fore" + S, [0, 0, 0], [0, end, 0], fem ? 0.042 : 0.045, gym || dress ? (fem ? 0.028 : 0.031) : 0.036, "fore" + S, armTag),
-        Ea("fore" + S, [0, -0.06, 0.005], gym ? [0.054, 0.085, 0.047] : [0.05, 0.08, 0.044], "fore" + S, armTag),
-        ...(gym ? [E("arm" + S, [s * 0.012, -0.05, 0.0], [0.04, 0.06, 0.05], [["arm" + S, 0.7], ["shoulder" + S, 0.3]], armTag)] : []), // side delt
+        Ea("fore" + S, [0, -0.06, 0.005], big ? [0.054, 0.085, 0.047] : [0.05, 0.08, 0.044], "fore" + S, armTag),
+        ...(big ? [E("arm" + S, [s * 0.012, -0.05, 0.0], [0.04, 0.06, 0.05], [["arm" + S, 0.7], ["shoulder" + S, 0.3]], armTag)] : []), // side delt
       ],
       0.022,
     );
@@ -730,7 +742,7 @@ function paintBody(S: Surface, prims: Prim[], o: HeroOpts, W: Record<string, Mat
     if (dr) {
       // Dress: one fabric from bodice to hem, bare legs and arms, a neckline (scoop, or straps).
       if (tag === "torso" || tag === "skirt" || tag === "puff") key = "top";
-      if (tag === "jeans" || tag === "hem") key = "skin";
+      if (tag === "jeans" || tag === "hem") key = o.leggings ? "jeans" : "skin";
       if (tag === "sash") key = "trim";
       if (tag === "torso") {
         const yc = y - chestY;
@@ -1046,7 +1058,7 @@ export function sculptHead(o: HeroOpts, h: number): Part {
   if (o.beard) {
     // Full beard, or a close, even stubble that follows the jaw.
     // The full beard is thick and groomed: dense on the chin and jaw, a clean cheek line.
-    beard = new Inter(new Bumpy(skull, o.stubble ? 0.0017 : 0.0048, o.stubble ? 0.0005 : 0.0011, [220, 220, 220], 5.3, 1), beardMask, 0.008);
+    beard = new Inter(new Bumpy(skull, o.stubble ? 0.0017 : 0.0036, o.stubble ? 0.0005 : 0.0009, [220, 220, 220], 5.3, 1), beardMask, 0.008);
     beard = new Sub(beard, e([0, 0.031, 0.1], [0.025, 0.0145, 0.02]), 0.004);
     beard = new Union([beard, ...mirror((s) => k([s * 0.072, 0.11, 0.008], [s * 0.07, 0.07, 0.022], 0.0075, 0.009))], 0.006);
   }
@@ -1081,7 +1093,7 @@ export function sculptHead(o: HeroOpts, h: number): Part {
       // Stubble: dark hair over skin, so it reads as a shadow along the jaw.
       c = o.stubble ? [P.skin.c[0] * 0.42 + P.beard.c[0] * 0.58, P.skin.c[1] * 0.42 + P.beard.c[1] * 0.58, P.skin.c[2] * 0.42 + P.beard.c[2] * 0.58] : P.beard.c;
       s = P.beard.s;
-      fur[v] = o.stubble ? 0.0035 : 0.0085;
+      fur[v] = o.stubble ? 0.0035 : 0.0068;
       furKind[v] = 2;
     } else {
       const sk = P.skin.c;
@@ -1090,7 +1102,7 @@ export function sculptHead(o: HeroOpts, h: number): Part {
       const blush = Math.max(...cheekR.map((f) => Math.max(0, 1 - Math.max(0, f.d(x, y, z)) / 0.02))) * 0.6 + Math.max(0, 1 - Math.max(0, nose.d(x, y, z) - 0.0) / 0.006) * 0.35 + (Math.abs(x) > 0.07 && y > 0.05 && y < 0.125 && z < 0.015 ? 0.35 : 0);
       const ao = Math.max(0, Math.min(1, (skull.d(x, y, z) + 0.004) / -0.006)) * 0.25;
       const eye = Math.max(...[-1, 1].map((q) => Math.max(0, 1 - Math.hypot(x - q * 0.036, (y - 0.1) * 1.3, z - 0.095) / 0.03))) * 0.06;
-      c = fem ? [sk[0] * (1 + blush * 0.14), sk[1] * (1 - blush * 0.07), sk[2] * (1 - blush * 0.02)] : [sk[0] * (1 + blush * 0.1), sk[1] * (1 - blush * 0.04), sk[2] * (1 - blush * 0.03)];
+      c = fem ? [sk[0] * (1 + blush * 0.15), sk[1] * (1 - blush * 0.075), sk[2] * (1 - blush * 0.035)] : [sk[0] * (1 + blush * 0.1), sk[1] * (1 - blush * 0.04), sk[2] * (1 - blush * 0.03)];
       const dk = 1 - ao - eye;
       c = [c[0] * dk, c[1] * dk, c[2] * dk];
       c = [c[0] + (P.lips.c[0] - c[0]) * lip, c[1] + (P.lips.c[1] - c[1]) * lip, c[2] + (P.lips.c[2] - c[2]) * lip];

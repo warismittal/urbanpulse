@@ -16,6 +16,7 @@ import { at, tint, type Part } from "./parts";
 import { buildVehicle, mergeParts } from "./vehicles";
 import { GolfLinks } from "./golf3d";
 import { GrandLibrary, LIBRARY } from "./library3d";
+import { GameZone, GAMEZONE } from "./arcade3d";
 import { RidingMeadow } from "./meadow3d";
 
 export const NEWTOWN = { x0: 78, x1: 330, z0: -212, z1: -8, causeway: { x0: 43, z: -27.5 } };
@@ -44,6 +45,8 @@ export class NewTown {
   /** The Grand Library (library3d), south of New Town on its own square. */
   library!: GrandLibrary;
   meadow!: RidingMeadow;
+  /** Waris Game Zone (arcade3d), on its pier off the south promenade. */
+  arcade!: GameZone;
   /** The camera position, for things drawn only nearby (the meadow grass). */
   camPos: THREE.Vector3 | undefined;
   policeRect!: { x0: number; x1: number; z0: number; z1: number };
@@ -82,7 +85,8 @@ export class NewTown {
     };
     // South promenade: open where the fourth avenue runs on to the Grand Library.
     rail(x0 + 0.3, z0 + 0.3, LIBRARY.avenueX - 8.5, z0 + 0.3);
-    rail(LIBRARY.avenueX + 8.5, z0 + 0.3, x1 - 0.3, z0 + 0.3);
+    rail(LIBRARY.avenueX + 8.5, z0 + 0.3, GAMEZONE.bridge.x - 2.8, z0 + 0.3);
+    rail(GAMEZONE.bridge.x + 2.8, z0 + 0.3, x1 - 0.3, z0 + 0.3); // a gap for the Game Zone bridge
     rail(x1 - 0.3, z0 + 0.3, x1 - 0.3, z1 - 0.3);
     rail(x1 - 0.3, z1 - 0.3, x0 + 0.3, z1 - 0.3);
     rail(x0 + 0.3, z1 - 0.3, x0 + 0.3, NEWTOWN.causeway.z + 8);
@@ -236,6 +240,9 @@ export class NewTown {
     this.meadow = new RidingMeadow();
     this.group.add(this.meadow.group);
     this.meshes.push(...this.meadow.meshes);
+    this.arcade = new GameZone();
+    this.group.add(this.arcade.group);
+    this.meshes.push(...this.arcade.meshes);
 
     // Build one mesh per material, using the city's own (palette-driven) materials.
     for (const [name, parts] of B.parts) {
@@ -316,6 +323,7 @@ export class NewTown {
     this.golf.update(dt, t, night);
     this.library.update(dt, night);
     this.meadow.update(dt, night, this.camPos);
+    this.arcade.update(dt, night, this.camPos);
   }
   private lastT = -1;
 }

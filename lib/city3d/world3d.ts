@@ -12,6 +12,7 @@
 import { airCon } from "./aircon3d";
 import { PoliceStation } from "./police3d";
 import * as THREE from "three";
+import { Deliveries } from "./delivery3d";
 import { ADVENTURE, CENTER, CLOCK_TOWER, FAIR, FAIR_SQUARE, NT_NODE0, PLACES, RAIL, RUNWAY } from "./config";
 import type { CityEngine } from "./engine";
 import type { Traffic3D } from "./traffic3d";
@@ -2204,6 +2205,8 @@ export class CityLife {
   crossings: LevelCrossing[] = [];
   potholes: Potholes;
   leaves = new FallingLeaves();
+  /** PulseEats delivery riders (and your orders). */
+  deliveries: Deliveries;
   root = new THREE.Group();
 
   constructor(private engine: CityEngine, traffic: Traffic3D) {
@@ -2289,6 +2292,8 @@ export class CityLife {
     }
     // Wear and weather: potholes on the roads, falling leaves, rusty and shimmering metals.
     this.potholes = new Potholes(traffic);
+    this.deliveries = new Deliveries(engine, traffic);
+    this.root.add(this.deliveries.group);
     this.root.add(this.potholes.group, this.leaves.group);
     const weather = () => {
       try {
@@ -2320,6 +2325,7 @@ export class CityLife {
     this.newtown.camPos = this.engine.camera?.position;
     this.newtown.update(t, n, this.engine.hour);
     this.police.update(dt, n);
+    this.deliveries.update(dt, this.engine.camera?.position);
     for (const c of this.crossings) c.update(dt, t);
   };
 

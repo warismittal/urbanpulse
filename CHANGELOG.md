@@ -2,6 +2,52 @@
 
 What changed in each update. Newest first.
 
+## Update 32: reading, the Game Zone, your phone, deliveries, mirrors, characters
+
+**Read at the Grand Library** 📖
+- Sit at any free reading desk (E) or browse the stacks: an open book appears in your hands and
+  the book opens on screen — two pages side by side (one on a phone), page turns, text size,
+  a night page, and a ribbon that keeps your place.
+- The shelf: *The Quiet Hours of New Town* and *A Field Guide to UrbanPulse* (written for the
+  city), and the openings of *Alice's Adventures in Wonderland*, *Pride and Prejudice*,
+  Tagore's *Gitanjali* and *The Adventures of Sherlock Holmes* (all public domain).
+
+**Waris Game Zone** 🎮
+- A neon arcade on its own pier off New Town's south promenade (a bridge from the promenade):
+  glowing grid floor, an LED wall light show, six racing cabinets with bucket seats and
+  animated screens, four digital chess tables, a snack bar, a claw machine, air hockey, regulars.
+- Sit in a racing seat (E) for **Pulse Racer**: a pseudo-3D racer with curves and hills,
+  traffic, nitro, three laps against the clock and a best time kept on this device.
+- Sit at a chess table (E) for **chess**: full rules (castling, en passant, promotion,
+  check/mate/stalemate, fifty moves), three computer levels or two players, undo, move list.
+
+**Your phone** 📱 (P, or the 📱 button)
+- It's in your hand (you look at it as you walk). Apps: Phone (calls — phone to your ear,
+  their side as subtitles), Messages (friends' chat, or contacts who reply), Camera (selfie or
+  the view; photos go to your gallery), **Pulsegram** (post photos with a caption; likes come
+  in; the city posts too), **PulseEats**, Games (chess and Pulse Racer anywhere), Maps, Torch.
+
+**Deliveries** 🛵
+- PulseEats riders on orange scooters work the city all day: ride to a door, park, walk the
+  order over, ride on.
+- Order from your phone and one comes to you — to the nearest road, then on foot to wherever
+  you're standing; off the road network (the meadow, the pier) a drone flies it in. You carry
+  the box; put it down and enjoy.
+
+**Mirrors**
+- Sharp, natural reflections (rendered at screen resolution), a faint silvered tint, a little
+  darker at a glance, the softest smudges; a gold frame on the wardrobe mirror.
+
+**Characters (from your references)**
+- Him: medium-length waves to the collar as real strands (dark, brown or caramel), a trimmed
+  full beard, heavy-lidded grey-green eyes, a muscular build that fills his shirts, an open
+  collar; fitted butter-yellow and crisp white shirts; a proper curb chain.
+- Her: long hair with face-framing lengths over the shoulders, a nose pin, jhumkas, rosy
+  cheeks, a soft resting smile; ivory rose and powder-blue kurtas with churidar and a sheer,
+  lace-edged dupatta over both shoulders.
+- Eyelids that work for every expression (hooded, half-closed, wink); new poses: on a call,
+  selfie, reading, racing seat, at the chess table, carrying a box.
+
 ## Update 31: horse riding, the meadow, portraits and mirrors
 
 **Horse riding** 🐴

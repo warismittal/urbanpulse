@@ -45,7 +45,9 @@ CityEngine(canvas)            scene, GLB city models (Draco), sky, water, lights
   ├─ CityLife(engine,traffic) everything that lives in the world:
   │     NewTown (district3d)  New Town, palace (home3d), museum (museum3d), police (police3d),
   │                           GolfLinks (golf3d), the GrandLibrary (library3d) and the
-  │                           RidingMeadow (meadow3d) with its horses (horse3d)
+  │                           RidingMeadow (meadow3d) with its horses (horse3d), and the
+  │                           Waris Game Zone (arcade3d)
+  │     Deliveries (delivery3d) PulseEats scooter riders and your orders
   │     steam train, airliner, fair, boats, birds, scenery
   └─ LiveOps                  live operations overlays
 Ride(engine, traffic, life)   created by RideLayer when you start riding
@@ -136,7 +138,11 @@ Friends rooms are peer-to-peer over WebRTC (PeerJS loaded at runtime). See
 | Speedboat | `boat3d.ts` | Lofted hull, cockpit, helm, rails, outboard with a spinning `prop` |
 | Riding meadow | `meadow3d.ts` | `MEADOW` platform south of the golf gate: instanced wind-blown grass near the camera, flowers, bridle path, arena with jumps, stable; spawns and steers the horses (graze, rest, walk). See [horses.md](horses.md) |
 | Horses | `horse3d.ts` | Sculpted, skinned horse (`Horse`), coats, hair strands, tack, gaits and rearing. See [horses.md](horses.md) |
-| Mirrors | `mirror3d.ts` | `Mirror`: a planar reflection (reflected camera, oblique near plane) rendered only when you're close and in front; in the palace wardrobe and gym |
+| Game Zone | `arcade3d.ts` | `GAMEZONE` pier and bridge off the south promenade; neon hall, LED wall and cabinet screens (canvas textures redrawn ~10×/s when near); `stations` (racing seats, chess tables) for the ride; regular players |
+| Deliveries | `delivery3d.ts` | `Deliveries` (in `CityLife`): scooter riders following `Traffic3D.route` paths in the left lane, parking and walking orders to doors; `order()` for your phone orders (rider to the nearest road then on foot, or a drone off the network) |
+| Strand hair & drapes | `hair3d.ts` | `buildWaves` (her waist-length waves + face-framing lengths, his collar-length waves), `buildDupatta` (sheer stole over both shoulders), skinned to the body skeleton, swayed in the vertex shader |
+| Books & games | `books.ts`, `lib/games/chess.ts`, `components/city3d/{BookReader,PhoneUI}.tsx`, `components/city3d/games/{ChessGame,Racer}.tsx` | The reading shelf; a complete chess engine (perft-verified move generation, alpha-beta search); the phone; Pulse Racer |
+| Mirrors | `mirror3d.ts` | `Mirror`: a planar reflection (reflected camera, oblique near plane) rendered at ~85 % of the screen's resolution only when you're close and in front, one mirror pass at a time; silvered tint, grazing-angle falloff, faint smudges; in the palace wardrobe and gym |
 
 The library and the golf course are owned by `NewTown`, so their solid meshes join New Town's
 collision index. Open overhead shapes (the dome, the coffered ceiling) are kept out of it, since

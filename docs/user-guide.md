@@ -102,6 +102,37 @@ a full-figure shot, then back to play. Choose an expression — natural, smile, 
 smoulder, pout, surprised — from the bar or with **0–7**, and move round with **←/→** (**↑/↓**
 to raise or lower the camera). **Esc** leaves. The wardrobe and the gym have real mirrors.
 
+### Reading at the Grand Library 📖
+
+Go to → **Reading desks**. Walk up to a free chair at one of the radial desks until it says
+*E to sit and read*, and press **E**: you sit with an open book and the reading shelf opens. Or
+walk along the stacks and press **E** to browse and read standing. Pick a book; turn pages with
+the arrows, **←/→** or a tap on the page edge; **A−/A+** for text size; **☾ Night** for a dark
+page. Your place is kept. **Close** (or **Esc**) to get up.
+
+### Waris Game Zone 🎮
+
+Go to → **Game Zone** (or cross the bridge from New Town's south promenade). Inside:
+
+- **Racing cabinets** (west wall): sit (**E**) to play **Pulse Racer** — **←/→** steer, **↑** gas,
+  **↓** brake, **Space** nitro (on touch: the pads). Three laps; your best time is kept.
+- **Chess tables** (middle): sit (**E**) to play chess — tap a piece, tap where it goes. Play the
+  computer (casual, club or strong) or a friend beside you; undo; play Black or White.
+
+### Your phone 📱
+
+Press **P** (or 📱 next to the emotes) to take your phone out; you look at it as you walk.
+
+- **Phone:** call a contact (or a friend online) — you hold it to your ear; their side appears
+  as subtitles. Hang up with 📵.
+- **Messages:** chat with friends who are online, or text Kabir.
+- **Camera:** 🤳 selfie (your face, with an expression bar) or 🏙️ the view; the shutter saves to
+  your gallery. **Post** a photo to **Pulsegram** with a caption and watch the likes come in.
+- **PulseEats:** order to wherever you're standing. A rider rides to the nearest road, parks and
+  walks it to you (off the roads, a drone flies it in). You carry the box; tap *put it down &
+  enjoy* (or 1–5).
+- **Games:** chess and Pulse Racer anywhere. **Maps:** go to places. **Torch:** a flashlight.
+
 ### Horse riding 🐴
 
 Go to → **Stable**. Walk up to a horse (Toofan and Rani are tied at the rail) until it says

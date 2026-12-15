@@ -134,6 +134,15 @@ official).
 - Ride the steam train in four views: cab, window seat, **walk the saloon coach aisle** (seats,
   luggage racks, lamps, passengers), and chase.
 
+**Read, play, order** 📖🎮🛵
+- **Grand Library:** sit at a free reading desk (E) or browse the stacks and read — page turns,
+  text size, a night page, your place kept. Classics (public domain) and two UrbanPulse books.
+- **Waris Game Zone** (the pier off New Town's south promenade): sit at a racing cabinet for
+  **Pulse Racer** or a digital table for **chess** (three computer levels, or two players).
+- **Your phone** (**P** or 📱): calls, messages, a selfie camera, **Pulsegram**, **PulseEats**
+  (a rider — or a drone — brings your order to wherever you stand), games, maps, a torch.
+- PulseEats riders deliver round the city on orange scooters.
+
 **Ride a horse** 🐴
 - The **Waris Riding Meadow** sits beyond the golf course's south gate: grassy fields, a bridle
   path, a sand arena with jumps, and a stable. Five horses live there — **Toofan** (bay),
@@ -347,6 +356,9 @@ outfits, and the choice is saved.
 | Emotes: wave, dance, sit, phone, flex | **1 2 3 4 5** |
 | Horse (walk up, **E** to mount): pace up / down · gallop · steer · rear · get off | **W / S** · **Shift** · **A D** · **Space** · **E** |
 | Portrait: close-up → bust → full figure → off · move round · expression | **K** · **← →** · **0–7** |
+| Phone (apps: call, messages, camera, Pulsegram, PulseEats, games, maps, torch) | **P** |
+| Sit and read / play (at a library desk, racing seat or chess table) · close | **E** · **Esc** |
+| Pulse Racer: steer · gas · brake · nitro | **← →** · **↑** · **↓** · **Space** |
 | Pet trick · shoot hoops / play golf | **G** · **Q** |
 | Golf (addressing the ball): aim · club · swing | **A D** · **W S** · hold **Space** |
 | Golf: auto shot (Assist) · call the cart · ride the cart to your ball | **Enter** · **T** · **Y** |
