@@ -729,6 +729,10 @@ export class Ride {
   /** Riding pace you've set (m/s): W/S step it up and down; Shift gallops. */
   private horsePace = 0;
   private horseRear = false;
+  /** Third-person riding camera distance (1 = default) and the circling shot's angle. */
+  private horseZoom = 1;
+  private horseCine = 0;
+  private viewBeforeHorse: RideView = "chase";
   private boatProp: THREE.Object3D | null = null;
   /** Cars you've borrowed and parked somewhere (you can get back in). */
   private loaners: Loaner[] = [];
@@ -925,7 +929,12 @@ export class Ride {
 
   toggleView() {
     if (this.mode === "train") this.view = this.view === "cockpit" ? "window" : this.view === "window" ? "aisle" : this.view === "aisle" ? "chase" : "cockpit";
-    else this.view = this.view === "chase" ? "cockpit" : "chase";
+    // On horseback: third person behind → cinematic (circling) → first person from the saddle.
+    else if (this.mode === "horse") {
+      this.view = this.view === "chase" ? "window" : this.view === "window" ? "cockpit" : "chase";
+      this.hud.status = this.view === "chase" ? "🐴 Third person — drag to look round, scroll / pinch to zoom" : this.view === "window" ? "🎬 Cinematic — the camera circles you as you ride" : "👁 First person from the saddle";
+      this.look.yaw = this.look.pitch = 0;
+    } else this.view = this.view === "chase" ? "cockpit" : "chase";
     if (this.mode === "walk") {
       // Into first person: look where he's facing, level. Back out: the orbit view.
       this.camYaw = this.yaw;
@@ -1034,6 +1043,7 @@ export class Ride {
       if (k === "r" && this.mode === "walk") return this.toggleRun();
       if (k === "g" && this.mode === "walk" && this.pet) return this.pet.trick();
       if (this.mode === "walk" && ["1", "2", "3", "4", "5"].includes(k)) return this.act(({ "1": "wave", "2": "dance", "3": "sit", "4": "phone", "5": "flex" } as const)[k as "1"]);
+      if (this.mode === "horse" && (k === "=" || k === "+" || k === "-" || k === "_")) return void (this.horseZoom = THREE.MathUtils.clamp(this.horseZoom * (k === "-" || k === "_" ? 1.2 : 1 / 1.2), 0.5, 2.6));
       if (this.mode === "walk" && (k === "=" || k === "+")) return this.zoom(1 / 1.25);
       if (this.mode === "walk" && (k === "-" || k === "_")) return this.zoom(1.25);
       if (k === "m") {
@@ -1081,7 +1091,10 @@ export class Ride {
         // Pinch: zoom in / out.
         const [a, b] = [...this.pointers.values()];
         const d = Math.hypot(a.x - b.x, a.y - b.y);
-        if (this.pinch > 0) this.zoom(this.pinch / Math.max(1, d));
+        if (this.pinch > 0) {
+          if (this.mode === "horse") this.horseZoom = THREE.MathUtils.clamp(this.horseZoom * (this.pinch / Math.max(1, d)), 0.5, 2.6);
+          else this.zoom(this.pinch / Math.max(1, d));
+        }
         this.pinch = d;
         return;
       }
@@ -1099,6 +1112,11 @@ export class Ride {
     };
     // Mouse wheel / trackpad: zoom.
     const wh = (e: WheelEvent) => {
+      if (this.mode === "horse" && this.view === "chase") {
+        e.preventDefault();
+        this.horseZoom = THREE.MathUtils.clamp(this.horseZoom * Math.exp(e.deltaY * 0.0012), 0.5, 2.6);
+        return;
+      }
       if (this.mode !== "walk" || this.view === "cockpit") return;
       e.preventDefault();
       this.zoom(Math.exp(e.deltaY * 0.0012));
@@ -2088,6 +2106,11 @@ export class Ride {
       a.hold("ride");
       a.headVisible = this.view !== "cockpit";
     }
+    // Riding is shown in third person: you see yourself in the saddle (C / V for cinematic or first person).
+    this.viewBeforeHorse = this.view;
+    this.view = "chase";
+    this.horseZoom = 1;
+    this.camPos.copy(h.root.position).add(new THREE.Vector3(-Math.sin(this.yaw) * 6, 2.6, -Math.cos(this.yaw) * 6));
     this.look.yaw = this.look.pitch = 0;
     this.applyView();
     this.hud.status = `🐴 On ${h.name} — W/S to change pace (walk, trot, canter), Shift to gallop, A/D to steer, Space to rear, E to get off`;
@@ -2112,6 +2135,7 @@ export class Ride {
     this.v = 0;
     this.vy = 0;
     this.yaw = yaw;
+    this.view = this.viewBeforeHorse === "window" || this.viewBeforeHorse === "aisle" ? "chase" : this.viewBeforeHorse;
     this.placeWalker();
     this.applyView();
     this.hud.status = `Off ${h.name} — E to ride again`;
@@ -3158,6 +3182,7 @@ export class Ride {
     const baseFov = this.view === "cockpit" ? 70 : 62;
     cam.fov += (baseFov + Math.min(16, speed * 0.3) - cam.fov) * Math.min(1, dt * 2);
     cam.updateProjectionMatrix();
+    if (this.mode === "horse" && this.view !== "cockpit") return this.horseCamera(dt);
     if (this.cartCine && this.mode === "car" && obj === this.golf.cart && this.view !== "cockpit") {
       // Cinematic: a slow orbit at bumper height, framing the cart against the course.
       this.cineA += dt * 0.22;
@@ -3206,6 +3231,46 @@ export class Ride {
       if (this.mode === "bike" || P?.pose === "bike") cam.rotateZ(this.roll * 0.25);
     }
     if (shake) cam.position.add(new THREE.Vector3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake));
+  }
+
+  /**
+   * Riding in third person: the camera sits behind and a little to one side (a three-quarter
+   * view, so you see the rider's profile and the horse's legs), frames the rider in the upper
+   * middle, pulls back as the pace rises, and follows softly. Drag to look round, scroll or
+   * pinch to zoom. The cinematic view circles slowly round horse and rider at eye level.
+   */
+  private horseCamera(dt: number) {
+    const cam = this.engine.camera;
+    const h = this.horse!;
+    const v = Math.abs(h.speed);
+    const fwd = this.forward();
+    const target = h.root.position.clone().addScaledVector(UP, 1.85).addScaledVector(fwd, 0.15);
+    let want: THREE.Vector3;
+    let look: THREE.Vector3;
+    if (this.view === "window") {
+      this.horseCine += dt * (0.16 + v * 0.01);
+      const a = this.yaw + Math.PI * 0.5 + Math.sin(this.horseCine) * 1.4;
+      const d = 6.5 + Math.sin(this.horseCine * 0.6) * 1.2;
+      want = target.clone().add(new THREE.Vector3(Math.sin(a) * d, -0.55 + Math.sin(this.horseCine * 0.8) * 0.5, Math.cos(a) * d));
+      look = target.clone().addScaledVector(UP, -0.35).addScaledVector(fwd, Math.min(1.5, v * 0.15));
+    } else {
+      const dist = (4.6 + Math.min(2.2, v * 0.16)) * this.horseZoom;
+      const a = this.yaw + Math.PI + 0.42 + this.look.yaw; // behind, off the left shoulder
+      const pitch = THREE.MathUtils.clamp(0.2 + this.look.pitch * 0.6, -0.15, 1.1);
+      want = target.clone().add(new THREE.Vector3(Math.sin(a) * Math.cos(pitch) * dist, Math.sin(pitch) * dist + 0.25, Math.cos(a) * Math.cos(pitch) * dist));
+      look = target.clone().addScaledVector(fwd, 1.2 + Math.min(2, v * 0.2)).addScaledVector(UP, -0.15);
+    }
+    // Stay above the ground and out of walls.
+    const p = this.index!.probe(want.x, want.z, want.y + 3);
+    const floor = Math.max(p.ground, Number.isFinite(p.water) ? p.water : -Infinity) + 0.5;
+    if (want.y < floor) want.y = floor;
+    this.camPos.lerp(want, this.camPos.distanceTo(want) > 25 ? 1 : 1 - Math.exp(-dt * (this.view === "window" ? 2.5 : 4.5)));
+    cam.position.copy(this.camPos);
+    cam.up.copy(UP);
+    cam.lookAt(look);
+    const fov = this.view === "window" ? 44 : 58 + Math.min(10, v * 0.6);
+    cam.fov += (fov - cam.fov) * Math.min(1, dt * 2);
+    cam.updateProjectionMatrix();
   }
 
   private trainCamera(dt: number) {

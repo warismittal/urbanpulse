@@ -110,6 +110,9 @@ Go to → **Stable**. Walk up to a horse (Toofan and Rani are tied at the rail) 
 - **W** steps the pace up (walk → trot → canter) and holds it; **S** steps it down and backs up.
 - **Shift** gallops, **A/D** steer (tighter at a walk), **Space** rears.
 - Slow to a walk and press **E** to get off; the horse goes back to grazing.
+- You ride in **third person** (behind and to one side, so you see yourself in the saddle): drag
+  to look round, scroll / pinch or **+/−** to zoom. **C / V** switches to a **cinematic** shot
+  that circles you, then to first person, then back.
 - The on-screen bar shows the gait and speed, with − / + , *Rear* and *Get off*.
 
 The name chip next to **Ride the city** sets the name friends see. It starts as your account name.

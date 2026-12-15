@@ -16,6 +16,8 @@ What changed in each update. Newest first.
 - Ride any of them: walk up, press **E**. **W/S** step the pace up and down, **Shift** gallops,
   **A/D** steer, **Space** rears, **E** gets off (at a walk). Tack: a leather bridle with a bit,
   reins in your hands, a saddle with knee rolls and stirrups, a quilted pad.
+- Riding is shown in third person (a three-quarter view of you in the saddle, drag to look
+  round, scroll / pinch to zoom); **C/V** for a cinematic circling shot or first person.
 - Friends see you on horseback; Go-to entries for the stable, the meadow and the arena.
 
 **Characters, from the reference photos**

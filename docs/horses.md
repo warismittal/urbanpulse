@@ -70,7 +70,10 @@ meadow (never while someone rides them).
   13 m/s), **A/D** steer (tighter at low speed), **Space** rears. A probe a horse-length ahead
   stops it at walls, steps and deep water; the ground follows `GroundIndex.walk`.
 - **E** dismounts at a walk (`dismount`), to the left; the horse returns to the meadow.
-- Camera: chase (6.2 m back, 3.1 m up) or first person from the saddle.
+- Camera (`horseCamera`): third person by default on mounting — a three-quarter view from behind
+  the left shoulder framing the rider, pulling back with pace, drag to orbit, scroll / pinch /
+  +− to zoom (`horseZoom`); **C/V** cycles to a cinematic circling shot (`view: "window"`) and
+  first person from the saddle. Your previous view comes back when you get off.
 - Friends: the state carries `mode: "horse"` and `veh: <coat>`; remotes build a `Horse` and seat
   the rider.
 
