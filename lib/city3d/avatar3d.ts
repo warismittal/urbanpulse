@@ -894,7 +894,7 @@ export class Avatar {
     body.bind(skeleton);
     this.flowU = (mat as THREE.MeshStandardMaterial).userData?.uFlow ?? null;
     // Her long waves: real strands to the waist, skinned to the same skeleton.
-    if (L.hairStyle === "waves" && THREE.SkinnedMesh.prototype.bind) {
+    if (L.hairStyle === "waves") {
       const W = bindTransforms(defs);
       const hg = buildWaves({
         head: W.head.t,
