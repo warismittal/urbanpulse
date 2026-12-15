@@ -234,6 +234,7 @@ if (flow > 0.0) {
         `#include <common>
 varying vec3 vSurf;
 varying vec3 vLoc;
+varying vec4 vFeat;
 float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float n3(vec3 x) {
   vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);

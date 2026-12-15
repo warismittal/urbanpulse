@@ -1865,7 +1865,7 @@ attribute vec3 aBack; attribute vec3 aTip; attribute vec3 aBelly; attribute vec3
           "#include <color_vertex>",
           `#include <color_vertex>
   // Part masks in the vertex colour pick this bird's colours.
-  vColor = color.r * (1.0 - color.g) * aBack + color.g * (1.0 - color.r) * aTip + color.b * aBelly + color.r * color.g * aBeak;`,
+  vColor.rgb = color.r * (1.0 - color.g) * aBack + color.g * (1.0 - color.r) * aTip + color.b * aBelly + color.r * color.g * aBeak;`,
         )
         .replace(
           "#include <begin_vertex>",
