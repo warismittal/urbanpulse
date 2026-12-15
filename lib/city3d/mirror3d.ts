@@ -18,10 +18,16 @@ export class Mirror extends THREE.Mesh {
   private cam = new THREE.PerspectiveCamera();
   private tm = new THREE.Matrix4();
   /** Only reflect when the viewer is within this distance (m). */
-  range = 14;
+  range = 12;
+  /**
+   * The room the mirror hangs in (in its parent's space): it only reflects while the camera is
+   * inside it — so walls between you and it never cost a second render of the city.
+   */
+  room: THREE.Box3 | null = null;
+  private lastFrame = -1;
   private far: number;
 
-  constructor(w: number, h: number, o: { tint?: string; res?: number; far?: number } = {}) {
+  constructor(w: number, h: number, o: { tint?: string; res?: number; far?: number; room?: THREE.Box3 } = {}) {
     const res = o.res ?? 512;
     const rt = new THREE.WebGLRenderTarget(res, Math.max(64, Math.round((res * h) / w)), { samples: 4 });
     const tm = new THREE.Matrix4();
@@ -71,7 +77,8 @@ void main() {
     super(new THREE.PlaneGeometry(w, h), mat);
     this.rt = rt;
     this.tm = tm;
-    this.far = o.far ?? 40;
+    this.far = o.far ?? 16;
+    this.room = o.room ?? null;
     this.name = "mirror";
     this.castShadow = false;
     this.receiveShadow = false;
@@ -80,11 +87,21 @@ void main() {
     const plane = new THREE.Plane(), clip = new THREE.Vector4(), q = new THREE.Vector4();
     let busy = false;
     const size = new THREE.Vector2();
+    const local = new THREE.Vector3();
     this.onBeforeRender = (renderer, scene, camera) => {
       if (busy || Mirror.rendering) return;
+      // At most once a frame (post-processing can draw the scene more than once).
+      const frame = renderer.info.render.frame;
+      if (frame === this.lastFrame) return;
       P.setFromMatrixPosition(this.matrixWorld);
       C.setFromMatrixPosition(camera.matrixWorld);
       if (P.distanceTo(C) > this.range) return;
+      if (this.room && this.parent) {
+        local.copy(C);
+        this.parent.worldToLocal(local);
+        if (!this.room.containsPoint(local)) return;
+      }
+      this.lastFrame = frame;
       R.extractRotation(this.matrixWorld);
       N.set(0, 0, 1).applyMatrix4(R);
       view.subVectors(P, C);
@@ -120,7 +137,7 @@ void main() {
       // The reflection is sampled in screen space, so render it at (most of) the screen's
       // resolution: a sharp, natural image rather than a blurry, blocky one.
       renderer.getDrawingBufferSize(size);
-      const tw = Math.min(2048, Math.round(size.x * 0.85)), th = Math.min(2048, Math.round(size.y * 0.85));
+      const tw = Math.min(1600, Math.round(size.x * 0.6)), th = Math.min(1600, Math.round(size.y * 0.6));
       if (Math.abs(this.rt.width - tw) > 16 || Math.abs(this.rt.height - th) > 16) this.rt.setSize(tw, th);
       busy = true;
       Mirror.rendering = true;

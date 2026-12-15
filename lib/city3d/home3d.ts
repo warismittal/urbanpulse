@@ -1046,7 +1046,7 @@ export class Home {
       // Full-length mirror and a velvet bench.
       this.bb(L1, "metal", wx - 0.66, wx - 0.62, FL1 + 0.2, FL1 + 2.1, zb + 0.15, zb + 0.95, GOLD);
       // A real mirror: you see yourself (and the room) in it.
-      const m = new Mirror(0.7, 1.8, { tint: "#f2f4f2" });
+      const m = new Mirror(0.7, 1.8, { tint: "#f2f4f2", room: new THREE.Box3(new THREE.Vector3(wx - 6, FL1 - 0.3, zb - 6), new THREE.Vector3(wx, FL1 + 3.4, zb + 6)) });
       m.position.set(wx - 0.67, FL1 + 1.15, zb + 0.55);
       m.rotation.y = -Math.PI / 2;
       this.levels[L1].add(m);
@@ -1143,7 +1143,7 @@ export class Home {
     this.bb(L1, "metal", gx0 + 3.1, gx0 + 5.1, FL1 + 0.35, FL1 + 0.38, pz1 - 0.6, pz1 - 0.2, "#7e8285");
     // The mirror wall (a real one: watch your form, or flex).
     this.bb(L1, "metal", gx0 + 0.25, gx0 + 4.85, FL1 + 0.26, FL1 + 2.44, CZ + 3.6, CZ + 3.62, "#2b2d30");
-    const gm = new Mirror(4.5, 2.1, { res: 768 });
+    const gm = new Mirror(4.5, 2.1, { res: 768, room: new THREE.Box3(new THREE.Vector3(gx0 - 0.5, FL1 - 0.3, CZ + 3.6), new THREE.Vector3(px1 + 0.5, FL1 + 3.4, pz1 + 0.5)) });
     gm.position.set(gx0 + 2.55, FL1 + 1.35, CZ + 3.63);
     this.levels[L1].add(gm);
     this.pic(L1, (c, w, h) => {

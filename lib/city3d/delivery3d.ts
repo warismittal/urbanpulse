@@ -116,7 +116,7 @@ export class Deliveries {
   private drone: { g: THREE.Group; to: () => THREE.Vector3; order: Order; done: (o: Order) => void; t: number; from: THREE.Vector3 } | null = null;
   private seq = 1;
 
-  constructor(engine: CityEngine, private traffic: Traffic3D, npc = 6) {
+  constructor(engine: CityEngine, private traffic: Traffic3D, npc = 4) {
     void engine;
     this.group.name = "deliveries";
     this.tex = brandTexture();

@@ -2,6 +2,14 @@
 
 What changed in each update. Newest first.
 
+## Update 32.1 — Performance
+
+- **Mirrors** only render when you're in the same room (no more re-drawing the whole city through walls), once per frame, at 0.6× resolution with a shorter draw distance.
+- **Horses** in the meadow are hidden and paused when you're far away; distant ones just move without full animation.
+- **Fur shells**: expression morphs now run on the beard only (hair and brows skip them).
+- **Deliveries**: 4 scooter riders instead of 6.
+- **Adaptive resolution**: if the frame rate stays under ~40 fps the render resolution steps down (to 1×, 0.75× on Low); it steps back up when there's headroom.
+
 ## Update 32: reading, the Game Zone, your phone, deliveries, mirrors, characters
 
 **Read at the Grand Library** 📖

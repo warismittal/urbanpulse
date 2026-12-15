@@ -995,15 +995,19 @@ export class Avatar {
       for (let v = 0; v < fur.length; v++) fur[v] = h.furKind![v] === kind ? h.fur![v] : 0;
       g.setAttribute("fur", new THREE.BufferAttribute(fur, 1));
       g.setIndex(tris);
-      g.morphAttributes.position = morphAttrs;
-      g.morphTargetsRelative = true;
+      // Expression morphs ride on the beard shells only (smile and pout move it); the hair and
+      // brow shells skip them, which keeps their vertex shader light.
+      if (kind === 2) {
+        g.morphAttributes.position = morphAttrs;
+        g.morphTargetsRelative = true;
+      }
       const long = L.hairStyle === "long" || L.hairStyle === "ponytail" || L.hairStyle === "waves";
       const o: FurOpts = kind === 1 ? { shells: 14, density: long ? 1900 : 1500, gravity: long ? 0.35 : 0.1, thickness: long ? 0.36 : 0.42, curl: L.hairStyle === "curly" ? 0.9 : long ? 0.04 : 0.1 } : { shells: 10, density: 2100, gravity: 0.25, thickness: 0.38, curl: 0.3 };
       const shells = furShells(g, o);
       // The shells share the face's expression shapes: give every instance its weights now
       // (an instanced mesh with morph targets needs its morph texture before the first draw).
-      shells.updateMorphTargets?.();
-      if (shells.setMorphAt) {
+      if (kind === 2) shells.updateMorphTargets?.();
+      if (kind === 2 && shells.setMorphAt) {
         const zero = { morphTargetInfluences: EXPR_SHAPES.map(() => 0) } as unknown as THREE.Mesh;
         for (let i = 0; i < shells.count; i++) shells.setMorphAt(i, zero);
         this.morphShells.push(shells);

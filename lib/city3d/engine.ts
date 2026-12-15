@@ -1029,6 +1029,42 @@ export class CityEngine {
 
   /* ------------------------------------------------------------ frame loop */
 
+  /**
+   * Keep it smooth: if frames are slow for a couple of seconds, render at a slightly lower
+   * resolution (down to 1× pixels, or 0.75× on "low"); when there's headroom again, step back up.
+   * The picture stays sharp on fast machines and stays fluid on slow ones.
+   */
+  private gov = { t: 0, n: 0, sum: 0, ratio: 0, max: 0, cool: 0 };
+  /** Frames per second over the last couple of seconds (for the HUD / debugging). */
+  fps = 60;
+  private govern(frame: number) {
+    const G = this.gov;
+    if (!G.max) {
+      G.max = this.renderer.getPixelRatio();
+      G.ratio = G.max;
+    }
+    if (frame > 0.25) return; // a hitch (tab switch, loading), not a trend
+    G.sum += frame;
+    G.n++;
+    G.t += frame;
+    G.cool = Math.max(0, G.cool - frame);
+    if (G.t < 2) return;
+    this.fps = G.n / G.sum;
+    const floor = this.quality === "low" ? 0.75 : 1;
+    let next = G.ratio;
+    if (this.fps < 40 && G.ratio > floor) next = Math.max(floor, G.ratio - 0.25);
+    else if (this.fps > 57 && G.ratio < G.max && G.cool <= 0) next = Math.min(G.max, G.ratio + 0.25);
+    if (next !== G.ratio) {
+      // Don't flip-flop: after stepping up, wait a while before trying again.
+      if (next > G.ratio) G.cool = 8;
+      G.ratio = next;
+      this.renderer.setPixelRatio(next);
+      this.resize();
+    }
+    G.t = G.sum = 0;
+    G.n = 0;
+  }
+
   private resize() {
     const el = this.canvas.parentElement ?? this.canvas;
     const w = Math.max(1, el.clientWidth);
@@ -1043,6 +1079,7 @@ export class CityEngine {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.loop);
     const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0.016;
+    if (this.last) this.govern((now - this.last) / 1000);
     this.last = now;
     this.time += dt;
     this.waterUniforms.uTime.value += dt;

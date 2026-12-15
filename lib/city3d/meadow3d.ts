@@ -368,6 +368,10 @@ export class RidingMeadow {
         g.mesh.visible = d < 56 + Math.max(0, cam.y - 20) * 0.4 && cam.y < 140;
       }
     if (this.lanterns) this.lanterns.color.setRGB(1, 0.85, 0.6).multiplyScalar(0.4 + night * 2.5);
+    // Far from the meadow the horses aren't drawn or animated (each is a detailed skinned model).
+    const far = cam ? Math.hypot(cam.x - (MEADOW.x0 + MEADOW.x1) / 2, cam.z - (MEADOW.z0 + MEADOW.z1) / 2) > 240 + Math.max(0, cam.y - 30) : false;
+    for (const a of this.ai) if (!a.h.ridden) a.h.root.visible = !far;
+    if (far) return;
     // Riderless horses look after themselves: graze, rest, wander to a new patch.
     for (const a of this.ai) {
       const h = a.h;
@@ -406,7 +410,9 @@ export class RidingMeadow {
           p.z += Math.cos(h.root.rotation.y) * h.speed * dt;
         }
       }
-      h.update(dt, { speed, turn, graze: a.mode === "graze" });
+      // A horse well away from the camera only moves, it isn't re-posed every frame.
+      if (!cam || Math.hypot(p.x - cam.x, p.z - cam.z) < 110) h.update(dt, { speed, turn, graze: a.mode === "graze" });
+      else h.speed = speed;
     }
   }
 }
