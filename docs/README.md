@@ -14,6 +14,7 @@ you want to use UrbanPulse, or with the architecture guide if you want to change
 | [Queries](queries.md) | Developers | Data model, lifecycle, departments, routing, connecting a real API |
 | [Multiplayer](multiplayer.md) | Developers | Friends rooms over PeerJS: messages, shared state, limits |
 | [Characters](characters.md) | Developers | Sculpted avatars, poses, wardrobe, dresses, adding an outfit |
+| [Horses](horses.md) | Developers | The riding meadow, sculpted horses, gaits, tack, riding controls, adding a horse |
 | [Development](development.md) | Developers | Setup, conventions, testing, storage keys, deploying, troubleshooting |
 | [Changelog](../CHANGELOG.md) | Everyone | What changed in each update |
 | [Contributing](../.github/CONTRIBUTING.md) | Contributors | Workflow, checks before a pull request, issue and PR templates |

@@ -2,6 +2,43 @@
 
 What changed in each update. Newest first.
 
+## Update 31: horse riding, the meadow, portraits and mirrors
+
+**Horse riding** 🐴
+- The Waris Riding Meadow: grassy fields with wind in the grass, daisies, buttercups and clover,
+  a bridle path, a sand arena with two jumps, a stable ("Waris Riding Club"), shade trees and
+  lanterns, reached through a new gate in the golf course's south fence.
+- Five sculpted horses: Toofan (bay), Rani (red chestnut with a long, thick, wavy mane and
+  tail), Kaala (black), Chandni (dappled grey, long mane) and Badal (a tobiano paint with a
+  two-tone mane). Manes, forelocks and tails are hundreds of swaying hair strands.
+- Real gaits: walk, trot, canter and gallop, each with its own footfall pattern, head nod and
+  body bob; grazing, resting and rearing. Horses wander, graze and rest on their own.
+- Ride any of them: walk up, press **E**. **W/S** step the pace up and down, **Shift** gallops,
+  **A/D** steer, **Space** rears, **E** gets off (at a walk). Tack: a leather bridle with a bit,
+  reins in your hands, a saddle with knee rolls and stirrups, a quilted pad.
+- Friends see you on horseback; Go-to entries for the stable, the meadow and the arena.
+
+**Characters, from the reference photos**
+- Him: thick hair swept back and to the side (new default), a fuller groomed beard, heavy
+  straight brows, light grey-green eyes; fuller pecs, glutes, chest hair, veins on the arms,
+  moles; an open black shirt, an open pinstripe shirt, a charcoal tee; a 💪 flex (key 5).
+- Her: waist-length waves as real strands that swing as she walks (dark roots fading to caramel
+  ends), a satin bow, a fuller seat, a softer face with a resting smile and a beauty mark; a
+  graceful walk (feet on one line, hip sway, soft arms) and a relaxed stance; skirts that trail,
+  swing and ripple as she moves.
+- New dresses: cream flowing maxi dress, green renaissance gown, white floral gown with a pink
+  bodice; navy riding breeches and brown riding boots; a white riding shirt.
+- Smoother, less mechanical motion all round.
+
+**Portraits** 📸
+- Close-up, bust and full-figure shots with expressions: natural, smile, grin, smirk, wink,
+  smoulder, pout and surprised (face shapes, eyelids and a tilt of the head). **K** or the 📸
+  button; **←/→** to move round; number keys pick the expression.
+
+**Mirrors and glass**
+- Real mirrors in the walk-in wardrobe and the gym's mirror wall (you see yourself, even in
+  first person). Building glass is now mirror-like, pane by pane.
+
 ## Update 30: characters, wear and weather
 
 **Her**

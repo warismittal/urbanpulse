@@ -2317,6 +2317,7 @@ export class CityLife {
     this.birds.update(dt, n, t);
     this.horizon.update(dt, n, t, (this.engine.scene.fog as THREE.Fog | null)?.color);
     this.scenery.update(dt, t, n);
+    this.newtown.camPos = this.engine.camera?.position;
     this.newtown.update(t, n, this.engine.hour);
     this.police.update(dt, n);
     for (const c of this.crossings) c.update(dt, t);

@@ -35,6 +35,7 @@ sculptHero(defs, {
   dress?: { hem, flare, sleeve: "puff" | "short" | "strap" | "long", dots },
   pullover?, pattern?: "stripes" | "eyelet" | "floral", offShoulder?, crop?, wide?, boots?,
   openShirt?, wavy?, stubble?, bangs?,
+  swept?, chestHair?, veins?,             // update 31
   pal: { skin, lips, hair, beard, top, trim, tee, zip, jeans, belt, steel, nail, dots?, jacket?, boot? },
 });
 ```
@@ -91,11 +92,39 @@ it reads as shadow). A silver chain and a hoop earring are optional.
   stride instead of letting the legs poke through.
 - **Polka dots:** painted per vertex (`pal.dots`).
 
+**Update 31 (built from reference photos):**
+- **His hair** `swept`: thick, swept back and to the side with a lift at the front, a side
+  parting, soft front-to-back waves; shorter over the ears and at the nape.
+- **His beard:** fuller and groomed, with a clean, low cheek line; heavy straight brows; light
+  grey-green irises with a darker limbal ring (`AvatarLook.eyes`).
+- **Body detail masks:** `paintBody` writes a `feat` attribute (x chest hair, y veins, z moles)
+  that the figure shader turns into fine detail at pixel scale: chest hair over the pecs and a
+  line down the stomach, blue-green veins along the forearms and biceps, a few small moles.
+- **Glutes** for him, a fuller, lifted seat for her; fuller pecs when he's bare.
+- **Her waves** (`hairStyle: "waves"`): `hair3d.ts` builds ~600 tapered, wavy ribbon strands from
+  the back of the scalp to the waist, lying on the back (`backOf` reads the body surface), in
+  clumps that share a wave, dark at the roots fading to `tips`. They are skinned to the same
+  skeleton as the body (head → neck → chest → spine) and their shader trails and swings them.
+- **Skirt flow:** `paintBody` writes `flow` (0 at the waist, 1 at the hem); hero figures get their
+  own material (`heroMaterial()`) whose `uFlow` uniform is driven by damped springs from speed
+  and turning, so a skirt trails, swings out on turns and ripples at the hem.
+- **Expressions:** `faceMorphs` builds morph targets for the head (smile, grin, browUp, browDown,
+  smirk, pout), shared by the hair/brow/beard shells. `Avatar.expression` eases between
+  `neutral`, `smile`, `grin`, `smoulder`, `wink`, `smirk`, `pout`, `surprised` (shapes plus
+  eyelids and a head tilt). Her neutral face has a soft smile.
+
 ## Poses
 
 `Avatar.target(state)` returns joint rotations for each `AvatarState` (`idle`, `walk`, `run`,
-`drive`, `wave`, `dance`, `sit`, `golfaddr`, `golfhit`…). `apply()` blends toward them, with a
-faster blend for the golf swing. See [golf.md](golf.md#the-swing) for the swing.
+`drive`, `wave`, `dance`, `sit`, `golfaddr`, `golfhit`, `ride`, `flex`…). `apply()` blends toward
+them, with a faster blend for the golf swing. See [golf.md](golf.md#the-swing) for the swing.
+
+- **Her walk:** feet placed on one line, a shorter, lighter step with less heel strike, more hip
+  roll and sway (the hips move sideways too), shoulders back, arms close with soft wrists that
+  lag the shoulder; her idle is a contrapposto (weight on one leg, hip out, shoulders tilted).
+- **`ride`:** a deep seat with the thighs round the barrel and heels down, hands low over the
+  withers; leans forward and follows the horse as the pace rises.
+- **`flex`:** a double-biceps pose.
 
 ## The wardrobe
 

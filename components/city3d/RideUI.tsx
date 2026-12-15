@@ -430,6 +430,9 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
               ["museumWest", "🚪", "Museum west gate", "Walk in through the open doors"],
               ["golf", "⛳", "Golf links", "Hole 1 tee · Q to play"],
               ["golfCart", "🛺", "Golf cart", "By the clubhouse · E to drive"],
+              ["stable", "🐴", "Stable", "Saddled horses · E to ride"],
+              ["meadow", "🌾", "Riding meadow", "Grassy fields, bridle path"],
+              ["arena", "🏇", "Riding arena", "Sand school with jumps"],
             ] as const
           ).map(([id, icon, label, sub]) => (
             <button
@@ -461,10 +464,10 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
             <div className="text-[40px] font-semibold leading-none tabular-nums">{Math.round(hud.speed)}</div>
             <div className="mt-1 text-[11px] uppercase tracking-[0.14em] text-white/60">km/h</div>
           </div>
-          {road || isWalk ? (
+          {road || isWalk || mode === "horse" ? (
             <div className="pb-1 text-center">
               <div className="text-[24px] font-semibold leading-none">{hud.gear}</div>
-              <div className="mt-1 text-[11px] uppercase tracking-[0.14em] text-white/60">{isWalk ? "pace" : "gear"}</div>
+              <div className="mt-1 text-[11px] uppercase tracking-[0.14em] text-white/60">{road ? "gear" : "pace"}</div>
             </div>
           ) : null}
           {isPlane ? (
@@ -497,17 +500,103 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
 
       {isWalk && ride.golfInfo ? <GolfPad ride={ride} /> : null}
       {ride.golfCartInfo ? <CartPanel ride={ride} /> : null}
+      {ride.horseInfo ? <HorsePanel ride={ride} /> : null}
+      {ride.portrait ? <PortraitPanel ride={ride} /> : null}
+      {ride.horseNear ? (
+        <button className={cn(dark, "absolute bottom-56 left-1/2 -translate-x-1/2 px-4 py-2.5 text-[14px] font-semibold active:scale-95 md:bottom-52")} onClick={() => ride.enterOrExit()}>
+          🐴 Ride {ride.horseNear}
+        </button>
+      ) : null}
       {/* Touch controls (phones and tablets). */}
       {isWalk && !ride.golfInfo ? (
         <div className="absolute bottom-40 left-1/2 flex -translate-x-1/2 gap-2 md:bottom-36">
-          {([["wave", "👋"], ["dance", "💃"], ["sit", "🪑"], ["phone", "📱"]] as const).map(([e, icon]) => (
+          {([["wave", "👋"], ["dance", "💃"], ["sit", "🪑"], ["phone", "📱"], ["flex", "💪"]] as const).map(([e, icon]) => (
             <button key={e} aria-label={e} className={cn(dark, "grid h-11 w-11 place-items-center text-[20px] active:scale-95")} onClick={() => ride.act(e)}>
               {icon}
             </button>
           ))}
+          <button aria-label="Portrait" title="Portrait close-up (K)" className={cn(dark, "grid h-11 w-11 place-items-center text-[20px] active:scale-95")} onClick={() => ride.setPortrait(ride.portrait ? null : "close")}>
+            📸
+          </button>
         </div>
       ) : null}
       {!isTrain ? <TouchControls ride={ride} plane={isPlane} walk={isWalk} /> : null}
+    </div>
+  );
+}
+
+/** Portrait mode: framing (close-up, bust, full figure), moving round, and the face. */
+function PortraitPanel({ ride }: { ride: Ride }) {
+  const chip = (on: boolean) => cn(dark, "px-3 py-2 text-[13px] font-semibold active:scale-95", on ? "ring-2 ring-white/70" : "");
+  const faces = [
+    ["neutral", "😐", "Natural"],
+    ["smile", "🙂", "Smile"],
+    ["grin", "😁", "Grin"],
+    ["smirk", "😏", "Smirk"],
+    ["wink", "😉", "Wink"],
+    ["smoulder", "🔥", "Smoulder"],
+    ["pout", "😗", "Pout"],
+    ["surprised", "😮", "Surprised"],
+  ] as const;
+  return (
+    <div className="pointer-events-auto absolute left-1/2 top-20 flex w-[min(94vw,640px)] -translate-x-1/2 flex-col items-center gap-2">
+      <div className="flex flex-wrap justify-center gap-2">
+        {(
+          [
+            ["close", "Close-up"],
+            ["bust", "Bust"],
+            ["full", "Full figure"],
+          ] as const
+        ).map(([id, label]) => (
+          <button key={id} className={chip(ride.portrait === id)} onClick={() => ride.setPortrait(id)}>
+            {label}
+          </button>
+        ))}
+        <button className={chip(false)} aria-label="Move left" onClick={() => ride.orbitPortrait(-0.25)}>
+          ⟲
+        </button>
+        <button className={chip(false)} aria-label="Move right" onClick={() => ride.orbitPortrait(0.25)}>
+          ⟳
+        </button>
+        <button className={chip(false)} onClick={() => ride.setPortrait(null)}>
+          ✕ Done
+        </button>
+      </div>
+      <div className="flex flex-wrap justify-center gap-1.5">
+        {faces.map(([id, icon, label]) => (
+          <button key={id} className={chip(ride.expression === id)} onClick={() => ride.setExpression(id)}>
+            {icon} {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** On horseback: the pace, the gait, rear and dismount. */
+function HorsePanel({ ride }: { ride: Ride }) {
+  const h = ride.horseInfo!;
+  const btn = cn(dark, "grid h-11 min-w-11 place-items-center px-3 text-[14px] font-semibold active:scale-95");
+  return (
+    <div className="absolute bottom-40 left-1/2 flex -translate-x-1/2 items-center gap-2 md:bottom-36">
+      <button className={btn} aria-label="Slower" onClick={() => ride.horseStep(-1)}>
+        −
+      </button>
+      <div className={cn(dark, "px-4 py-2 text-center")}>
+        <div className="text-[13px] font-semibold">🐴 {h.name}</div>
+        <div className="text-[11px] uppercase tracking-[0.14em] text-white/60">
+          {h.gait} · {h.kmh} km/h
+        </div>
+      </div>
+      <button className={btn} aria-label="Faster" onClick={() => ride.horseStep(1)}>
+        +
+      </button>
+      <button className={btn} onClick={() => ride.rear()}>
+        Rear
+      </button>
+      <button className={btn} onClick={() => ride.enterOrExit()}>
+        Get off
+      </button>
     </div>
   );
 }
@@ -1193,7 +1282,9 @@ function Wardrobe({ ride, onClose }: { ride: Ride; onClose: () => void }) {
         {tog("👓 Glasses", p.glasses, { glasses: !p.glasses })}
         {p.body === "female" ? (
           <>
-            {tog("💁‍♀️ Long hair", p.herHair !== "ponytail", { herHair: "long" })}
+            {tog("🌊 Waist-length waves", p.herHair === "waves", { herHair: "waves" })}
+            {tog("💁‍♀️ Shoulder length", p.herHair === "long", { herHair: "long" })}
+            {tog("🎀 Bow", !!p.bow, { bow: !p.bow })}
             {tog("🎀 Ponytail", p.herHair === "ponytail", { herHair: "ponytail" })}
             {tog("✨ Curtain bangs", p.herBangs !== false, { herBangs: p.herBangs === false })}
             {tog("🪷 Jhumkas", p.herEarrings === "jhumka", { herEarrings: p.herEarrings === "jhumka" ? "hoops" : "jhumka" })}
@@ -1204,7 +1295,9 @@ function Wardrobe({ ride, onClose }: { ride: Ride; onClose: () => void }) {
           </>
         ) : (
           <>
+            {tog("💈 Swept back", (p.hisHair ?? "") === "swept", { hisHair: "swept" })}
             {tog("🌊 Wavy hair", (p.hisHair ?? "") === "wavy", { hisHair: "wavy" })}
+            {tog("Chest hair", p.chestHair !== false, { chestHair: p.chestHair === false })}
             {tog("🌀 Curls", p.hisHair === "curly" || (!p.hisHair && p.curly), { hisHair: "curly", curly: true })}
             {tog("💇 Quiff", p.hisHair === "quiff" || (!p.hisHair && !p.curly), { hisHair: "quiff", curly: false })}
             {tog("🧔 Beard", p.beard, { beard: !p.beard })}

@@ -27,12 +27,15 @@ import { CLUBS, HOLES, LINKS } from "./golf3d";
 import { Friends } from "./net";
 import { POTHOLES } from "./wear3d";
 import { buildSpeedboat } from "./boat3d";
+import type { Horse } from "./horse3d";
+import type { Expression } from "./avatar3d";
+import { Mirror } from "./mirror3d";
 import { buildDrivable, flashBeacons, takeMarker, takeProfile, type TakeProfile, type TakeType } from "./takeover";
 
 /** New Town Museum (see heritage3d / museum3d): body, doors and galleries. */
 const MUSEUM = { cx: 217.5, x0: 205.5, x1: 229.5, z0: -143, z1: -44.5, lobbyZ: -48.5, ancientZ: -56, dinoZ: -102.25, westX: 201.5, westZ: -122 };
 
-export type RideMode = "walk" | "car" | "bike" | "plane" | "boat" | "train";
+export type RideMode = "walk" | "car" | "bike" | "plane" | "boat" | "train" | "horse";
 export type RideView = "chase" | "cockpit" | "window" | "aisle";
 
 /* =========================================================== ground index */
@@ -510,6 +513,10 @@ export const WARDROBE = {
     { id: "lavender", label: "Lavender sweatshirt", swatch: "#a993d6", look: { outfit: "bomber", jacket: "#a993d6", trim: "#9580c4", tee: "#a993d6", zip: "#a993d6" } },
     { id: "kurti", label: "Teal kurti", swatch: "#1f8a8a", look: { outfit: "bomber", jacket: "#1f8a8a", trim: "#d9b24a", tee: "#1f8a8a", zip: "#d9b24a" } },
     { id: "shirt-white", label: "Open white shirt (his)", swatch: "#f4f2ec", look: { outfit: "shirt", jacket: "#f4f2ec", trim: "#f4f2ec", tee: "#f4f2ec", chain: "silver" } },
+    { id: "shirt-noir", label: "Open black shirt (his)", swatch: "#151417", look: { outfit: "shirt", jacket: "#19181b", trim: "#19181b", tee: "#19181b", chain: "silver" } },
+    { id: "shirt-stripe", label: "Open pinstripe shirt (his)", swatch: "#7a7466", look: { outfit: "shirt", jacket: "#8a8474", trim: "#8a8474", tee: "#8a8474", chain: "silver", pattern: { kind: "stripes", color: "#5e5a4e" } } },
+    { id: "tee-charcoal", label: "Charcoal tee", swatch: "#3a3b3f", look: { outfit: "knit", jacket: "#3a3b3f", trim: "#3a3b3f", tee: "#3a3b3f" } },
+    { id: "riding-shirt", label: "White riding shirt", swatch: "#f7f6f2", look: { outfit: "knit", jacket: "#f7f6f2", trim: "#f7f6f2", tee: "#f7f6f2" } },
     { id: "shirt-black", label: "Open charcoal linen shirt (his)", swatch: "#2c2826", look: { outfit: "shirt", jacket: "#2c2826", trim: "#2c2826", tee: "#2c2826", chain: "silver" } },
     { id: "stripe-knit", label: "Striped off-shoulder sweater", swatch: "#1d2542", look: { outfit: "knit", jacket: "#efe8d6", trim: "#efe8d6", tee: "#efe8d6", offShoulder: true, pattern: { kind: "stripes", color: "#1d2542" } } },
     { id: "eyelet", label: "White eyelet blouse", swatch: "#f6f4ee", look: { outfit: "knit", jacket: "#f6f4ee", trim: "#f6f4ee", tee: "#f6f4ee", pattern: { kind: "eyelet", color: "#e4ded2" } } },
@@ -525,6 +532,7 @@ export const WARDROBE = {
     { id: "white", label: "White pyjama", swatch: "#f2efe8", look: { jeans: "#f2efe8" } },
     { id: "wide-jeans", label: "Wide-leg jeans", swatch: "#7593bd", look: { jeans: "#7593bd", wide: true } },
     { id: "palazzo", label: "Pink palazzo", swatch: "#e28fa0", look: { jeans: "#e28fa0", wide: true } },
+    { id: "breeches", label: "Navy riding breeches", swatch: "#1d2640", look: { jeans: "#1d2640" } },
     { id: "wide-black", label: "Black wide trousers", swatch: "#141417", look: { jeans: "#141417", wide: true } },
   ],
   shoes: [
@@ -535,6 +543,9 @@ export const WARDROBE = {
   ],
   /** Her frocks and dresses (jacket = fabric, trim = sash). hem: metres below the hips; flare: skirt spread. */
   dresses: [
+    { id: "cream-flow", label: "Cream flowing maxi dress", swatch: "#f3ead8", look: { outfit: "dress", jacket: "#f3ead8", trim: "#efe4cf", dress: { hem: 0.78, flare: 0.3, sleeve: "long" }, pattern: { kind: "eyelet", color: "#e7dcc6" } } },
+    { id: "renaissance", label: "Green renaissance gown", swatch: "#3e5a3a", look: { outfit: "dress", jacket: "#3e5a3a", trim: "#efe6d2", offShoulder: true, dress: { hem: 0.86, flare: 0.36, sleeve: "long" } } },
+    { id: "floral-gown", label: "White floral gown, pink bodice", swatch: "#f4ecec", look: { outfit: "dress", jacket: "#f5f0ee", trim: "#e9a9b6", offShoulder: true, pattern: { kind: "floral", color: "#e9a9b6", accent: "#8fb08a" }, dress: { hem: 0.84, flare: 0.34, sleeve: "long" } } },
     { id: "frock-rose", label: "Rose frock", swatch: "#e48aa0", look: { outfit: "dress", jacket: "#e48aa0", trim: "#fbe9ee", dress: { hem: 0.4, flare: 0.17, sleeve: "puff" } } },
     { id: "sundress", label: "Yellow sundress", swatch: "#f3cf55", look: { outfit: "dress", jacket: "#f3cf55", trim: "#ffffff", dress: { hem: 0.44, flare: 0.15, sleeve: "strap" } } },
     { id: "polka", label: "Polka-dot frock", swatch: "#24365f", look: { outfit: "dress", jacket: "#24365f", trim: "#f4f1ea", dress: { hem: 0.4, flare: 0.17, sleeve: "short", dots: "#f4f1ea" } } },
@@ -553,6 +564,7 @@ export const WARDROBE = {
     { id: "flats-gold", label: "Gold flats", swatch: "#d4ab55", look: { shoeStyle: "flats", shoes: "#d4ab55", laces: "#f1dc9c", sole: "#9a7a35" } },
     { id: "flats-red", label: "Red flats", swatch: "#c3262d", look: { shoeStyle: "flats", shoes: "#c3262d", laces: "#ffffff", sole: "#6e1418" } },
     { id: "boots-black", label: "Black knee boots", swatch: "#121214", look: { shoeStyle: "boots", shoes: "#121214", laces: "#121214", sole: "#0b0b0c" } },
+    { id: "boots-riding", label: "Brown riding boots", swatch: "#5a3418", look: { shoeStyle: "boots", shoes: "#5a3418", laces: "#5a3418", sole: "#1e140c" } },
     { id: "boots-tan", label: "Tan knee boots", swatch: "#8a5a34", look: { shoeStyle: "boots", shoes: "#8a5a34", laces: "#8a5a34", sole: "#2a1a10" } },
   ],
 } as const;
@@ -564,13 +576,19 @@ export type WardrobePick = {
   curly: boolean;
   beard: boolean;
   body: "male" | "female";
-  herHair: "long" | "ponytail";
+  herHair: "long" | "ponytail" | "waves";
   /** Her own outfit (a dress id or any top id) and shoes — kept separately from his. */
   herTop: string;
   herBottom: string;
   herShoes: string;
   /** His hair: natural waves, curls or a quiff; stubble or a full beard; a chain; a hoop earring. */
-  hisHair?: "wavy" | "curly" | "quiff";
+  hisHair?: "wavy" | "curly" | "quiff" | "swept";
+  /** His chest hair (with an open shirt or shirtless). */
+  chestHair?: boolean;
+  /** Her satin hair bow. */
+  bow?: boolean;
+  /** Set once the saved look has been moved to the update-31 characters. */
+  v31?: boolean;
   stubble?: boolean;
   chain?: boolean;
   hoop?: boolean;
@@ -589,11 +607,14 @@ const DEFAULT_PICK: WardrobePick = {
   curly: true,
   beard: true,
   body: "male",
-  herHair: "long",
-  herTop: "frock-rose",
+  herHair: "waves",
+  herTop: "cream-flow",
   herBottom: "jeans-blue",
   herShoes: "flats-blush",
-  hisHair: "wavy",
+  hisHair: "swept",
+  chestHair: true,
+  bow: true,
+  v31: true,
   stubble: false,
   chain: true,
   hoop: false,
@@ -702,6 +723,12 @@ export class Ride {
   /** Beacons and siren on (L) in a vehicle that has them. */
   siren = false;
   private lastPothole = -1;
+  /** The horse you're riding, and the one you're standing next to. */
+  horse: Horse | null = null;
+  private nearHorse: Horse | null = null;
+  /** Riding pace you've set (m/s): W/S step it up and down; Shift gallops. */
+  private horsePace = 0;
+  private horseRear = false;
   private boatProp: THREE.Object3D | null = null;
   /** Cars you've borrowed and parked somewhere (you can get back in). */
   private loaners: Loaner[] = [];
@@ -731,6 +758,13 @@ export class Ride {
   private netState = "idle";
 
   constructor(private engine: CityEngine, private life: CityLife, private traffic: Traffic3D) {
+    // In a mirror you see your whole self, even while looking through your own eyes.
+    Mirror.before.push(() => {
+      if (this.avatar && this.view === "cockpit") this.avatar.headVisible = true;
+    });
+    Mirror.after.push(() => {
+      if (this.avatar && this.view === "cockpit" && !this.portrait) this.avatar.headVisible = false;
+    });
     this.friends = new Friends(engine.scene);
     this.friends.getState = () =>
       this.mode
@@ -744,6 +778,7 @@ export class Ride {
             v: +this.v.toFixed(2),
             paint: this.mode === "car" ? (this.loaner ? this.loaner.paint : this.car.paint) : undefined,
             ...(this.mode === "car" && this.loaner && this.loaner.prof.type !== "cart" ? { veh: this.loaner.prof.type, siren: this.siren || undefined } : {}),
+            ...(this.mode === "horse" && this.horse ? { veh: this.horse.coat } : {}),
             ...(this.golf.on(this.pos.x, this.pos.z) && this.golf.total > 0
               ? { ball: [+this.golf.bp.x.toFixed(2), +this.golf.bp.y.toFixed(2), +this.golf.bp.z.toFixed(2)] as [number, number, number], golf: `hole ${this.golf.current.n} · ${this.golf.total} shots` }
               : {}),
@@ -816,6 +851,7 @@ export class Ride {
   }
 
   stop(notify = true) {
+    this.portrait = null;
     if (!this.mode) return;
     if (this.mode === "train") this.life.train.riding = false;
     this.life.train.insideCoach = false;
@@ -920,6 +956,15 @@ export class Ride {
 
   private removeObj() {
     if (!this.obj) return;
+    if (this.horse && this.obj === this.horse.root) {
+      if (this.avatar && this.avatar.root.parent === this.horse.seat) this.avatar.root.removeFromParent();
+      this.horse.ridden = false;
+      this.horse.hands = null;
+      this.life.newtown.meadow.group.add(this.horse.root);
+      this.horse = null;
+      this.obj = null;
+      return;
+    }
     if (this.avatar && this.avatar.root.parent === this.obj) this.avatar.root.removeFromParent();
     this.engine.scene.remove(this.obj);
     if (this.life?.newtown?.golf && this.obj === this.golf.cart) {
@@ -951,11 +996,25 @@ export class Ride {
       if (k === "escape") {
         // Esc first releases the first-person mouse look; it only ends the ride after that.
         if (document.pointerLockElement || performance.now() - this.lockOff < 400) return;
+        if (this.portrait) return this.setPortrait(null);
         return this.stop();
+      }
+      // Portraits: K cycles close-up → bust → full figure → off; while in one, ←/→ move round
+      // and the number keys pick an expression.
+      if (k === "k" && this.avatar) return this.setPortrait(this.portrait === null ? "close" : this.portrait === "close" ? "bust" : this.portrait === "bust" ? "full" : null);
+      if (this.portrait) {
+        if (k === "arrowleft" || k === "arrowright") return this.orbitPortrait(k === "arrowleft" ? -0.18 : 0.18);
+        if (k === "arrowup" || k === "arrowdown") return this.orbitPortrait(0, k === "arrowup" ? 0.08 : -0.08);
+        const ex = ({ "0": "neutral", "1": "smile", "2": "grin", "3": "smirk", "4": "wink", "5": "smoulder", "6": "pout", "7": "surprised" } as const)[k as "0"];
+        if (ex) return this.setExpression(ex);
       }
       if (k === "c" || k === "v") return this.toggleView();
       if (k === "b") return this.switchVehicle();
       if (k === "e" || k === "f") return this.enterOrExit();
+      if (k === " " && this.mode === "horse") {
+        e.preventDefault();
+        return this.rear();
+      }
       if (k === "tab" && this.takeList.length > 1) {
         e.preventDefault();
         return this.cycleTake();
@@ -974,7 +1033,7 @@ export class Ride {
       if (k === "p" && this.mode === "car") return this.repaint();
       if (k === "r" && this.mode === "walk") return this.toggleRun();
       if (k === "g" && this.mode === "walk" && this.pet) return this.pet.trick();
-      if (this.mode === "walk" && ["1", "2", "3", "4"].includes(k)) return this.act(({ "1": "wave", "2": "dance", "3": "sit", "4": "phone" } as const)[k as "1"]);
+      if (this.mode === "walk" && ["1", "2", "3", "4", "5"].includes(k)) return this.act(({ "1": "wave", "2": "dance", "3": "sit", "4": "phone", "5": "flex" } as const)[k as "1"]);
       if (this.mode === "walk" && (k === "=" || k === "+")) return this.zoom(1 / 1.25);
       if (this.mode === "walk" && (k === "-" || k === "_")) return this.zoom(1.25);
       if (k === "m") {
@@ -1171,7 +1230,8 @@ export class Ride {
   pick: WardrobePick = (() => {
     try {
       const v = JSON.parse(localStorage.getItem("urbanpulse:wardrobe") || "null");
-      if (v && typeof v === "object") return { ...DEFAULT_PICK, ...v };
+      // Saved before update 31: move to the new characters (swept hair, waist-length waves and a bow).
+      if (v && typeof v === "object") return { ...DEFAULT_PICK, ...v, ...(v.v31 ? {} : { hisHair: "swept", herHair: "waves", bow: true, chestHair: true, v31: true }) };
     } catch {
       /* storage unavailable */
     }
@@ -1208,7 +1268,10 @@ export class Ride {
         chain: p.chain ? "gold" : undefined,
         glasses: hGym ? false : p.sunnies || p.glasses,
         eyewear: p.sunnies ? "rect" : "round",
-        hairStyle: p.herHair === "ponytail" || hGym ? "ponytail" : "long",
+        hairStyle: p.herHair === "ponytail" || hGym ? "ponytail" : p.herHair === "waves" ? "waves" : "long",
+        tips: "#7a4e2c",
+        bow: p.bow && p.herHair !== "ponytail" && !hGym ? "#f1e6cf" : undefined,
+        eyes: "#5a3519",
       } as AvatarLook;
     }
     const hair = p.hisHair ?? (p.curly ? "curly" : "quiff");
@@ -1223,6 +1286,10 @@ export class Ride {
       stubble: !!p.stubble,
       chain: p.chain !== false && (gym || (top.look as Partial<AvatarLook>).outfit === "shirt") ? "silver" : undefined,
       hoop: !!p.hoop,
+      chestHair: p.chestHair !== false,
+      // From the references: light grey-green eyes, a deeper beard.
+      eyes: "#71806a",
+      beard: "#140d09",
     };
   }
   /** Change clothes (rebuilds your figure; takes a moment the first time for each look). */
@@ -1996,6 +2063,150 @@ export class Ride {
     this.wheel = null;
   }
 
+  /* ------------------------------------------------------------ riding */
+
+  /** Swing up into the saddle. */
+  private mount(h: Horse) {
+    this.leaveSeat();
+    this.emote = null;
+    this.mode = "horse";
+    this.horse = h;
+    h.ridden = true;
+    this.obj = h.root;
+    this.engine.scene.add(h.root); // keep its world transform (the meadow group sits at the origin)
+    this.pos.copy(h.root.position);
+    this.yaw = h.root.rotation.y;
+    this.horsePace = 0;
+    this.v = 0;
+    this.marker.group.visible = false;
+    const a = this.avatar;
+    if (a) {
+      h.seat.add(a.root);
+      // Pelvis on the seat of the saddle.
+      a.root.position.set(0, -0.92, -0.14);
+      a.root.rotation.set(0, 0, 0);
+      a.hold("ride");
+      a.headVisible = this.view !== "cockpit";
+    }
+    this.look.yaw = this.look.pitch = 0;
+    this.applyView();
+    this.hud.status = `🐴 On ${h.name} — W/S to change pace (walk, trot, canter), Shift to gallop, A/D to steer, Space to rear, E to get off`;
+    this.onChange?.();
+  }
+
+  private dismount() {
+    const h = this.horse;
+    if (!h) return;
+    if (Math.abs(h.speed) > 2.8) {
+      this.hud.status = "Slow to a walk to get off";
+      return this.onChange?.();
+    }
+    const yaw = this.yaw;
+    const side = new THREE.Vector3(-Math.cos(yaw), 0, Math.sin(yaw)).multiplyScalar(1.1);
+    const out = h.root.position.clone().add(side);
+    const idx = this.index!;
+    const w = idx.walk(out.x, out.z, out.y + 1);
+    this.removeObj();
+    this.mode = "walk";
+    this.pos.set(out.x, Number.isFinite(w.floor) ? w.floor : out.y, out.z);
+    this.v = 0;
+    this.vy = 0;
+    this.yaw = yaw;
+    this.placeWalker();
+    this.applyView();
+    this.hud.status = `Off ${h.name} — E to ride again`;
+    this.onChange?.();
+  }
+
+  /** What the rider asks for, the horse does: pace, steering, the ground, rearing. */
+  private rideHorse(dt: number) {
+    const h = this.horse!;
+    const idx = this.index!;
+    const k = this.keys;
+    const fwd = k.has("w") || k.has("arrowup") || this.touch.throttle > 0.3;
+    const back = k.has("s") || k.has("arrowdown") || this.touch.throttle < -0.3;
+    const gallop = k.has("shift");
+    // W steps up through the paces (and holds the pace once set); S steps down, then backs up.
+    const top = gallop ? 13 : 7.2;
+    if (fwd) this.horsePace = Math.min(top, Math.max(this.horsePace, 0) + dt * (this.horsePace < 1.6 ? 3 : 2.2));
+    else if (gallop && this.horsePace > 7.2) this.horsePace = Math.max(7.2, this.horsePace);
+    else if (!gallop && this.horsePace > 7.2) this.horsePace = Math.max(7.2, this.horsePace - dt * 4);
+    if (back) this.horsePace = Math.max(-0.9, this.horsePace - dt * (this.horsePace > 0 ? 4 : 0.8));
+    // Steering: tighter at a walk than at a gallop.
+    const steer = (k.has("a") || k.has("arrowleft") || this.touch.steer < -0.3 ? 1 : 0) - (k.has("d") || k.has("arrowright") || this.touch.steer > 0.3 ? 1 : 0);
+    const v = h.speed;
+    const rate = steer * (Math.abs(v) < 0.3 ? 1.3 : 1.15 - Math.min(0.75, Math.abs(v) * 0.06));
+    if (!h.rearing) this.yaw += rate * dt * (v < -0.1 ? -1 : 1);
+    if (this.horseRear) {
+      this.horseRear = false;
+      if (Math.abs(v) < 3) this.horsePace = 0;
+    }
+    // Ground and obstacles: look a horse-length ahead.
+    const nose = this.pos.clone().add(new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)).multiplyScalar(Math.sign(v || 1) * (Math.sign(v || 1) > 0 ? 1.5 : 1.2)));
+    const ahead = idx.walk(nose.x, nose.z, this.pos.y + 0.3, 0.7, 2.6);
+    const blocked = !Number.isFinite(ahead.floor) || ahead.inside || ahead.bump || ahead.floor > this.pos.y + 0.7 || (Number.isFinite(ahead.water) && ahead.water > ahead.floor + 0.6);
+    let cmd = this.horsePace;
+    if (blocked && Math.sign(cmd) === Math.sign(v || cmd)) {
+      cmd = 0;
+      if (Math.abs(v) > 3) {
+        this.horsePace = 0;
+        this.hud.status = `${h.name} pulls up — there's something in the way`;
+      }
+    }
+    h.update(dt, { speed: cmd, turn: rate, rear: this.horseRearReq });
+    this.horseRearReq = false;
+    // Move with the horse's actual speed; settle onto the ground.
+    const sp = blocked && Math.sign(h.speed) === Math.sign(cmd || h.speed) && cmd === 0 ? h.speed * 0.2 : h.speed;
+    this.pos.x += Math.sin(this.yaw) * sp * dt;
+    this.pos.z += Math.cos(this.yaw) * sp * dt;
+    const here = idx.walk(this.pos.x, this.pos.z, this.pos.y + 0.5, 0.7, 2.6);
+    if (Number.isFinite(here.floor)) this.pos.y += (here.floor - this.pos.y) * Math.min(1, dt * 10);
+    h.root.position.copy(this.pos);
+    h.root.rotation.set(0, this.yaw, 0);
+    // Rider: posture follows the pace (upright at the walk, forward in a gallop), hands on the reins.
+    const a = this.avatar;
+    if (a) {
+      a.update(dt, "ride", Math.abs(h.speed), rate);
+      a.root.updateMatrixWorld(true);
+      const hl = a.joint("handL"), hr = a.joint("handR");
+      if (hl && hr) h.hands = hl.getWorldPosition(new THREE.Vector3()).add(hr.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5);
+    }
+    this.v = h.speed;
+    this.hud.speed = Math.abs(h.speed) * 3.6;
+    this.hud.gear = h.rearing ? "REAR" : h.gait.toUpperCase();
+    this.traffic.player = { x: this.pos.x, z: this.pos.z, r: 1.4, v: Math.max(0, h.speed), yaw: this.yaw };
+    this.nameClock -= dt;
+    if (this.nameClock <= 0) {
+      this.nameClock = 0.5;
+      if (!this.hud.status.includes("pulls up") || Math.random() < 0.1) this.hud.status = `🐴 ${h.name} · ${h.rearing ? "rearing!" : h.gait === "stand" ? "standing" : h.gait}${this.life.newtown.meadow.on(this.pos.x, this.pos.z) ? " · Waris Riding Meadow" : ""} · E to get off`;
+    }
+  }
+  private horseRearReq = false;
+  /** Space on horseback: rear up. */
+  rear() {
+    if (this.mode !== "horse") return;
+    this.horseRearReq = true;
+    this.horseRear = true;
+  }
+  /** Riding info for the UI. */
+  get horseInfo() {
+    const h = this.horse;
+    if (this.mode !== "horse" || !h) return null;
+    return { name: h.name, gait: h.rearing ? "rear" : h.gait, kmh: Math.round(Math.abs(h.speed) * 3.6) };
+  }
+  /** The horse you could mount right now (on foot). */
+  get horseNear() {
+    return this.mode === "walk" && this.nearHorse ? this.nearHorse.name : null;
+  }
+  /** Step the pace up or down (UI buttons). */
+  horseStep(dir: 1 | -1) {
+    if (this.mode !== "horse") return;
+    const paces = [-0.9, 0, 1.6, 4, 7.2, 12.5];
+    const i = paces.findIndex((p) => p >= this.horsePace - 0.05);
+    this.horsePace = paces[THREE.MathUtils.clamp((i < 0 ? paces.length - 1 : i) + dir, 0, paces.length - 1)];
+    this.onChange?.();
+  }
+
   /** Take over the highlighted vehicle (on foot, or alongside it in yours). */
   takeOver() {
     if (this.nearTake && (this.mode === "walk" || this.nearTake.swap)) this.takeCar(this.nearTake);
@@ -2003,7 +2214,9 @@ export class Ride {
 
   /** E: get in (or take over) on foot; in a vehicle, swap to one alongside or get out. `swap: false` always gets out. */
   enterOrExit(swap = true) {
+    if (this.mode === "horse") return this.dismount();
     if (this.mode === "walk") {
+      if (this.nearHorse) return this.mount(this.nearHorse);
       if (!this.nearby && this.nearTake) return this.takeCar(this.nearTake);
       if (!this.nearby) return;
       const g = this.garage.get(this.nearby)!;
@@ -2069,8 +2282,9 @@ export class Ride {
   }
 
   /** Walk mode: jump to a place — home (the palace hall) or the museum (its lobby). */
-  goTo(where: "home" | "museum" | "museumWest" | "dino" | "treasury" | "living" | "kitchen" | "security" | "upstairs" | "bedroom" | "gym" | "golf" | "golfCart" | "library" | "libraryRotunda" | "libraryStacks" | "police") {
+  goTo(where: "home" | "museum" | "museumWest" | "dino" | "treasury" | "living" | "kitchen" | "security" | "upstairs" | "bedroom" | "gym" | "golf" | "golfCart" | "library" | "libraryRotunda" | "libraryStacks" | "police" | "meadow" | "stable" | "arena") {
     if (this.mode !== "walk") this.start("walk");
+    const R = this.life.newtown.meadow.spots;
     const s = this.home.spots();
     const M = MUSEUM;
     const L = this.life.newtown.library.spots;
@@ -2092,6 +2306,9 @@ export class Ride {
       library: { ...L.steps, label: "Grand Library · walk up the steps and in through the great doors" },
       libraryRotunda: { ...L.rotunda, y: 1.2, label: "Grand Library · the Rotunda Reading Room under the dome" },
       libraryStacks: { ...L.stacks, y: 1.2, label: "Grand Library · West Stacks — history, literature, the arts" },
+      meadow: { ...R.meadow, label: "🐴 Waris Riding Meadow — walk up to a horse and press E to ride" },
+      stable: { ...R.stable, label: "🐴 The stable — Toofan and Rani are tied up at the rail · E to ride" },
+      arena: { ...R.arena, label: "🐴 The riding arena — sand, rails and two jumps" },
       police: { x: P.x0 - 3, z: (P.z0 + P.z1) / 2, yaw: Math.PI / 2, label: "New Town Police Station · walk in through the glass doors" },
     }[where] as { x: number; z: number; yaw: number; y?: number; label: string };
     const idx = this.index!;
@@ -2327,6 +2544,7 @@ export class Ride {
     else if (this.mode === "car" || this.mode === "bike") this.drive(dt);
     else if (this.mode === "plane") this.fly(dt);
     else if (this.mode === "boat") this.sail(dt);
+    else if (this.mode === "horse") this.rideHorse(dt);
     if (this.mode !== "walk" && this.mode !== "car" && this.mode !== "bike") this.marker.group.visible = false;
     this.camera(dt);
     // Look-around eases back when released (on foot the camera stays where you put it).
@@ -2581,6 +2799,10 @@ export class Ride {
     // Any other vehicle within reach — in traffic, parked at an emergency, or one you left — can be taken over.
     if (!this.nearby && !this.homeSeat) this.scanTakeovers();
     else ((this.nearTake = null), (this.takeList = []), (this.marker.group.visible = false));
+    // A horse close by (in the riding meadow) can be mounted.
+    this.nearHorse = null;
+    const horses = this.life?.newtown?.meadow?.horses ?? [];
+    for (const h of horses) if (!h.ridden && h.root.parent && Math.hypot(h.root.position.x - this.pos.x, h.root.position.z - this.pos.z) < 2.6 && Math.abs(h.root.position.y - this.pos.y) < 1.5) this.nearHorse = h;
     this.traffic.player = { x: this.pos.x, z: this.pos.z, r: 0.6, v: this.v, yaw: this.yaw };
     this.hud.speed = this.v * 3.6;
     this.hud.gear = state === "run" ? (this.v > 6.5 ? "SPRINT" : "RUN") : state === "walk" ? "WALK" : state === "idle" && this.runMode ? "RUN MODE" : state.toUpperCase();
@@ -2588,6 +2810,7 @@ export class Ride {
     const gameLine = games.status(this.pos.x, this.pos.z);
     const gi = this.golfInfo;
     if (gi && this.golf.noteT > 0) this.hud.status = this.golf.note;
+    else if (this.nearHorse) this.hud.status = `🐴 Press E to ride ${this.nearHorse.name}`;
     else if (this.nearby) this.hud.status = this.nearby === "car" ? `Press E to drive your ${this.carModel.label.toLowerCase()}` : "Press E to ride the bike";
     else if (this.nearTake) this.hud.status = `${this.nearTake.prof.icon} E to take over the ${this.nearTake.label}${this.nearTake.v > 1 ? ` (moving, ${Math.round(this.nearTake.v * 3.6)} km/h)` : ""}${this.takeList.length > 1 ? ` · Tab: next of ${this.takeList.length}` : ""}`;
     else if (gi && this.actT <= 0 && performance.now() - this.golfWalkAsk > 3500)
@@ -2869,8 +3092,63 @@ export class Ride {
 
   /* ------------------------------------------------------------ cameras */
 
+  /* ---------------------------------------------------------- portraits */
+
+  /** Portrait mode: a close camera on your face (or bust, or full figure) and expressions. */
+  portrait: null | "close" | "bust" | "full" = null;
+  private portraitOrbit = 0.35;
+  private portraitPitch = 0.02;
+  setPortrait(shot: null | "close" | "bust" | "full") {
+    this.portrait = shot && this.avatar ? shot : null;
+    if (this.avatar) this.avatar.headVisible = true;
+    if (!this.portrait && this.avatar) this.avatar.headVisible = this.view !== "cockpit";
+    this.hud.status = this.portrait ? "📸 Portrait — drag or ←/→ to move round, pick an expression; Esc to leave" : this.hud.status;
+    this.onChange?.();
+  }
+  orbitPortrait(d: number, dp = 0) {
+    this.portraitOrbit += d;
+    this.portraitPitch = THREE.MathUtils.clamp(this.portraitPitch + dp, -0.5, 0.6);
+  }
+  /** Your face: smile, grin, smirk, wink, smoulder, pout, surprised (or neutral). */
+  get expression(): Expression {
+    return this.avatar?.expression ?? "neutral";
+  }
+  setExpression(e: Expression) {
+    if (this.avatar) this.avatar.expression = e;
+    this.onChange?.();
+  }
+  private portraitCamera(dt: number) {
+    const cam = this.engine.camera;
+    const a = this.avatar!;
+    const head = a.joint("head")!;
+    head.updateWorldMatrix(true, false);
+    const shot = this.portrait!;
+    // Aim: the face, the chest, or the middle of the figure; facing where the body faces.
+    const face = new THREE.Vector3(0, shot === "close" ? 0.085 : 0.06, 0.04).applyMatrix4(head.matrixWorld);
+    const root = a.root.getWorldPosition(new THREE.Vector3());
+    const target = shot === "close" ? face : shot === "bust" ? face.clone().lerp(root, 0.22) : face.clone().lerp(root, 0.58);
+    const bodyYaw = a.root.parent ? new THREE.Euler().setFromQuaternion(a.root.getWorldQuaternion(new THREE.Quaternion()), "YXZ").y : this.yaw;
+    const dist = shot === "close" ? 0.5 : shot === "bust" ? 1.05 : 3.0;
+    const yaw = bodyYaw + this.portraitOrbit + this.look.yaw * 0.6;
+    const pitch = this.portraitPitch + this.look.pitch * 0.4;
+    const want = new THREE.Vector3(target.x + Math.sin(yaw) * Math.cos(pitch) * dist, target.y + Math.sin(pitch) * dist, target.z + Math.cos(yaw) * Math.cos(pitch) * dist);
+    this.camPos.lerp(want, this.camPos.distanceTo(want) > 3 ? 1 : 1 - Math.exp(-dt * 6));
+    cam.position.copy(this.camPos);
+    cam.up.copy(UP);
+    cam.lookAt(target);
+    const fov = shot === "close" ? 28 : shot === "bust" ? 34 : 42;
+    cam.fov += (fov - cam.fov) * Math.min(1, dt * 4);
+    cam.near = 0.03;
+    cam.updateProjectionMatrix();
+  }
+
   private camera(dt: number) {
     const cam = this.engine.camera;
+    if (this.portrait && this.avatar?.root.parent) return this.portraitCamera(dt);
+    if (cam.near < 0.1) {
+      cam.near = 0.1;
+      cam.updateProjectionMatrix();
+    }
     if (this.mode === "train") return this.trainCamera(dt);
     if (this.mode === "walk") return this.walkCamera(dt);
     const obj = this.obj!;
@@ -2895,7 +3173,7 @@ export class Ride {
       const P = this.mode === "car" ? this.loaner?.prof : undefined;
       const seat = P
         ? new THREE.Vector3(...P.eye)
-        : this.mode === "car" ? new THREE.Vector3(-0.4, 1.14, -0.3) : this.mode === "bike" ? new THREE.Vector3(0, 1.62, 0.3) : this.mode === "plane" ? new THREE.Vector3(-0.26, 2.04, 0.78) : new THREE.Vector3(0.45, 1.62, -0.38);
+        : this.mode === "horse" ? new THREE.Vector3(0, 2.4, 0.12) : this.mode === "car" ? new THREE.Vector3(-0.4, 1.14, -0.3) : this.mode === "bike" ? new THREE.Vector3(0, 1.62, 0.3) : this.mode === "plane" ? new THREE.Vector3(-0.26, 2.04, 0.78) : new THREE.Vector3(0.45, 1.62, -0.38);
       obj.updateMatrixWorld();
       cam.position.copy(seat).applyMatrix4(obj.matrixWorld);
       const tilt = P ? (P.pose === "bike" ? -0.1 : -0.05) : this.mode === "car" ? -0.05 : this.mode === "bike" ? -0.1 : this.mode === "plane" ? -0.1 : -0.04;
@@ -2908,8 +3186,8 @@ export class Ride {
       const isRoad = this.mode === "car" || this.mode === "bike";
       // Big vehicles (a bus, a fire engine) get the camera further back and higher.
       const P = this.mode === "car" ? this.loaner?.prof : undefined;
-      const back = P ? P.chase.back : this.mode === "plane" ? 15 : this.mode === "boat" ? 10 : this.mode === "bike" ? 4.6 : 6.2;
-      const high = P ? P.chase.high : this.mode === "plane" ? 4.2 : this.mode === "boat" ? 3.6 : this.mode === "bike" ? 1.9 : 2.1;
+      const back = P ? P.chase.back : this.mode === "horse" ? 6.2 : this.mode === "plane" ? 15 : this.mode === "boat" ? 10 : this.mode === "bike" ? 4.6 : 6.2;
+      const high = P ? P.chase.high : this.mode === "horse" ? 3.1 : this.mode === "plane" ? 4.2 : this.mode === "boat" ? 3.6 : this.mode === "bike" ? 1.9 : 2.1;
       const dir = new THREE.Vector3(Math.sin(this.yaw + this.look.yaw), 0, Math.cos(this.yaw + this.look.yaw));
       const want = this.pos.clone().addScaledVector(dir, -(back + (isRoad ? Math.min(2.5, speed * 0.05) : 0))).addScaledVector(UP, high - this.look.pitch * 6);
       if (this.mode === "plane") want.addScaledVector(UP, -Math.sin(this.pitch) * back * 0.6);
@@ -2921,7 +3199,7 @@ export class Ride {
       this.camPos.lerp(want, 1 - Math.exp(-dt * (this.mode === "plane" ? 4 : isRoad ? 7 : 5)));
       cam.position.copy(this.camPos);
       const ahead = this.mode === "plane" ? 22 : isRoad ? 9 + (P ? P.spec.nose - 2.2 : 0) : 8;
-      this.camLook.copy(this.pos).addScaledVector(UP, this.mode === "plane" ? 1.8 : isRoad ? 1.0 + (P ? Math.max(0, P.chase.high - 2.1) * 0.5 : 0) : 1.4).addScaledVector(this.forward(), ahead);
+      this.camLook.copy(this.pos).addScaledVector(UP, this.mode === "horse" ? 2.1 : this.mode === "plane" ? 1.8 : isRoad ? 1.0 + (P ? Math.max(0, P.chase.high - 2.1) * 0.5 : 0) : 1.4).addScaledVector(this.forward(), ahead);
       cam.up.copy(UP);
       cam.lookAt(this.camLook);
       if (this.mode === "plane") cam.rotateZ(this.roll * 0.4);

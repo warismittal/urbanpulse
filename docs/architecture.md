@@ -44,7 +44,8 @@ CityEngine(canvas)            scene, GLB city models (Draco), sky, water, lights
   ├─ SensorLayer              CCTV poles, air-quality pillars
   ├─ CityLife(engine,traffic) everything that lives in the world:
   │     NewTown (district3d)  New Town, palace (home3d), museum (museum3d), police (police3d),
-  │                           GolfLinks (golf3d) and the GrandLibrary (library3d)
+  │                           GolfLinks (golf3d), the GrandLibrary (library3d) and the
+  │                           RidingMeadow (meadow3d) with its horses (horse3d)
   │     steam train, airliner, fair, boats, birds, scenery
   └─ LiveOps                  live operations overlays
 Ride(engine, traffic, life)   created by RideLayer when you start riding
@@ -66,7 +67,9 @@ City materials are patched at load time with `onBeforeCompile`:
 - **Foliage:** every tree gets its own deep-green shade with a faint warm top light, plus wind sway.
   Any mesh whose material is named `leaf` (or a city tree material) gets this.
 - **Facades:** a slight block-to-block colour drift.
-- **Windows:** lit at night, room by room.
+- **Windows:** lit at night, room by room; by day mirror-like glass, each pane a slightly
+  different flatness so reflections break up like a curtain wall.
+- **Leather:** `patchLeather` adds grain, creases and a bump (tack, boots, jackets).
 - **Water:** the river and sea surface.
 
 ### Collision and ground (`ride.ts → GroundIndex`)
@@ -131,6 +134,9 @@ Friends rooms are peer-to-peer over WebRTC (PeerJS loaded at runtime). See
 | Wear and weather | `wear3d.ts` | `Potholes` (decals from the traffic edges; `POTHOLES` feeds the ride's jolt), `FallingLeaves` (instanced leaves spawned from foliage meshes near the camera), `weatherMetals` (patches every metal with `patchMetal` from `shaders.ts`: rust on iron and steel, glints on everything) |
 | Birds | `world3d.ts` (`Birds`) | One instanced mesh; per-bird colours and flap rate as instance attributes; wings flap or glide in the vertex shader |
 | Speedboat | `boat3d.ts` | Lofted hull, cockpit, helm, rails, outboard with a spinning `prop` |
+| Riding meadow | `meadow3d.ts` | `MEADOW` platform south of the golf gate: instanced wind-blown grass near the camera, flowers, bridle path, arena with jumps, stable; spawns and steers the horses (graze, rest, walk). See [horses.md](horses.md) |
+| Horses | `horse3d.ts` | Sculpted, skinned horse (`Horse`), coats, hair strands, tack, gaits and rearing. See [horses.md](horses.md) |
+| Mirrors | `mirror3d.ts` | `Mirror`: a planar reflection (reflected camera, oblique near plane) rendered only when you're close and in front; in the palace wardrobe and gym |
 
 The library and the golf course are owned by `NewTown`, so their solid meshes join New Town's
 collision index. Open overhead shapes (the dome, the coffered ceiling) are kept out of it, since

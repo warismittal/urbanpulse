@@ -88,8 +88,29 @@ In 👕 **Wardrobe → Character**, choose **👦 Waris** or **👧 Her**.
 - **Her:** a striped off-shoulder sweater, white eyelet blouse, cream knit, black dress with a
   cropped leather jacket, pink anarkali with palazzo; wide-leg jeans and palazzo; knee boots;
   curtain bangs, jhumkas, a bindi, a claw clip, a necklace and sunglasses (**Style** row).
+- **Update 31:** him with thick swept-back hair, a fuller beard, chest hair and grey-green eyes;
+  her with waist-length waves, a bow, a graceful walk and flowing gowns (cream maxi, green
+  renaissance, white floral); riding breeches and boots. **Style** row: *Swept back*, *Chest
+  hair*, *Waist-length waves*, *Bow*.
 - Each character keeps its own outfit, and both can do everything: walk, drive, fly, golf and
   emote.
+
+### Portraits 📸
+
+Press **K** (or 📸 next to the emotes) for a close-up of your face; press again for a bust, then
+a full-figure shot, then back to play. Choose an expression — natural, smile, grin, smirk, wink,
+smoulder, pout, surprised — from the bar or with **0–7**, and move round with **←/→** (**↑/↓**
+to raise or lower the camera). **Esc** leaves. The wardrobe and the gym have real mirrors.
+
+### Horse riding 🐴
+
+Go to → **Stable**. Walk up to a horse (Toofan and Rani are tied at the rail) until it says
+*E to ride*, and press **E**.
+
+- **W** steps the pace up (walk → trot → canter) and holds it; **S** steps it down and backs up.
+- **Shift** gallops, **A/D** steer (tighter at a walk), **Space** rears.
+- Slow to a walk and press **E** to get off; the horse goes back to grazing.
+- The on-screen bar shows the gait and speed, with − / + , *Rear* and *Get off*.
 
 The name chip next to **Ride the city** sets the name friends see. It starts as your account name.
 

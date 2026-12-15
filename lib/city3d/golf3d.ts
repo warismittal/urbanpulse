@@ -19,6 +19,7 @@ import { Avatar } from "./avatar3d";
 import { at, canvasTexture, tint, type Part } from "./parts";
 import { mergeParts } from "./vehicles";
 import { patchFoliage } from "./shaders";
+import { MEADOW } from "./meadow3d";
 
 /**
  * The course sits on its own reclaimed platform off the west coast, right beside
@@ -244,7 +245,11 @@ export class GolfLinks {
       this.colliders.push(at(c, (ax + bx) / 2, FH / 2, (az + bz) / 2));
     };
     const e = 0.3;
-    run(x0 + e, z0 + e, x1 - e, z0 + e); // south
+    // South: a gate through to the riding meadow and its bridge.
+    run(x0 + e, z0 + e, MEADOW.gate.x - 2.6, z0 + e);
+    run(MEADOW.gate.x + 2.6, z0 + e, x1 - e, z0 + e);
+    for (const s of [-1, 1]) box("fence", 0.16, 2.9, 0.16, MEADOW.gate.x + s * 2.7, 1.45, z0 + e, "#f4f4f2");
+    box("dark", 5.8, 0.3, 0.3, MEADOW.gate.x, 2.95, z0 + e, "#2f5d3a");
     run(x0 + e, z0 + e, x0 + e, z1 - e); // west
     run(x0 + e, z1 - e, gaps.n[0], z1 - e); // north, west of the gate
     run(gaps.n[1], z1 - e, x1 - e, z1 - e); // north, east of the gate

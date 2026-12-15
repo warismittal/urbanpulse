@@ -134,6 +134,16 @@ official).
 - Ride the steam train in four views: cab, window seat, **walk the saloon coach aisle** (seats,
   luggage racks, lamps, passengers), and chase.
 
+**Ride a horse** 🐴
+- The **Waris Riding Meadow** sits beyond the golf course's south gate: grassy fields, a bridle
+  path, a sand arena with jumps, and a stable. Five horses live there — **Toofan** (bay),
+  **Rani** (red chestnut with a long, wavy mane), **Kaala** (black), **Chandni** (dappled grey)
+  and **Badal** (a paint) — grazing, resting and wandering.
+- Walk up to one and press **E**. **W/S** step through walk, trot and canter, **Shift** gallops,
+  **A/D** steer, **Space** rears, **E** gets off. Each gait has its own footfalls and rhythm; the
+  mane and tail stream as you go.
+- 🧭 Go to → *Stable*, *Riding meadow* or *Riding arena*.
+
 **Boat, bike and pet**
 - A detailed **speedboat**: a deep-V hull with a boot stripe and chrome rub rail, a teak cockpit,
   bucket seats and a bench, a helm with wheel and gauges, a curved windscreen, bow rails, cleats,
@@ -145,13 +155,20 @@ official).
 
 Choose the character in 👕 **Wardrobe → Character**:
 
-- **👦 Waris**: an athletic, muscular build (pecs, a six-pack, obliques and the V at the hips, big
-  shoulders and arms when bare), a lean angular face with a square jaw. Natural **wavy hair**,
-  curls or a quiff; a full beard or **stubble**; an optional silver chain and hoop earring.
-  - Tops include an **open white shirt** and an **open charcoal linen shirt**, worn open to the navel.
+- **👦 Waris**: an athletic, muscular build (full pecs, a six-pack, obliques and the V at the
+  hips, glutes, big shoulders and arms when bare, chest hair, veins, moles), a lean angular face
+  with a square jaw, heavy straight brows and light grey-green eyes. Thick hair **swept back**
+  (default), natural waves, curls or a quiff; a full groomed beard or **stubble**; an optional
+  silver chain and hoop earring. A 💪 flex (key 5).
+  - Tops include **open black**, **pinstripe**, **white** and **charcoal linen shirts** (worn
+    open to the navel) and a charcoal tee.
 - **👧 Her**: a feminine figure — soft shoulders, a small waist, full hips and a natural bust —
   with no muscle bulk, and a refined face (slim nose, full lips with a cupid's bow, high
-  cheekbones, long lashes). Long wavy hair with optional **curtain bangs**, or a ponytail.
+  cheekbones, long lashes, a resting smile). **Waist-length waves** as real strands that swing
+  as she walks (or shoulder-length, or a ponytail), a satin **bow**, optional **curtain bangs**.
+  A graceful walk (feet on one line, a sway of the hips) and dresses that flow.
+  - **Gowns:** a cream flowing maxi dress, a green renaissance gown and a white floral gown with
+    a pink bodice; navy riding breeches with brown riding boots and a white riding shirt.
   - **New looks:** a striped off-the-shoulder sweater with wide-leg jeans, a black dress with a
     cropped leather jacket and knee boots, a white eyelet blouse, a cream knit, and a pink
     floral anarkali with palazzo.
@@ -162,6 +179,10 @@ Choose the character in 👕 **Wardrobe → Character**:
   - **Accessories:** hoops or pearl **jhumkas**, a bindi, a tortoiseshell claw clip, a fine gold
     necklace and small gold-rimmed sunglasses.
   - Her outfit is saved separately from Waris's.
+
+**📸 Portraits:** press **K** (or 📸) for a close-up of your face, then a bust and a full-figure
+shot. Pick an expression — natural, smile, grin, smirk, wink, smoulder, pout or surprised — and
+move round with **←/→**. The wardrobe and gym have **real mirrors**.
 
 Both characters walk, run, drive, fly, play golf and emote the same way. They share the same
 outfits, and the choice is saved.
@@ -323,7 +344,9 @@ outfits, and the choice is saved.
 | Next vehicle in reach · siren (police, ambulance, fire) · respray | **Tab** · **L** · **P** |
 | Switch vehicle | **B** |
 | Plane: throttle / climb / dive / bank | **W S** / **↑ Space** / **↓ X** / **A D** |
-| Emotes: wave, dance, sit, phone | **1 2 3 4** |
+| Emotes: wave, dance, sit, phone, flex | **1 2 3 4 5** |
+| Horse (walk up, **E** to mount): pace up / down · gallop · steer · rear · get off | **W / S** · **Shift** · **A D** · **Space** · **E** |
+| Portrait: close-up → bust → full figure → off · move round · expression | **K** · **← →** · **0–7** |
 | Pet trick · shoot hoops / play golf | **G** · **Q** |
 | Golf (addressing the ball): aim · club · swing | **A D** · **W S** · hold **Space** |
 | Golf: auto shot (Assist) · call the cart · ride the cart to your ball | **Enter** · **T** · **Y** |

@@ -18,10 +18,11 @@
 import * as THREE from "three";
 import { at, tint } from "./parts";
 import { furShells, mergeAttrs, setFur, type FurOpts } from "./fur3d";
-import { BIND_POSE, BODY_BONES, sculptHero, type JointDef, type Paint, type Part } from "./sculpt3d";
+import { BIND_POSE, BODY_BONES, bindTransforms, faceMorphs, sculptHero, type JointDef, type Paint, type Part } from "./sculpt3d";
+import { buildWaves, wavesMaterial } from "./hair3d";
 import { mergeParts } from "./vehicles";
 
-export type AvatarState = "idle" | "walk" | "run" | "jump" | "wave" | "dance" | "sit" | "drive" | "bike" | "pockets" | "phone" | "shoot" | "swing" | "kick" | "golfaddr" | "golfhit" | "cook" | "eat" | "sleep" | "shower" | "read" | "sitphone" | "type";
+export type AvatarState = "idle" | "walk" | "run" | "jump" | "wave" | "dance" | "sit" | "drive" | "bike" | "pockets" | "phone" | "shoot" | "swing" | "kick" | "golfaddr" | "golfhit" | "cook" | "eat" | "sleep" | "shower" | "read" | "sitphone" | "type" | "ride" | "flex";
 
 export interface AvatarLook {
   skin: string;
@@ -43,7 +44,16 @@ export interface AvatarLook {
   dress?: { hem: number; flare: number; sleeve: "puff" | "short" | "strap" | "long"; dots?: string };
   /** Sneakers (default), ballet flats, or knee boots. */
   shoeStyle?: "sneaker" | "flats" | "boots";
-  hairStyle?: "quiff" | "curly" | "long" | "ponytail" | "wavy";
+  /** "swept": his thick hair swept back and to the side; "waves": her waist-length waves. */
+  hairStyle?: "quiff" | "curly" | "long" | "ponytail" | "wavy" | "swept" | "waves";
+  /** Iris colour (his references: light grey-green). */
+  eyes?: string;
+  /** Lighter colour the long waves fade to at the ends (balayage). */
+  tips?: string;
+  /** Her hair bow at the back of the head, in this colour. */
+  bow?: string;
+  /** His chest hair (shows with an open shirt or bare chest). */
+  chestHair?: boolean;
   /** A pattern on the top in a second colour: stripes, eyelet embroidery, or flowers. */
   pattern?: { kind: "stripes" | "eyelet" | "floral"; color: string; accent?: string };
   /** Off-the-shoulder neckline. */
@@ -137,6 +147,22 @@ const FLEECE: Surf = [0.96, 0, 0.8];
 const KNIT: Surf = [0.97, 0, 0.85];
 const EYEBALL: Surf = [0.08, 0, 0];
 const FRAME: Surf = [0.3, 0.5, 0];
+const SATIN_S: Surf = [0.38, 0, 0.35];
+/** Facial expressions (morph shapes plus the eyelids and a little head language). */
+export type Expression = "neutral" | "soft" | "smile" | "grin" | "smoulder" | "wink" | "smirk" | "pout" | "surprised";
+const EXPR_SHAPES = ["smile", "grin", "browUp", "browDown", "smirk", "pout"] as const;
+const EXPRESSIONS: Record<Expression, { m: Partial<Record<(typeof EXPR_SHAPES)[number], number>>; lidL: number; lidR: number; head: [number, number, number] }> = {
+  neutral: { m: {}, lidL: 0, lidR: 0, head: [0, 0, 0] },
+  /** Her resting face: the hint of a smile. */
+  soft: { m: { smile: 0.3, browUp: 0.15 }, lidL: 0.08, lidR: 0.08, head: [0, 0, 0.03] },
+  smile: { m: { smile: 1 }, lidL: 0.15, lidR: 0.15, head: [0.02, 0, 0.04] },
+  grin: { m: { grin: 1, browUp: 0.3 }, lidL: 0.5, lidR: 0.5, head: [-0.06, 0, 0.06] },
+  smoulder: { m: { browDown: 0.8, smirk: 0.35 }, lidL: 0.75, lidR: 0.75, head: [0.1, 0.12, -0.05] },
+  wink: { m: { smirk: 1, smile: 0.3 }, lidL: 2.3, lidR: 0.1, head: [0.03, -0.08, 0.1] },
+  smirk: { m: { smirk: 1, browDown: 0.25 }, lidL: 0.3, lidR: 0.3, head: [0.05, 0.1, -0.04] },
+  pout: { m: { pout: 1, browUp: 0.4 }, lidL: 0.1, lidR: 0.1, head: [0.03, 0, 0.12] },
+  surprised: { m: { browUp: 1, pout: 0.3 }, lidL: -0.25, lidR: -0.25, head: [-0.08, 0, 0] },
+};
 
 export function paint(g: THREE.BufferGeometry, c: string, s: Surf) {
   const geo = tint(g, c);
@@ -168,11 +194,40 @@ let SHARED: THREE.MeshStandardMaterial | null = null;
 /** One material for every figure: per-vertex roughness/metal, procedural weave, denim twill and skin warmth. */
 export function figureMaterial() {
   if (SHARED) return SHARED;
+  SHARED = makeFigureMaterial();
+  return SHARED;
+}
+/**
+ * A hero figure's own copy of the figure material (same shader program), so its dress can
+ * swing to its own movement: uFlow = (sway x, sway z, time, speed), in the figure's space.
+ */
+export function heroMaterial() {
+  return makeFigureMaterial();
+}
+function makeFigureMaterial() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0 });
+  const uFlow = { value: new THREE.Vector4(0, 0, 0, 0) };
+  m.userData.uFlow = uFlow;
   m.onBeforeCompile = (sh) => {
+    sh.uniforms.uFlow = uFlow;
     sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute vec3 surf;\nvarying vec3 vSurf;\nvarying vec3 vLoc;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSurf = surf;\nvLoc = position;");
+      .replace("#include <common>", "#include <common>\nattribute vec3 surf;\nattribute vec4 feat;\nattribute float flow;\nuniform vec4 uFlow;\nvarying vec3 vSurf;\nvarying vec3 vLoc;\nvarying vec4 vFeat;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSurf = surf;\nvLoc = position;\nvFeat = feat;")
+      .replace(
+        "#include <skinning_vertex>",
+        `#include <skinning_vertex>
+if (flow > 0.0) {
+  // A skirt that moves: it trails the walk, swings out on turns and ripples at the hem.
+  float f2 = flow * flow;
+  float a = atan(transformed.x, transformed.z);
+  transformed.x += uFlow.x * f2;
+  transformed.z += uFlow.y * f2;
+  float rip = sin(uFlow.z * (2.2 + uFlow.w * 0.9) + a * 5.0) * 0.5 + sin(uFlow.z * 1.3 + a * 3.0 + 1.7) * 0.5;
+  vec2 out2 = normalize(vec2(transformed.x, transformed.z) + 1e-4);
+  transformed.xz += out2 * rip * f2 * (0.006 + min(uFlow.w, 3.0) * 0.006);
+  transformed.y += rip * f2 * 0.004 * min(uFlow.w, 3.0);
+}`,
+      );
     sh.fragmentShader = sh.fragmentShader
       .replace(
         "#include <common>",
@@ -201,6 +256,32 @@ float n3(vec3 x) {
     // Skin: gentle tone variation (cheeks, knuckles).
     float v = n3(vLoc * 60.0);
     diffuseColor.rgb *= vec3(1.0 + (v - 0.5) * 0.08, 1.0 + (v - 0.5) * 0.05, 1.0 + (v - 0.5) * 0.05);
+    // Veins: raised blue-green lines running along the forearms and biceps.
+    if (vFeat.y > 0.01) {
+      vec3 q = vLoc * vec3(22.0, 7.0, 22.0);
+      float r1 = abs(n3(q) - 0.5), r2 = abs(n3(q * 1.7 + 9.1) - 0.5);
+      float line = smoothstep(0.03, 0.0, r1) * 0.8 + smoothstep(0.022, 0.0, r2) * 0.5;
+      line *= vFeat.y * smoothstep(0.35, 0.6, n3(vLoc * 9.0 + 3.0));
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.72, 0.8, 0.86), clamp(line, 0.0, 0.7));
+    }
+    // Moles: a few small dark-brown dots scattered over the skin.
+    if (vFeat.z > 0.01) {
+      vec3 cell = floor(vLoc * 26.0);
+      float h = h3(cell + 7.3);
+      if (h > 1.0 - 0.07 * vFeat.z) {
+        vec3 c = cell + 0.5 + (vec3(h3(cell + 1.1), h3(cell + 2.2), h3(cell + 3.3)) - 0.5) * 0.6;
+        float d = length(vLoc * 26.0 - c);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.09, 0.06), smoothstep(0.1, 0.05, d) * 0.9);
+      }
+    }
+    // Chest hair: fine dark strands, densest at the sternum, a line down the stomach.
+    if (vFeat.x > 0.01) {
+      vec3 hq = vLoc * vec3(700.0, 260.0, 700.0);
+      float s1 = n3(hq), s2 = n3(hq * 1.9 + 5.0), clump = n3(vLoc * 70.0);
+      float hair = smoothstep(0.62, 0.8, max(s1, s2 * 0.95)) * smoothstep(1.0 - vFeat.x * 1.1, 1.0, clump * 0.6 + vFeat.x * 0.7);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.035, 0.024, 0.018), clamp(hair, 0.0, 1.0) * 0.92);
+      diffuseColor.rgb *= 1.0 - vFeat.x * 0.12; // a soft shadow under it
+    }
   }
 }`,
       )
@@ -216,7 +297,7 @@ if (vSurf.z < 0.0) {
 }`,
       );
   };
-  SHARED = m;
+  m.customProgramCacheKey = () => "urbanpulse-figure-2";
   return m;
 }
 
@@ -241,10 +322,13 @@ function heroSculpt(L: AvatarLook, defs: Record<string, JointDef>) {
       dress: dress ? { hem: dress.hem, flare: dress.flare, sleeve: dress.sleeve, dots: !!dress.dots } : undefined,
       curly: L.hairStyle === "curly",
       wavy: L.hairStyle === "wavy" && !female,
+      swept: L.hairStyle === "swept" && !female,
+      chestHair: !female && L.chestHair !== false,
+      veins: !female,
       beard: L.beardOn && !female,
       stubble: !!L.stubble,
       female,
-      long: L.hairStyle === "long" || L.hairStyle === "ponytail" ? L.hairStyle : undefined,
+      long: L.hairStyle === "long" || L.hairStyle === "ponytail" ? L.hairStyle : L.hairStyle === "waves" ? "long" : undefined,
       bangs: female && !!L.bangs,
       pullover: L.outfit === "knit",
       openShirt: L.outfit === "shirt" && !female,
@@ -333,6 +417,18 @@ export class Avatar {
   private lean = 0;
   private seed = Math.random() * 100;
   private blinkT = 1 + Math.random() * 3;
+  private fem = false;
+  /** The face: set an expression and it eases in (morphs, lids, a tilt of the head). */
+  expression: Expression = "neutral";
+  private exprW = EXPR_SHAPES.map(() => 0);
+  private lidBase = [0, 0];
+  private headTilt: [number, number, number] = [0, 0, 0];
+  private morphMeshes: THREE.Mesh[] = [];
+  private morphShells: THREE.InstancedMesh[] = [];
+  private flowU: { value: THREE.Vector4 } | null = null;
+  private hairU: { value: THREE.Vector4 } | null = null;
+  /** Spring state for the skirt and hair (figure space, metres) and its velocity. */
+  private sw = { x: 0, z: 0, vx: 0, vz: 0, hx: 0, hz: 0, hvx: 0, hvz: 0 };
   /** A hand joint, to hold things (a phone, a cup). */
   hand(side: "L" | "R") {
     return this.j["hand" + side] as THREE.Object3D | undefined;
@@ -350,7 +446,8 @@ export class Avatar {
     const L = { ...WARIS, ...opts.look };
     const hero = opts.detail === "hero";
     const q = (n: number) => Math.max(6, Math.round(n * (hero ? 1 : 0.6)));
-    const mat = opts.material ?? figureMaterial();
+    const mat = opts.material ?? (hero ? heroMaterial() : figureMaterial());
+    this.fem = L.body === "female";
     const parts: Record<string, THREE.BufferGeometry[]> = {};
     const jdefs: Record<string, JointDef> = {};
     const J = (name: string, parent: THREE.Object3D, x: number, y: number, z: number) => {
@@ -629,7 +726,8 @@ export class Avatar {
         const ex = s * 0.036, ey = 0.098, ez = her && sculpt ? 0.088 : 0.094;
         add("head", sph(0.0128, 16, 12), "#efe9e1", EYEBALL, ex, ey, ez);
         // Hers: a slightly larger, warmer iris and pupil — a softer, sweeter gaze.
-        add("head", sph(her ? 0.0078 : 0.0068, 14, 10), her ? "#5a3219" : "#4b2a15", EYEBALL, ex, ey, ez + (her ? 0.0092 : 0.0096), 1, 1, 0.5);
+        add("head", sph(her ? 0.0083 : 0.0068, 14, 10), L.eyes ?? (her ? "#5a3219" : "#4b2a15"), EYEBALL, ex, ey, ez + (her ? 0.0092 : 0.0096), 1, 1, 0.5);
+        if (L.eyes) add("head", new THREE.TorusGeometry(her ? 0.0074 : 0.0065, 0.0009, 4, q(18)), new THREE.Color(L.eyes).multiplyScalar(0.45).getStyle(), EYEBALL, ex, ey, ez + (her ? 0.0103 : 0.0106)); // the darker limbal ring
         add("head", sph(her ? 0.0037 : 0.0031, 10, 8), "#0b0705", EYEBALL, ex, ey, ez + (her ? 0.0116 : 0.0118), 1, 1, 0.5);
         add("head", sph(0.0013, 6, 4), "#ffffff", EYEBALL, ex - s * 0.002, ey + 0.0026, ez + 0.0128);
         J("lid" + side, head, ex, ey, ez);
@@ -696,6 +794,14 @@ export class Avatar {
     }
 
     if (L.hairStyle === "ponytail") add("head", new THREE.TorusGeometry(0.02, 0.0065, 8, q(20)), "#c3262d", COTTON, 0, 0.145, -0.104, 1, 1, 1, 0.5); // scrunchie
+    if (L.bow && L.body === "female") {
+      // A satin bow at the back of the head: two soft loops, a knot, and two tails.
+      for (const s of [-1, 1]) {
+        add("head", sph(0.026, 14, 10), L.bow, SATIN_S, s * 0.03, 0.118, -0.112, 1.25, 0.72, 0.42, 0.25, 0, s * -0.32);
+        add("head", new THREE.BoxGeometry(0.014, 0.05, 0.003), L.bow, SATIN_S, s * 0.012, 0.085, -0.116, 1, 1, 1, 0.2, 0, s * 0.35);
+      }
+      add("head", sph(0.0105, 10, 8), new THREE.Color(L.bow).multiplyScalar(0.88).getStyle(), SATIN_S, 0, 0.117, -0.12, 1, 1.15, 0.8);
+    }
 
     /* Arms: puffed bomber sleeves with ribbed cuffs, a zip pocket on the left sleeve, steel watch. */
     for (const s of [-1, 1]) {
@@ -767,6 +873,8 @@ export class Avatar {
       g.setAttribute("normal", new THREE.BufferAttribute(p.nrm, 3));
       g.setAttribute("color", new THREE.BufferAttribute(p.col, 3));
       g.setAttribute("surf", new THREE.BufferAttribute(p.surf, 3));
+      if (p.feat) g.setAttribute("feat", new THREE.BufferAttribute(p.feat, 4));
+      if (p.flow) g.setAttribute("flow", new THREE.BufferAttribute(p.flow, 1));
       if (p.skinIndex && p.skinWeight) {
         g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(p.skinIndex, 4));
         g.setAttribute("skinWeight", new THREE.BufferAttribute(p.skinWeight, 4));
@@ -782,12 +890,44 @@ export class Avatar {
     body.frustumCulled = false;
     this.root.add(body);
     this.root.updateMatrixWorld(true);
-    body.bind(new THREE.Skeleton(BODY_BONES.map((n) => this.j[n] as THREE.Bone)));
+    const skeleton = new THREE.Skeleton(BODY_BONES.map((n) => this.j[n] as THREE.Bone));
+    body.bind(skeleton);
+    this.flowU = (mat as THREE.MeshStandardMaterial).userData?.uFlow ?? null;
+    // Her long waves: real strands to the waist, skinned to the same skeleton.
+    if (L.hairStyle === "waves" && THREE.SkinnedMesh.prototype.bind) {
+      const W = bindTransforms(defs);
+      const hg = buildWaves({
+        head: W.head.t,
+        neckY: W.neck.t[1],
+        chestY: W.chest.t[1],
+        spineY: W.spine.t[1],
+        hipsY: W.hips.t[1],
+        body: H.body.pos,
+        bones: { head: BODY_BONES.indexOf("head"), neck: BODY_BONES.indexOf("neck"), chest: BODY_BONES.indexOf("chest"), spine: BODY_BONES.indexOf("spine") },
+        color: L.hair,
+        tips: L.tips,
+      });
+      const hm = wavesMaterial();
+      this.hairU = hm.userData.uHair;
+      const waves = new THREE.SkinnedMesh(hg, hm);
+      waves.castShadow = true;
+      waves.frustumCulled = false;
+      this.root.add(waves);
+      waves.bind(skeleton);
+    }
     for (const n in BIND_POSE) this.j[n].rotation.z = 0;
     this.root.updateMatrixWorld(true);
     // Head and hands ride on their bones.
-    const head = new THREE.Mesh(geo(H.head), mat);
+    const hg = geo(H.head);
+    // Expression shapes, shared with the hair, brow and beard shells (same vertices).
+    const morphs = faceMorphs(H.head.pos, L.body === "female");
+    const morphAttrs = EXPR_SHAPES.map((k) => new THREE.BufferAttribute(morphs[k], 3));
+    hg.morphAttributes.position = morphAttrs;
+    hg.morphTargetsRelative = true;
+    const head = new THREE.Mesh(hg, mat);
     head.castShadow = true;
+    head.updateMorphTargets?.();
+    this.morphMeshes.push(head);
     this.j.head.add(head);
     this.headMesh = this.j.head;
     for (const side of ["L", "R"] as const) {
@@ -812,10 +952,73 @@ export class Avatar {
       for (let v = 0; v < fur.length; v++) fur[v] = h.furKind![v] === kind ? h.fur![v] : 0;
       g.setAttribute("fur", new THREE.BufferAttribute(fur, 1));
       g.setIndex(tris);
-      const long = L.hairStyle === "long" || L.hairStyle === "ponytail";
+      g.morphAttributes.position = morphAttrs;
+      g.morphTargetsRelative = true;
+      const long = L.hairStyle === "long" || L.hairStyle === "ponytail" || L.hairStyle === "waves";
       const o: FurOpts = kind === 1 ? { shells: 14, density: long ? 1900 : 1500, gravity: long ? 0.35 : 0.1, thickness: long ? 0.36 : 0.42, curl: L.hairStyle === "curly" ? 0.9 : long ? 0.04 : 0.1 } : { shells: 10, density: 2100, gravity: 0.25, thickness: 0.38, curl: 0.3 };
-      this.j.head.add(furShells(g, o));
+      const shells = furShells(g, o);
+      // The shells share the face's expression shapes: give every instance its weights now
+      // (an instanced mesh with morph targets needs its morph texture before the first draw).
+      shells.updateMorphTargets?.();
+      if (shells.setMorphAt) {
+        const zero = { morphTargetInfluences: EXPR_SHAPES.map(() => 0) } as unknown as THREE.Mesh;
+        for (let i = 0; i < shells.count; i++) shells.setMorphAt(i, zero);
+        this.morphShells.push(shells);
+      }
+      this.j.head.add(shells);
     }
+  }
+
+  /** Ease the face towards the current expression (morph weights, lids, head tilt). */
+  private faceStep(dt: number) {
+    const E = EXPRESSIONS[this.expression === "neutral" && this.fem ? "soft" : this.expression] ?? EXPRESSIONS.neutral;
+    const k = 1 - Math.exp(-dt * 7);
+    let moved = false;
+    EXPR_SHAPES.forEach((s, i) => {
+      const w = this.exprW[i] + ((E.m[s] ?? 0) - this.exprW[i]) * k;
+      if (Math.abs(w - this.exprW[i]) > 1e-4) moved = true;
+      this.exprW[i] = w;
+    });
+    this.lidBase[0] += (E.lidL - this.lidBase[0]) * k;
+    this.lidBase[1] += (E.lidR - this.lidBase[1]) * k;
+    for (let i = 0; i < 3; i++) this.headTilt[i] += (E.head[i] - this.headTilt[i]) * k;
+    if (!moved) return;
+    for (const m of this.morphMeshes) if (m.morphTargetInfluences) for (let i = 0; i < EXPR_SHAPES.length; i++) m.morphTargetInfluences[i] = this.exprW[i];
+    const dummy = { morphTargetInfluences: this.exprW } as unknown as THREE.Mesh;
+    for (const sh of this.morphShells) {
+      if (!sh.setMorphAt) continue;
+      for (let i = 0; i < sh.count; i++) sh.setMorphAt(i, dummy);
+      if (sh.morphTexture) sh.morphTexture.needsUpdate = true;
+    }
+  }
+
+  /** Skirt and hair swing: damped springs driven by speed and turning, fed to the shaders. */
+  private flowStep(dt: number) {
+    if (!this.flowU && !this.hairU) return;
+    const moving = this.state === "walk" || this.state === "run";
+    const v = moving ? this.speed : 0;
+    const S = this.sw;
+    // Targets: the skirt trails back with speed and swings out on turns; the hip sway rocks it.
+    const sway = moving ? Math.sin(this.phase) * 0.012 * Math.min(1, v) : 0;
+    const tx = -this.turn * v * 0.018 + sway, tz = -Math.min(v, 7) * 0.016;
+    const h = Math.min(dt, 0.05);
+    const step = (p: "x" | "hx", q: "vx" | "hvx", target: number, kS: number, dmp: number) => {
+      const a = (target - S[p]) * kS - S[q] * dmp;
+      S[q] += a * h;
+      S[p] += S[q] * h;
+    };
+    step("x", "vx", THREE.MathUtils.clamp(tx, -0.12, 0.12), 60, 7);
+    step("hx", "hvx", THREE.MathUtils.clamp(tx * 1.3, -0.15, 0.15), 30, 5);
+    {
+      const a = (tz - S.z) * 60 - S.vz * 7;
+      S.vz += a * h;
+      S.z += S.vz * h;
+      const b = (tz * 1.6 - S.hz) * 30 - S.hvz * 5;
+      S.hvz += b * h;
+      S.hz += S.hvz * h;
+    }
+    if (this.flowU) this.flowU.value.set(S.x, S.z, this.t, v);
+    if (this.hairU) this.hairU.value.set(this.t, S.hz - 0.01, S.hx, 0.4 + Math.sin(this.t * 0.31) * 0.3);
   }
 
   /** Hide the head (first-person views). */
@@ -863,18 +1066,21 @@ export class Avatar {
       this.blinkT = Math.random() < 0.2 ? 0.25 : 2 + Math.random() * 4;
     }
     this.blinkV = Math.max(0, this.blinkV - dt * 6.5);
+    this.faceStep(dt);
+    this.flowStep(dt);
     this.look += (THREE.MathUtils.clamp(this.lookYaw, -1, 1) - this.look) * Math.min(1, dt * 8);
-    this.apply(this.target(state), 1 - Math.exp(-dt * (state === "golfhit" ? 30 : state === "golfaddr" ? 16 : state === "walk" || state === "run" ? 14 : 9)));
+    this.apply(this.target(state), 1 - Math.exp(-dt * (state === "golfhit" ? 30 : state === "golfaddr" ? 16 : state === "walk" || state === "run" ? 11 : 7)));
   }
 
   private apply(p: Pose, k: number) {
     // Lean into corners from the feet up.
     this.root.rotation.z += (this.lean - this.root.rotation.z) * k;
-    const lid = Math.sin(Math.min(1, this.blinkV) * Math.PI) * 2.3;
+    const blink = Math.sin(Math.min(1, this.blinkV) * Math.PI) * 2.3;
     for (const name in this.j) {
       const o = this.j[name];
       if (name === "lidL" || name === "lidR") {
-        o.rotation.x = lid;
+        const base = this.lidBase[name === "lidL" ? 0 : 1];
+        o.rotation.x = Math.min(2.3, base + blink * (1 - Math.max(0, base) / 2.3));
         continue;
       }
       let r = p[name] ?? [0, 0, 0];
@@ -884,12 +1090,14 @@ export class Avatar {
         const lim = name === "chest" ? 0.25 : name === "neck" ? 0.45 : 0.55;
         r = [THREE.MathUtils.clamp(r[0], -0.6, 0.5), THREE.MathUtils.clamp(r[1] + this.look * share, -lim, lim), THREE.MathUtils.clamp(r[2], -0.3, 0.3)];
       }
+      if (name === "head") r = [r[0] + this.headTilt[0], r[1] + this.headTilt[1], r[2] + this.headTilt[2]];
       o.rotation.x += (r[0] - o.rotation.x) * k;
       o.rotation.y += (r[1] - o.rotation.y) * k;
       o.rotation.z += (r[2] - o.rotation.z) * k;
     }
     const h = p.__hip ?? [0, this.hipY, 0];
     const hips = this.j.hips;
+    hips.position.x += (h[0] - hips.position.x) * k;
     hips.position.y += (h[1] - hips.position.y) * k;
     hips.position.z += (h[2] - hips.position.z) * k;
   }
@@ -922,6 +1130,23 @@ export class Avatar {
       footR: [-0.03, 0.12, 0.02],
       __hip: [0, this.hipY - 0.008 - Math.abs(shift) * 0.012, 0],
     };
+    if (this.fem) {
+      // Her stance: weight on one leg, the hip out over it, the other knee soft — and the
+      // shoulders tilting the other way (contrapposto); the arms rest lightly.
+      p.hips = [0, Math.sin(t * 0.4) * 0.04, shift * 0.1];
+      p.spine = [breathe * 0.5 - 0.02, 0, -shift * 0.05];
+      p.chest = [breathe - 0.05, glance * 0.25, -shift * 0.05];
+      p.head = [Math.sin(t * 0.3) * 0.05 - 0.05, glance * 0.5, shift * 0.06];
+      p.shinL = [0.05 + Math.max(0, -shift) * 0.22, 0, 0];
+      p.shinR = [0.05 + Math.max(0, shift) * 0.22, 0, 0];
+      p.thighL = [-0.04 - Math.max(0, -shift) * 0.1, 0.1, -0.02 - shift * 0.06];
+      p.thighR = [-0.04 - Math.max(0, shift) * 0.1, -0.1, 0.02 - shift * 0.06];
+      p.foreL = [-0.4, 0.4, 0];
+      p.foreR = [-0.4, -0.4, 0];
+      p.handL = [0.25, 0, 0.3];
+      p.handR = [0.25, 0, -0.3];
+      p.__hip = [shift * 0.03, this.hipY - 0.01 - Math.abs(shift) * 0.016, 0];
+    }
     switch (state) {
       case "walk":
       case "run": {
@@ -930,8 +1155,11 @@ export class Avatar {
         // shoulder with elbow bend, a steady head, and two bobs per stride.
         const run = state === "run";
         const v = this.speed;
+        // Her walk is a glide: shorter, lighter steps placed on one line, the hips swaying,
+        // shoulders back, arms soft and close, the head high (a princess walk, not a march).
+        const g = this.fem && !run ? 1 : 0;
         const k = run ? THREE.MathUtils.clamp((v - 3) / 4.5, 0, 1) : THREE.MathUtils.clamp(v / 1.8, 0.4, 1); // effort
-        const A = run ? 0.6 + 0.28 * k : 0.34 + 0.1 * k; // hip swing
+        const A = run ? 0.6 + 0.28 * k : (0.34 + 0.1 * k) * (1 - 0.14 * g); // hip swing
         const s = Math.sin(φ), c = Math.cos(φ);
         const TAU = Math.PI * 2;
         // One leg: phase 0 = heel strike; stance for the first half, swing for the second.
@@ -944,7 +1172,7 @@ export class Avatar {
           if (u < 0.5) {
             const st = u / 0.5;
             knee = run ? 0.45 * Math.sin(Math.PI * Math.min(1, st * 1.6)) + 0.1 : 0.06 + 0.24 * Math.sin(Math.PI * Math.min(1, st * 2.6)) * (st < 0.38 ? 1 : 0) + 0.55 * Math.max(0, (st - 0.7) / 0.3) ** 2;
-            const strike = run ? -0.05 : -0.28;
+            const strike = run ? -0.05 : -0.28 + 0.1 * g;
             foot = st < 0.15 ? strike * (1 - st / 0.15) : 0;
             foot += (run ? 0.75 : 0.5) * Math.max(0, (st - 0.6) / 0.4) ** 1.6; // heel lifts, push off
           } else {
@@ -956,8 +1184,9 @@ export class Avatar {
         };
         const [tL, kL, fL] = leg(φ - Math.PI / 2);
         const [tR, kR, fR] = leg(φ + Math.PI / 2);
-        p.thighL = [tL, 0, -0.02];
-        p.thighR = [tR, 0, 0.02];
+        // Feet land on one line (her): the thighs come in under the body.
+        p.thighL = [tL, 0.06 * g, -0.02 + 0.06 * g];
+        p.thighR = [tR, -0.06 * g, 0.02 - 0.06 * g];
         p.shinL = [kL, 0, 0];
         p.shinR = [kR, 0, 0];
         p.footL = [fL, 0, 0];
@@ -966,23 +1195,74 @@ export class Avatar {
         const arm = run ? 0.5 + 0.35 * k : 0.3 + 0.1 * k;
         p.shoulderL = [0, 0, 0];
         p.shoulderR = [0, 0, 0];
-        p.armL = [arm * s + (run ? 0.05 : 0.02), 0, run ? -0.12 : -0.08];
-        p.armR = [-arm * s + (run ? 0.05 : 0.02), 0, run ? 0.12 : 0.08];
-        p.foreL = [run ? -1.35 - 0.3 * Math.max(0, -s) : -0.22 - 0.35 * Math.max(0, -s), run ? 0.25 : 0.12, 0];
-        p.foreR = [run ? -1.35 - 0.3 * Math.max(0, s) : -0.22 - 0.35 * Math.max(0, s), run ? -0.25 : -0.12, 0];
-        p.handL = run ? [0, 0, 0.3] : [0.12, 0, 0.08];
-        p.handR = run ? [0, 0, -0.3] : [0.12, 0, -0.08];
+        // Her arms swing less, a little out from the body, wrists soft (the arm lags the shoulder).
+        const lag = Math.sin(φ - 0.35);
+        const armS = g ? lag * 0.75 : s;
+        p.armL = [arm * armS + (run ? 0.05 : 0.02), 0, run ? -0.12 : -0.08 - 0.05 * g];
+        p.armR = [-arm * armS + (run ? 0.05 : 0.02), 0, run ? 0.12 : 0.08 + 0.05 * g];
+        p.foreL = [run ? -1.35 - 0.3 * Math.max(0, -s) : -0.22 - 0.35 * Math.max(0, -armS) - 0.08 * g, run ? 0.25 : 0.12 + 0.2 * g, 0];
+        p.foreR = [run ? -1.35 - 0.3 * Math.max(0, s) : -0.22 - 0.35 * Math.max(0, armS) - 0.08 * g, run ? -0.25 : -0.12 - 0.2 * g, 0];
+        p.handL = run ? [0, 0, 0.3] : [0.12 + 0.18 * g, 0, 0.08 + 0.2 * g];
+        p.handR = run ? [0, 0, -0.3] : [0.12 + 0.18 * g, 0, -0.08 - 0.2 * g];
         // Pelvis turns with the swinging leg and drops a touch; the chest counter-turns; the head stays level.
         const lean = run ? 0.12 + 0.12 * k : 0.035;
         const tw = run ? 0.1 : 0.08;
-        p.hips = [0, tw * s, c * 0.035];
-        p.spine = [lean * 0.6, -tw * 0.6 * s, -c * 0.02];
-        p.chest = [lean * 0.4, -(run ? 0.16 : 0.1) * s, 0];
-        p.neck = [0, 0.05 * s, 0];
-        p.head = [-lean * 0.9 - 0.01, 0.05 * s, -c * 0.015];
+        // Her hips roll and sway over the standing leg; the shoulders answer softly.
+        p.hips = [0, tw * s * (1 + 0.4 * g), c * (0.035 + 0.05 * g)];
+        p.spine = [lean * 0.6 - 0.03 * g, -tw * 0.6 * s, -c * (0.02 + 0.035 * g)];
+        p.chest = [lean * 0.4 - 0.04 * g, -(run ? 0.16 : 0.1) * s * (1 - 0.3 * g), c * 0.012 * g];
+        p.neck = [-0.02 * g, 0.05 * s, 0];
+        p.head = [-lean * 0.9 - 0.01 - 0.03 * g, 0.05 * s * (1 - 0.5 * g), -c * 0.015];
         // Lowest as the feet change over, highest as one leg passes under the body.
         const bob = Math.abs(c) - 0.5;
-        p.__hip = [0, this.hipY - (run ? 0.05 + 0.04 * k : 0.018) + bob * (run ? 0.07 : 0.03), 0];
+        p.__hip = [c * 0.022 * g, this.hipY - (run ? 0.05 + 0.04 * k : 0.018) + bob * (run ? 0.07 : 0.03 * (1 - 0.4 * g)), 0];
+        break;
+      }
+      case "ride": {
+        // In the saddle: a long, deep seat — thighs angled forward and round the barrel, knees
+        // bent so the lower leg hangs under the hip, heels down; tall through the back; hands
+        // low and together over the withers. Leans forward as the pace rises and moves with
+        // the horse (a soft follow of the hips, a little give in the shoulders).
+        const v = this.speed, fast = THREE.MathUtils.clamp((v - 5) / 6, 0, 1);
+        const sway = Math.sin(t * (v > 5 ? 10 : v > 2.5 ? 8.4 : 5)) * Math.min(1, v / 3);
+        p.hips = [-0.05 + sway * 0.03, 0, 0];
+        p.spine = [0.04 + fast * 0.28 - sway * 0.02, 0, 0];
+        p.chest = [0.02 + fast * 0.18, 0, 0];
+        p.neck = [-0.02 - fast * 0.2, 0, 0];
+        p.head = [-0.04 - fast * 0.2, 0, 0];
+        p.thighL = [-0.72 - fast * 0.3, 0.1, -0.5];
+        p.thighR = [-0.72 - fast * 0.3, -0.1, 0.5];
+        p.shinL = [0.85 + fast * 0.5, 0, 0.32];
+        p.shinR = [0.85 + fast * 0.5, 0, -0.32];
+        p.footL = [-0.3, -0.1, 0];
+        p.footR = [-0.3, 0.1, 0];
+        p.shoulderL = [0, 0, 0];
+        p.shoulderR = [0, 0, 0];
+        p.armL = [-0.22 - fast * 0.3 + sway * 0.04, 0.05, -0.1];
+        p.armR = [-0.22 - fast * 0.3 + sway * 0.04, -0.05, 0.1];
+        p.foreL = [-1.15 + fast * 0.15, 0.4, 0];
+        p.foreR = [-1.15 + fast * 0.15, -0.4, 0];
+        p.handL = [0.25, 0, 0.5];
+        p.handR = [0.25, 0, -0.5];
+        p.__hip = [0, this.hipY, 0];
+        break;
+      }
+      case "flex": {
+        // Double-biceps: arms up and out, fists by the ears, chest up, abs braced.
+        const pump = Math.sin(a * 3) * 0.04;
+        p.armL = [-0.15, 0, -1.55 - pump];
+        p.armR = [-0.15, 0, 1.55 + pump];
+        p.foreL = [-1.9 - pump, 0.2, 0];
+        p.foreR = [-1.9 - pump, -0.2, 0];
+        p.handL = [0.3, 0, 0.4];
+        p.handR = [0.3, 0, -0.4];
+        p.shoulderL = [0, 0, 0.12];
+        p.shoulderR = [0, 0, -0.12];
+        p.chest = [-0.12, 0, 0];
+        p.spine = [-0.04, 0, 0];
+        p.head = [0.04, 0.25 * Math.sin(a * 0.8), 0];
+        p.thighL = [-0.02, 0.15, -0.1];
+        p.thighR = [-0.02, -0.15, 0.1];
         break;
       }
       case "jump":

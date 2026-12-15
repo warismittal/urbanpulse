@@ -19,6 +19,7 @@
 import * as THREE from "three";
 import { Avatar, type AvatarLook, type AvatarState } from "./avatar3d";
 import { buildVehicle } from "./vehicles";
+import { Horse, type Coat } from "./horse3d";
 import { TAKE_LABEL, buildDrivable, flashBeacons, takeProfile, type TakeType } from "./takeover";
 import { golfCart } from "./golf3d";
 
@@ -141,7 +142,7 @@ export class Remote {
     const g = this.tagCtx;
     if (!g || !this.tagTex) return;
     g.clearRect(0, 0, 512, 192);
-    const icon = this.mode === "plane" ? "✈️ " : this.mode === "boat" ? "🚤 " : this.mode === "train" ? "🚂 " : this.look.body === "female" ? "👧 " : "👦 ";
+    const icon = this.mode === "horse" ? "🐴 " : this.mode === "plane" ? "✈️ " : this.mode === "boat" ? "🚤 " : this.mode === "train" ? "🚂 " : this.look.body === "female" ? "👧 " : "👦 ";
     const label = icon + this.name + (this.golf ? ` · ⛳ ${this.golf}` : "");
     g.font = "700 46px Inter, Arial, sans-serif";
     const w = Math.min(500, g.measureText(label).width + 40);
@@ -185,7 +186,13 @@ export class Remote {
   private placeAvatar() {
     const av = this.avatar;
     if (!av) return;
-    if (this.vehicle && (this.mode === "car" || this.mode === "cart" || this.mode === "bike")) {
+    if (this.horse) {
+      av.root.removeFromParent();
+      this.horse.seat.add(av.root);
+      av.root.rotation.set(0, 0, 0);
+      av.root.position.set(0, -0.92, -0.14);
+      av.hold("ride");
+    } else if (this.vehicle && (this.mode === "car" || this.mode === "cart" || this.mode === "bike")) {
       av.root.removeFromParent();
       this.vehicle.add(av.root);
       av.root.rotation.set(0, 0, 0);
@@ -202,6 +209,8 @@ export class Remote {
     }
     av.root.visible = this.mode !== "plane" && this.mode !== "boat" && this.mode !== "train";
   }
+  /** Their horse, when they're riding. */
+  private horse: Horse | null = null;
 
   /** The type of vehicle they took over, if any. */
   private veh: string | undefined;
@@ -214,8 +223,18 @@ export class Remote {
     this.vehKey = key;
     if (this.vehicle) {
       this.vehicle.removeFromParent();
-      this.vehicle.traverse((o) => (o as THREE.Mesh).geometry?.dispose?.());
+      if (!this.horse) this.vehicle.traverse((o) => (o as THREE.Mesh).geometry?.dispose?.());
       this.vehicle = null;
+      this.horse = null;
+    }
+    if (mode === "horse") {
+      const coat = (["bay", "chestnut", "black", "grey", "paint"] as const).includes(veh as Coat) ? (veh as Coat) : "bay";
+      this.horse = new Horse(coat, "", true);
+      this.horse.ridden = true;
+      this.vehicle = this.horse.root;
+      this.root.add(this.vehicle);
+      this.placeAvatar();
+      return;
     }
     // Only vehicles we know how to build (the message comes from another browser).
     this.veh = mode === "car" && veh && veh !== "cart" && Object.prototype.hasOwnProperty.call(TAKE_LABEL, veh) ? veh : undefined;
@@ -247,7 +266,11 @@ export class Remote {
     this.yaw = yaw;
     this.setVehicle(b.mode, b.paint, b.veh);
     this.root.position.set(x, y, z);
-    if (this.vehicle) {
+    if (this.horse) {
+      this.vehicle!.rotation.y = yaw;
+      this.horse.update(dt, { speed: b.v, turn });
+      if (this.avatar) this.avatar.update(dt, "ride", Math.abs(b.v), turn);
+    } else if (this.vehicle) {
       this.vehicle.rotation.y = yaw;
       if (this.avatar) this.avatar.update(dt, this.ridePose, b.v, 0);
       if (this.veh) flashBeacons(this.vehicle, !!b.siren, now / 1000);
@@ -255,7 +278,7 @@ export class Remote {
       this.avatar.root.rotation.y = yaw;
       this.avatar.update(dt, (b.state || "idle") as AvatarState, b.v, turn);
     }
-    this.tag.position.set(0, this.veh === "bus" || this.veh === "fire" ? 4 : this.veh === "ambulance" || this.veh === "schoolvan" ? 3.3 : this.mode === "car" || this.mode === "cart" ? 2.7 : 2.25, 0);
+    this.tag.position.set(0, this.veh === "bus" || this.veh === "fire" ? 4 : this.veh === "ambulance" || this.veh === "schoolvan" ? 3.3 : this.mode === "horse" ? 3.1 : this.mode === "car" || this.mode === "cart" ? 2.7 : 2.25, 0);
     // A fresh swing restarts their golf animation.
     if (this.avatar && b.state !== this.lastState) {
       if (b.state === "golfhit") ((this.avatar.golfB = 0.9), this.avatar.trigger("golfhit"));

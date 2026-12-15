@@ -16,6 +16,7 @@ import { at, tint, type Part } from "./parts";
 import { buildVehicle, mergeParts } from "./vehicles";
 import { GolfLinks } from "./golf3d";
 import { GrandLibrary, LIBRARY } from "./library3d";
+import { RidingMeadow } from "./meadow3d";
 
 export const NEWTOWN = { x0: 78, x1: 330, z0: -212, z1: -8, causeway: { x0: 43, z: -27.5 } };
 const EW = [-27.5, -75, -122, -169]; // east–west street centrelines (z)
@@ -42,6 +43,9 @@ export class NewTown {
   golf!: GolfLinks;
   /** The Grand Library (library3d), south of New Town on its own square. */
   library!: GrandLibrary;
+  meadow!: RidingMeadow;
+  /** The camera position, for things drawn only nearby (the meadow grass). */
+  camPos: THREE.Vector3 | undefined;
   policeRect!: { x0: number; x1: number; z0: number; z1: number };
   heritage!: Heritage;
   /** Mall, hotels, school, playway, nursery, sports park, billboards. */
@@ -228,6 +232,10 @@ export class NewTown {
     this.library = new GrandLibrary();
     this.group.add(this.library.group);
     this.meshes.push(...this.library.meshes);
+    // The riding meadow beside the golf links.
+    this.meadow = new RidingMeadow();
+    this.group.add(this.meadow.group);
+    this.meshes.push(...this.meadow.meshes);
 
     // Build one mesh per material, using the city's own (palette-driven) materials.
     for (const [name, parts] of B.parts) {
@@ -307,6 +315,7 @@ export class NewTown {
     this.lastT = t;
     this.golf.update(dt, t, night);
     this.library.update(dt, night);
+    this.meadow.update(dt, night, this.camPos);
   }
   private lastT = -1;
 }

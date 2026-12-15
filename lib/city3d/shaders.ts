@@ -439,9 +439,27 @@ float winH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
     tone = mix(tone, vec3(1.15, 0.7, 0.45), step(0.93, h));
     totalEmissiveRadiance *= on * tone * (0.65 + 0.7 * winH(vec2(row, col * 0.37)));
   }`,
+      )
+      // Mirror glass: each pane a slightly different flatness, so the reflections of sky and
+      // neighbours break up pane by pane like real curtain walls.
+      .replace(
+        "#include <roughnessmap_fragment>",
+        `#include <roughnessmap_fragment>
+  {
+    vec2 pane = vec2(floor(vWinW.x / 2.2) + floor(vWinW.z / 2.2) * 13.0, floor(vWinW.y / 3.1));
+    roughnessFactor = mix(0.025, 0.13, winH(pane * 1.7 + 3.1));
+  }`,
       );
   };
   m.customProgramCacheKey = () => "urbanpulse-windows";
+  // Reflective, mirror-like glass (the environment shows in it).
+  const sm = m as THREE.MeshStandardMaterial;
+  if (sm.isMeshStandardMaterial) {
+    sm.roughness = 0.05;
+    sm.metalness = 0.88;
+    sm.envMapIntensity = 1.5;
+    if (sm.userData.base) Object.assign(sm.userData.base, { roughness: 0.05, metalness: 0.88 });
+  }
   m.needsUpdate = true;
 }
 
@@ -509,5 +527,63 @@ float metGlint;`,
   };
   m.customProgramCacheKey = () => `urbanpulse-metal|${prevKey()}`;
   m.userData.weathered = true;
+  m.needsUpdate = true;
+}
+
+/**
+ * Leather: a pebbled grain (a cellular bump), fine creases, and a sheen that varies with the
+ * grain — worn a little lighter on the high points. Works on any MeshStandardMaterial; the
+ * grain follows the mesh's own coordinates, so it moves with the object.
+ */
+export function patchLeather(m: THREE.MeshStandardMaterial, scale = 260) {
+  const prev = m.onBeforeCompile;
+  const prevKey = m.customProgramCacheKey.bind(m);
+  m.onBeforeCompile = (sh, r) => {
+    prev?.call(m, sh, r);
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vLthr;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLthr = position;");
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+varying vec3 vLthr;
+vec3 lthH(vec3 p) { p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6))); return fract(sin(p) * 43758.5453); }
+float lthCell(vec3 p) {
+  vec3 i = floor(p), f = fract(p); float d = 1.0;
+  for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
+    vec3 g = vec3(float(x), float(y), float(z)); vec3 o = lthH(i + g);
+    d = min(d, length(g + o - f));
+  }
+  return d;
+}
+float lthGrain;`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+  lthGrain = lthCell(vLthr * ${scale.toFixed(1)});
+  float lthCrease = smoothstep(0.02, 0.0, abs(sin(vLthr.x * 37.0 + vLthr.y * 23.0 + vLthr.z * 11.0 + sin(vLthr.z * 9.0) * 2.0))) * 0.5;
+  diffuseColor.rgb *= 0.9 + lthGrain * 0.2 - lthCrease * 0.15;`,
+      )
+      .replace(
+        "#include <roughnessmap_fragment>",
+        `#include <roughnessmap_fragment>
+  roughnessFactor = clamp(roughnessFactor + (lthGrain - 0.5) * 0.3, 0.15, 0.95);`,
+      )
+      .replace(
+        "#include <normal_fragment_maps>",
+        `#include <normal_fragment_maps>
+  {
+    // Bump the normal by the grain (screen-space derivatives, as three.js does for bump maps).
+    float h = lthGrain * 0.0016;
+    vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition);
+    float dhx = dFdx(h), dhy = dFdy(h);
+    vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx);
+    float det = dot(dpx, r1);
+    vec3 grad = sign(det) * (dhx * r1 + dhy * r2);
+    normal = normalize(abs(det) * normal - grad);
+  }`,
+      );
+  };
+  m.customProgramCacheKey = () => `urbanpulse-leather|${prevKey()}`;
   m.needsUpdate = true;
 }

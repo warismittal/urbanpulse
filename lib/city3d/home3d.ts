@@ -26,6 +26,7 @@
  * live-ops panel, with motion events logged as they happen.
  */
 import * as THREE from "three";
+import { Mirror } from "./mirror3d";
 import { Avatar, type AvatarLook, type AvatarState } from "./avatar3d";
 import type { Rect } from "./amenities3d";
 import type { CityEngine } from "./engine";
@@ -1044,7 +1045,11 @@ export class Home {
       }
       // Full-length mirror and a velvet bench.
       this.bb(L1, "metal", wx - 0.66, wx - 0.62, FL1 + 0.2, FL1 + 2.1, zb + 0.15, zb + 0.95, GOLD);
-      this.bb(L1, "metal", wx - 0.68, wx - 0.66, FL1 + 0.25, FL1 + 2.05, zb + 0.2, zb + 0.9, "#dfe9f0"); // mirror
+      // A real mirror: you see yourself (and the room) in it.
+      const m = new Mirror(0.7, 1.8, { tint: "#f2f4f2" });
+      m.position.set(wx - 0.67, FL1 + 1.15, zb + 0.55);
+      m.rotation.y = -Math.PI / 2;
+      this.levels[L1].add(m);
       this.bb(L1, "fabric", wx - 2.1, wx - 1.5, FL1, FL1 + 0.45, (za + zb) / 2 - 0.6, (za + zb) / 2 + 0.6, "#6b2e3a");
       this.actSpots.wardrobe = { x: wx - 1.0, y: FL1, z: (za + zb) / 2, yaw: Math.PI / 2, state: "idle", stand: { x: wx - 1.0, z: (za + zb) / 2 + 1.0 }, label: "Walk-in wardrobe — pick your outfit" };
     }
@@ -1130,7 +1135,11 @@ export class Home {
       for (const s of [-1, 1]) this.cy(L1, "metal", 0.07, 0.07, 0.06, x, FL1 + 0.5 + Math.floor(k / 3) * 0.3, pz1 - 0.4 + s * 0.12, "#2b2d30", 16);
     }
     this.bb(L1, "metal", gx0 + 3.1, gx0 + 5.1, FL1 + 0.35, FL1 + 0.38, pz1 - 0.6, pz1 - 0.2, "#7e8285");
-    this.bb(L1, "metal", gx0 + 0.3, gx0 + 4.8, FL1 + 0.3, FL1 + 2.4, CZ + 3.62, CZ + 3.64, "#cfe2ea"); // mirror wall
+    // The mirror wall (a real one: watch your form, or flex).
+    this.bb(L1, "metal", gx0 + 0.25, gx0 + 4.85, FL1 + 0.26, FL1 + 2.44, CZ + 3.6, CZ + 3.62, "#2b2d30");
+    const gm = new Mirror(4.5, 2.1, { res: 768 });
+    gm.position.set(gx0 + 2.55, FL1 + 1.35, CZ + 3.63);
+    this.levels[L1].add(gm);
     this.pic(L1, (c, w, h) => {
       c.fillStyle = "#101114";
       c.fillRect(0, 0, w, h);
