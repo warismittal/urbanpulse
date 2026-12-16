@@ -30,6 +30,7 @@ import { buildSpeedboat } from "./boat3d";
 import type { Horse } from "./horse3d";
 import { HorseSound, type Ground } from "./horsesound";
 import { MEADOW } from "./meadow3d";
+import { getMusic } from "../music";
 import type { Expression } from "./avatar3d";
 import { Mirror } from "./mirror3d";
 import { buildDrivable, flashBeacons, takeMarker, takeProfile, type TakeProfile, type TakeType } from "./takeover";
@@ -489,6 +490,22 @@ function loadCar(): CarConfig {
 }
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/**
+ * Do two rectangles on the ground overlap? Each is a centre, a heading (forward = sin, cos) and
+ * half-length / half-width. Separating-axis test on the four edge directions.
+ */
+function rectsOverlap(ax: number, az: number, ay: number, aL: number, aW: number, bx: number, bz: number, by: number, bL: number, bW: number) {
+  const af = [Math.sin(ay), Math.cos(ay)], as = [Math.cos(ay), -Math.sin(ay)];
+  const bf = [Math.sin(by), Math.cos(by)], bs = [Math.cos(by), -Math.sin(by)];
+  const dx = bx - ax, dz = bz - az;
+  for (const u of [af, as, bf, bs]) {
+    const ra = aL * Math.abs(af[0] * u[0] + af[1] * u[1]) + aW * Math.abs(as[0] * u[0] + as[1] * u[1]);
+    const rb = bL * Math.abs(bf[0] * u[0] + bf[1] * u[1]) + bW * Math.abs(bs[0] * u[0] + bs[1] * u[1]);
+    if (Math.abs(dx * u[0] + dz * u[1]) > ra + rb) return false;
+  }
+  return true;
+}
 
 const ROAD = {
   car: { wheelbase: 2.6, vmax: 33, boost: 46, accel: 6.5, lock: 0.55, half: 0.8, nose: 2.2, r: 2.2, sound: 55 },
@@ -1979,7 +1996,7 @@ export class Ride {
         consider({ loaner: i, label: l.label, prof: l.prof, x: l.pos.x, z: l.pos.z, v: 0, yaw: l.yaw }, Math.hypot(l.pos.x - P.x, l.pos.z - P.z) - l.prof.spec.half);
       });
     for (const c of this.traffic.cars) {
-      if (c.unit || Math.abs(c.y - P.y) > 2.5) continue;
+      if (c.unit || c.guest || Math.abs(c.y - P.y) > 2.5) continue; // (not the delivery riders' scooters)
       if (Math.abs(c.x - P.x) > 14 || Math.abs(c.z - P.z) > 14) continue;
       const prof = takeProfile(c.spec.type);
       consider({ car: c, label: prof.label, prof, x: c.x, z: c.z, v: Math.max(0, c.v), yaw: c.yaw }, Math.hypot(c.x - P.x, c.z - P.z) - c.hw * 0.6);
@@ -2202,6 +2219,52 @@ export class Ride {
     this.onChange?.();
   }
 
+  /**
+   * The first traffic vehicle (car, bus, scooter, emergency unit) whose body would overlap a
+   * rectangle at (x, z) facing yaw, with half-length L and half-width W.
+   */
+  private trafficHit(x: number, z: number, yaw: number, L: number, W: number) {
+    for (const c of this.traffic.cars) {
+      if (Math.abs(c.x - x) > 12 || Math.abs(c.z - z) > 12) continue;
+      if (rectsOverlap(x, z, yaw, L, W, c.x, c.z, c.yaw, c.len / 2, c.hw)) return c;
+    }
+    return null;
+  }
+
+  /**
+   * How many points round a vehicle's outline (front corners and centre, both sides, rear corners
+   * and centre) are in a building, a wall or over a drop — not just the nose, so the sides and the
+   * tail can't swing into a building when you turn or reverse.
+   */
+  private wallPoints(x: number, z: number, yaw: number, front: number, rear: number, half: number) {
+    const idx = this.index!, fx = Math.sin(yaw), fz = Math.cos(yaw), sx = Math.cos(yaw), sz = -Math.sin(yaw);
+    let n = 0;
+    for (const [a, b] of [[front, -half], [front, 0], [front, half], [0, -half], [0, half], [-rear, -half], [-rear, 0], [-rear, half]]) {
+      const pn = idx.probe(x + fx * a + sx * b, z + fz * a + sz * b, this.pos.y + 1.0);
+      if ((pn.solid > this.pos.y + 1.6 && pn.solid - Math.max(pn.ground, -50) > 1.2) || !Number.isFinite(pn.ground) || pn.ground < this.pos.y - 4) n++;
+    }
+    return n;
+  }
+
+  /** The same for a horse: points round its body tested the way a walker is (walls, rails, steps too high, deep water). */
+  private horsePoints(x: number, z: number, yaw: number, air: number) {
+    const idx = this.index!, fx = Math.sin(yaw), fz = Math.cos(yaw), sx = Math.cos(yaw), sz = -Math.sin(yaw);
+    let n = 0;
+    for (const [a, b] of [[1.3, 0], [1.1, -0.33], [1.1, 0.33], [0, -0.42], [0, 0.42], [-1.0, -0.32], [-1.0, 0.32], [-1.2, 0]]) {
+      const px = x + fx * a + sx * b, pz = z + fz * a + sz * b;
+      let bad: boolean;
+      if (air > 0) {
+        const w = idx.walk(px, pz, this.pos.y + air, 0.25, 0.6);
+        bad = !Number.isFinite(w.floor) || w.inside || w.bump || (Number.isFinite(w.water) && w.water > w.floor + 0.6);
+      } else {
+        const w = idx.walk(px, pz, this.pos.y + 0.3, 0.7, 2.6);
+        bad = !Number.isFinite(w.floor) || w.inside || w.bump || w.floor > this.pos.y + 0.7 || (Number.isFinite(w.water) && w.water > w.floor + 0.6);
+      }
+      if (bad) n++;
+    }
+    return n;
+  }
+
   /** What the rider asks for, the horse does: pace, steering, the ground, rearing. */
   private rideHorse(dt: number) {
     const h = this.horse!;
@@ -2220,6 +2283,7 @@ export class Ride {
     const steer = (k.has("a") || k.has("arrowleft") || this.touch.steer < -0.3 ? 1 : 0) - (k.has("d") || k.has("arrowright") || this.touch.steer > 0.3 ? 1 : 0);
     const v = h.speed;
     const rate = steer * (Math.abs(v) < 0.3 ? 1.3 : 1.15 - Math.min(0.75, Math.abs(v) * 0.06));
+    const yaw0 = this.yaw;
     if (!h.rearing) this.yaw += rate * dt * (v < -0.1 ? -1 : 1);
     if (this.horseRear) {
       this.horseRear = false;
@@ -2263,10 +2327,43 @@ export class Ride {
     if (this.horseRearReq && !h.rearing) this.horseSound.whinny();
     h.update(dt, { speed: cmd, turn: h.jumping ? rate * 0.3 : rate, rear: this.horseRearReq, jump: jumpReq });
     this.horseRearReq = false;
-    // Move with the horse's actual speed; settle onto the ground.
-    const sp = blocked && Math.sign(h.speed) === Math.sign(cmd || h.speed) && cmd === 0 ? h.speed * 0.2 : h.speed;
-    this.pos.x += Math.sin(this.yaw) * sp * dt;
-    this.pos.z += Math.cos(this.yaw) * sp * dt;
+    // Move with the horse's actual speed — but only where its whole body fits: no walking into a
+    // wall, through a building corner or a car. In small steps, so nothing thin is skipped over.
+    {
+      const air = h.jumping ? Math.max(0.9, Math.min(1.4, 0.55 + Math.abs(h.speed) * 0.065)) : 0;
+      const nowWalls = this.horsePoints(this.pos.x, this.pos.z, yaw0, air);
+      const nowCar = this.trafficHit(this.pos.x, this.pos.z, yaw0, 1.25, 0.45);
+      const dist = h.speed * dt, n = Math.max(1, Math.ceil(Math.abs(dist) / 0.3));
+      let x = this.pos.x, z = this.pos.z, yw = yaw0, hit = false;
+      for (let i = 1; i <= n; i++) {
+        const ny = yaw0 + ((this.yaw - yaw0) * i) / n;
+        const nx = x + Math.sin(ny) * (dist / n), nz = z + Math.cos(ny) * (dist / n);
+        const w = this.horsePoints(nx, nz, ny, air);
+        const car = this.trafficHit(nx, nz, ny, 1.25, 0.45);
+        // Already touching something (spawned against a wall)? Ease out at a walk, never deeper.
+        const wallOk = w === 0 || w < nowWalls || (w === nowWalls && Math.abs(h.speed) < 2);
+        const carOk = !car || (car === nowCar && Math.hypot(car.x - nx, car.z - nz) > Math.hypot(car.x - x, car.z - z));
+        if (wallOk && carOk) {
+          x = nx;
+          z = nz;
+          yw = ny;
+          continue;
+        }
+        // Blocked: keep the turn if the body still fits turned on the spot, then stop.
+        if (this.horsePoints(x, z, ny, air) <= nowWalls && !this.trafficHit(x, z, ny, 1.25, 0.45)) yw = ny;
+        hit = true;
+        break;
+      }
+      this.pos.x = x;
+      this.pos.z = z;
+      this.yaw = yw;
+      if (hit && Math.abs(h.speed) > 0.2) {
+        if (Math.abs(h.speed) > 4) this.bumpT = Math.max(this.bumpT, 0.2);
+        h.speed = 0;
+        this.horsePace = 0;
+        if (!this.hud.status.includes("pulls up")) this.hud.status = `${h.name} pulls up — there's something in the way`;
+      }
+    }
     // Over a jump, the ground is what's under the hooves — not the top of the poles we're clearing.
     const here = h.jumping ? idx.walk(this.pos.x, this.pos.z, this.pos.y, 0.15, 0.3) : idx.walk(this.pos.x, this.pos.z, this.pos.y + 0.5, 0.7, 2.6);
     if (Number.isFinite(here.floor)) this.pos.y += (here.floor - this.pos.y) * Math.min(1, dt * 10);
@@ -2473,8 +2570,10 @@ export class Ride {
     this.overlay = kind;
     this.overlayFrom = from;
     this.keys.clear();
-    // The city pauses behind the overlay (and stops drawing), so the game runs smoothly.
+    // The city pauses behind the overlay (and stops drawing), so the game runs smoothly; the
+    // music dips under it.
     this.engine.suspended = true;
+    getMusic()?.duck(true);
     this.horseSound.tick(0);
     if (from === "phone" && this.avatar) this.avatar.arms = "phone";
     this.onChange?.();
@@ -2484,6 +2583,7 @@ export class Ride {
     this.overlay = null;
     this.overlayFrom = null;
     this.engine.suspended = false;
+    getMusic()?.duck(false);
     if (was === "seat") this.leaveSeat();
     if (was === "stand" && this.emote === "readstand") this.emote = null;
     if (this.avatar) {
@@ -2583,6 +2683,7 @@ export class Ride {
   }
   startCall(name: string) {
     this.call = { name, since: Date.now() };
+    getMusic()?.duck(true, "call");
     if (this.avatar) this.avatar.arms = "call";
     // A friend online gets a ring in the chat.
     if ([...this.friends.players.values()].some((p) => p.name === name)) this.friends.say(`📞 calling ${name}…`);
@@ -2590,6 +2691,7 @@ export class Ride {
   }
   endCall() {
     this.call = null;
+    getMusic()?.duck(false, "call");
     if (this.avatar && this.phoneOpen) this.avatar.arms = "phone";
     this.onChange?.();
   }
@@ -2701,6 +2803,7 @@ export class Ride {
       this.overlay = null;
       this.overlayFrom = null;
       this.engine.suspended = false;
+      getMusic()?.duck(false);
     }
     this.avatar?.prop("book", false);
     if (k === "read") this.home.news.visible = false;
@@ -2920,30 +3023,44 @@ export class Ride {
     const lock = spec.lock / (1 + Math.abs(this.v) * 0.05);
     this.steer += (st * lock - this.steer) * Math.min(1, dt * 6);
     const yawRate = -(this.v / spec.wheelbase) * Math.tan(this.steer);
-    this.yaw += yawRate * dt;
-    // Move, checking both corners of the front for walls and the road height under the vehicle.
-    const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
-    const next = this.pos.clone().addScaledVector(fwd, this.v * dt);
-    const nose = next.clone().addScaledVector(fwd, Math.sign(this.v || 1) * spec.nose);
-    let wall = false;
-    for (const off of [-spec.half, spec.half]) {
-      const pn = idx.probe(nose.x + fwd.z * off, nose.z - fwd.x * off, this.pos.y + 1.0);
-      if ((pn.solid > this.pos.y + 1.6 && pn.solid - Math.max(pn.ground, -50) > 1.2) || !Number.isFinite(pn.ground) || pn.ground < this.pos.y - 4) wall = true;
-    }
-    let hitCar = false;
-    for (const c of this.traffic.cars) {
-      if (Math.hypot(c.x - nose.x, c.z - nose.z) < c.len * 0.45 + spec.half + 0.2) {
-        hitCar = true;
+    // Move in small steps (≤ 0.4 m, so nothing thin is tunnelled through), checking the whole
+    // outline of the vehicle — front, sides and tail — against buildings, walls and drops, and its
+    // body against every vehicle in traffic. Blocked: stop there (keeping the turn only if the
+    // body still fits) and bounce back a little.
+    {
+      const front = spec.nose, rear = spec.nose * 0.95, half = spec.half;
+      const yaw0 = this.yaw, yaw1 = this.yaw + yawRate * dt;
+      const nowWalls = this.wallPoints(this.pos.x, this.pos.z, yaw0, front, rear, half);
+      const nowCar = this.trafficHit(this.pos.x, this.pos.z, yaw0, (front + rear) / 2, half);
+      const dist = this.v * dt, n = Math.max(1, Math.ceil(Math.abs(dist) / 0.4));
+      let x = this.pos.x, z = this.pos.z, yw = yaw0, hit = false;
+      for (let i = 1; i <= n; i++) {
+        const ny = yaw0 + ((yaw1 - yaw0) * i) / n;
+        const nx = x + Math.sin(ny) * (dist / n), nz = z + Math.cos(ny) * (dist / n);
+        const w = this.wallPoints(nx, nz, ny, front, rear, half);
+        const car = this.trafficHit(nx, nz, ny, (front + rear) / 2, half);
+        // Already touching something? Ease out slowly, never further in.
+        const wallOk = w === 0 || w < nowWalls || (w === nowWalls && Math.abs(this.v) < 3);
+        const carOk = !car || (car === nowCar && Math.hypot(car.x - nx, car.z - nz) > Math.hypot(car.x - x, car.z - z));
+        if (wallOk && carOk) {
+          x = nx;
+          z = nz;
+          yw = ny;
+          continue;
+        }
+        if (this.wallPoints(x, z, ny, front, rear, half) <= nowWalls && !this.trafficHit(x, z, ny, (front + rear) / 2, half)) yw = ny;
+        hit = true;
         break;
       }
+      this.pos.x = x;
+      this.pos.z = z;
+      this.yaw = yw;
+      if (hit) {
+        if (Math.abs(this.v) > 4) this.bumpT = 0.35;
+        this.v = Math.abs(this.v) > 1 ? -this.v * 0.25 : 0;
+      }
     }
-    if (wall || hitCar) {
-      if (Math.abs(this.v) > 4) this.bumpT = 0.35;
-      this.v = -this.v * 0.25;
-    } else {
-      this.pos.x = next.x;
-      this.pos.z = next.z;
-    }
+    const fwd = new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
     const pc = idx.probe(this.pos.x, this.pos.z, this.pos.y + 1.0);
     const g = Number.isFinite(pc.ground) ? pc.ground : this.pos.y;
     if (g < this.pos.y - 0.25) {

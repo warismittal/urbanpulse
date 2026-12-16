@@ -2,6 +2,19 @@
 
 What changed in each update. Newest first.
 
+## Update 36 — Music all session, no audio lag, a more sensual hook
+
+- **"Pulse" now plays through the whole session**, across pages: full on the loading screen, a
+  softer bed once you're in the city, dipping under games, books and phone calls, paused while the
+  tab is hidden. 🎵 in the top bar: on/off and volume (remembered).
+- **No more audio lag:** the music is now a pre-rendered loop (`public/music/pulse.mp3`, 0.9 MB)
+  played by a single buffer source — almost no CPU, so it can't stutter while the city loads or a
+  game runs. The loop points sit two bars into the loop, so the join is seamless (measured 56 dB
+  below the music). If the file can't be fetched, it falls back to synthesising the music live.
+- **A more sensual hook:** the lead is sung low now — a husky baritone with a darker "oh" vowel,
+  a slower vibrato and breath under the notes — answered softly up high in the breakdown; claps
+  lay back a touch, the shaker swings, and there's a little more room around everything.
+
 ## Update 35 — "Pulse", an opening hook
 
 - An original piece plays on the loading screen: a slow, soulful stomp-and-clap groove (75 BPM,

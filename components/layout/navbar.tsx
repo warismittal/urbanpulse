@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Bell, LogOut, Menu, Search, X } from "lucide-react";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
+import { MusicButton } from "@/components/common/MusicButton";
 import { CommandPalette } from "@/components/layout/command-palette";
 import { SosButton } from "@/components/layout/sos";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -108,6 +109,7 @@ export function Navbar() {
               <AlertsMenu open={menu === "alerts"} onToggle={() => setMenu(menu === "alerts" ? "none" : "alerts")} innerRef={alertsRef} />
             </>
           ) : null}
+          <MusicButton />
           <ThemeToggle />
           {user ? <UserMenu /> : null}
           <button
