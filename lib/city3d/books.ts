@@ -212,7 +212,7 @@ He never spoke of the softer passions, save with a gibe and a sneer. They were a
 
 On foot, press E near almost anything that moves to take it over — a car in traffic, a police car at a scene, the golf cart, a horse in the meadow. C or V changes the view. The Go to list takes you straight to the places in this guide.
 
-Your phone is in your pocket: press P (or the 📱 button) to take it out. You can call people, post to Pulsegram, take a selfie, order food to wherever you are standing, and play chess or Pulse Racer.`,
+Your phone is in your pocket: press P (or the 📱 button) to take it out. You can call people, post to Pulsegram, take a selfie, order food to wherever you are standing, and play chess or Pulse GP.`,
       },
       {
         title: "Places worth the walk",

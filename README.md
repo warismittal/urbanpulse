@@ -138,7 +138,9 @@ official).
 - **Grand Library:** sit at a free reading desk (E) or browse the stacks and read — page turns,
   text size, a night page, your place kept. Classics (public domain) and two UrbanPulse books.
 - **Waris Game Zone** (the pier off New Town's south promenade): sit at a racing cabinet for
-  **Pulse Racer** or a digital table for **chess** (three computer levels, or two players).
+  **Pulse GP** — a 3D racer against five rivals on its own circuit — or a digital table for
+  **chess** (three computer levels, or two players). The regulars race and play live: watch their
+  screens, the chess table and the LED wall.
 - **Your phone** (**P** or 📱): calls, messages, a selfie camera, **Pulsegram**, **PulseEats**
   (a rider — or a drone — brings your order to wherever you stand), games, maps, a torch.
 - PulseEats riders deliver round the city on orange scooters.
@@ -354,11 +356,11 @@ outfits, and the choice is saved.
 | Switch vehicle | **B** |
 | Plane: throttle / climb / dive / bank | **W S** / **↑ Space** / **↓ X** / **A D** |
 | Emotes: wave, dance, sit, phone, flex | **1 2 3 4 5** |
-| Horse (walk up, **E** to mount): pace up / down · gallop · steer · rear · get off | **W / S** · **Shift** · **A D** · **Space** · **E** |
+| Horse (walk up, **E** to mount): pace up / down · gallop · steer · jump (trot+) / rear · get off | **W / S** · **Shift** · **A D** · **Space** (or **J**) · **E** |
 | Portrait: close-up → bust → full figure → off · move round · expression | **K** · **← →** · **0–7** |
 | Phone (apps: call, messages, camera, Pulsegram, PulseEats, games, maps, torch) | **P** |
 | Sit and read / play (at a library desk, racing seat or chess table) · close | **E** · **Esc** |
-| Pulse Racer: steer · gas · brake · nitro | **← →** · **↑** · **↓** · **Space** |
+| Pulse GP: steer · gas · brake · nitro · drift · camera · back on track · pause | **← →** · **↑** · **↓** · **Space** · **Shift** · **C** · **R** · **P** |
 | Pet trick · shoot hoops / play golf | **G** · **Q** |
 | Golf (addressing the ball): aim · club · swing | **A D** · **W S** · hold **Space** |
 | Golf: auto shot (Assist) · call the cart · ride the cart to your ball | **Enter** · **T** · **Y** |

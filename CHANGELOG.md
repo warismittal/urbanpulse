@@ -2,6 +2,46 @@
 
 What changed in each update. Newest first.
 
+## Update 33 — Pulse GP, a live Game Zone, horse jumps and hoofbeats
+
+**Pulse GP (the racing cabinets): a real 3D racer** in place of the old flat road game.
+- The 1.36 km Pulse GP circuit: a long main straight, sweepers, climbing esses, two hairpins and
+  up to 7 m of elevation. Asphalt with painted edges and a rubbered-in line, red-and-white kerbs
+  in the corners, armco barriers, a start gantry with five red lights, a grandstand with a
+  cheering crowd, billboards, trees, hills and a sunset sky the paint reflects.
+- Six track-day coupés with drivers in helmets: yours (in your city car's paint) and Kabir,
+  Meera, Arjun, Zoya and Rohan. They follow the racing line, brake for corners, defend, pick a side
+  and overtake; Easy / Normal / Hard, and they push harder when you're right behind them.
+- Handling with weight: grip runs out if you carry too much speed into a corner, **Shift**
+  handbrake drifts the tail out (and refills nitro), grass slows you, barriers bounce you, rivals
+  rub and bump. Skid marks stay on the track. **Space** nitro with exhaust flames.
+- **Race** (3 laps, standing start, lights out) or **Time Trial**. Live position, lap and best lap,
+  standings with gaps, a track map, WRONG WAY warning, results table. Your best lap and wins are kept.
+- Chase / far / bonnet cameras (**C**), **R** back on track, **P** pause, **M** mute. Engine with
+  gears, the nearest rival's engine panned left and right, tyre squeal, wind, nitro whoosh, crashes,
+  start beeps — all synthesised. Touch pads on phones.
+- The city pauses (and stops drawing) while a game or book is open, so the game runs smoothly.
+
+**Waris Game Zone is live.**
+- Dev and Ira play a real chess game at table 4 — the pieces on the table move, game after game.
+- The regulars at cabinets 2 and 5 are racing: their screens show the onboard view of their car
+  in a live race on the Pulse GP circuit (the road bends where the real track bends), with a map,
+  their position and lap. Empty cabinets run an attract screen; every cabinet has a PULSE GP marquee.
+- The LED wall switches between the light show, the live race leaderboard (with your best lap and
+  wins) and the live chess game.
+- The claw moves in the claw machine (with prizes), and a puck is in play on the air-hockey table.
+
+**Horses: jumping and sounds.**
+- **Space** at a trot or faster (or **J**, or the ⤴ Jump button) jumps: the horse gathers, takes
+  off with its forelegs folded, bascules over the top and lands on its forelegs. It clears the
+  arena's show jumps and anything lower than the jump; walls and the tall perimeter fence still
+  stop it. Faster = longer and higher (about 1 m at a canter, 1.3 m at a gallop). Space still rears
+  when you're standing or walking.
+- Hoofbeats on every footfall — a thud on grass, a crunch on the bridle path and in the arena
+  sand, a clip-clop on paving — a breath each stride at the canter and gallop, the bit and buckles
+  jingling, leather creaking, wind at speed, a snort when you mount and get off, a whinny when the
+  horse rears, and a heavy landing after a jump. **M** mutes.
+
 ## Update 32.1 — Performance
 
 - **Mirrors** only render when you're in the same room (no more re-drawing the whole city through walls), once per frame, at 0.6× resolution with a shorter draw distance.

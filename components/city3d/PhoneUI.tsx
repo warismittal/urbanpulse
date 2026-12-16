@@ -7,7 +7,7 @@
  *  📸 Camera — selfie (front) or the view (back): the shot goes to your gallery.
  *  🟣 Pulsegram — post your photos with a caption; likes come in; the city posts too.
  *  🛵 PulseEats — order food to wherever you're standing; a rider (or a drone) brings it.
- *  🎮 Games — Chess and Pulse Racer.  🗺️ Maps — go anywhere.  🔦 Torch.
+ *  🎮 Games — Chess and Pulse GP.  🗺️ Maps — go anywhere.  🔦 Torch.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Ride } from "@/lib/city3d/ride";
@@ -17,7 +17,7 @@ type Photo = { url: string; caption: string; likes: number; t: number; posted: b
 
 const CONTACTS: { name: string; emoji: string; lines: string[] }[] = [
   { name: "Mom", emoji: "👩", lines: ["Hello beta! Have you eaten?", "Don't stay out too late, okay?", "Bring some sweets on your way home.", "Call me when you reach. Love you!"] },
-  { name: "Kabir", emoji: "🧑🏽", lines: ["Bro! Game Zone tonight?", "I'll beat you at Pulse Racer this time.", "Meet at the pier at eight.", "Okay okay, see you there!"] },
+  { name: "Kabir", emoji: "🧑🏽", lines: ["Bro! Game Zone tonight?", "I'll beat you at Pulse GP this time.", "Meet at the pier at eight.", "Okay okay, see you there!"] },
   { name: "Ananya", emoji: "👩🏻", lines: ["Hiii! Are you at the library?", "Save me a seat at the reading desks.", "I'm bringing chai.", "Byeee!"] },
   { name: "Riding Club", emoji: "🐴", lines: ["Waris Riding Club, good evening!", "Rani has been groomed and saddled.", "The arena's free after six.", "See you at the stable!"] },
   { name: "Game Zone", emoji: "🎮", lines: ["Waris Game Zone, how can we help?", "Two racing cabinets are free right now.", "Chess night is every Friday.", "Thanks for calling!"] },
@@ -37,7 +37,7 @@ const CITY_POSTS = [
   { who: "newtown.cafe", emoji: "☕", bg: "linear-gradient(135deg,#f6d365,#fda085)", text: "Sunset from the café street tonight 🧡", likes: 312 },
   { who: "waris.ridingclub", emoji: "🐴", bg: "linear-gradient(135deg,#a1c4fd,#c2e9fb)", text: "Rani's mane after her bath ✨ Book a ride at the stable!", likes: 1204 },
   { who: "grandlibrary", emoji: "📚", bg: "linear-gradient(135deg,#667eea,#764ba2)", text: "The green lamps are on. Reading desks open till ten.", likes: 541 },
-  { who: "gamezone.pier", emoji: "🎮", bg: "linear-gradient(135deg,#ff0080,#7928ca)", text: "New Pulse Racer lap record: 2:41.08 🏎️ Can you beat it?", likes: 876 },
+  { who: "gamezone.pier", emoji: "🎮", bg: "linear-gradient(135deg,#ff0080,#7928ca)", text: "New Pulse GP lap record: 0:44.912 🏎️ Can you beat it?", likes: 876 },
   { who: "urbanpulse.ops", emoji: "🚦", bg: "linear-gradient(135deg,#43e97b,#38f9d7)", text: "Green wave on the main avenue for the ambulance — thanks for pulling over, everyone!", likes: 2290 },
 ];
 const PLACES: { id: Parameters<Ride["goTo"]>[0]; label: string; emoji: string }[] = [
@@ -328,7 +328,7 @@ export function PhoneUI({ ride }: { ride: Ride }) {
               ♟️ Chess <span className="block text-[11px] opacity-60">vs the computer or a friend beside you</span>
             </button>
             <button className={btn + " py-4 text-[15px]"} onClick={() => ride.openOverlay("racing", "phone")}>
-              🏎️ Pulse Racer <span className="block text-[11px] opacity-60">three laps against the clock</span>
+              🏎️ Pulse GP <span className="block text-[11px] opacity-60">3D racing: five rivals, three laps</span>
             </button>
             <button className={btn} onClick={() => ride.goTo("gamezone")}>
               🎮 Go to the Waris Game Zone

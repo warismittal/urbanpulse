@@ -9,7 +9,7 @@ import { PhoneUI } from "@/components/city3d/PhoneUI";
 import dynamic from "next/dynamic";
 const BookReader = dynamic(() => import("@/components/city3d/BookReader"), { ssr: false });
 const ChessGame = dynamic(() => import("@/components/city3d/games/ChessGame"), { ssr: false });
-const Racer = dynamic(() => import("@/components/city3d/games/Racer"), { ssr: false });
+const Racer3D = dynamic(() => import("@/components/city3d/games/Racer3D"), { ssr: false });
 
 const MODES: { id: RideMode; label: string; icon: string; blurb: string }[] = [
   { id: "walk", label: "Walk around", icon: "🚶", blurb: "Start at home · museum, hop in a car" },
@@ -543,10 +543,10 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
   );
 }
 
-/** A full-screen activity: a book from the library, chess, or Pulse Racer. */
+/** A full-screen activity: a book from the library, chess, or Pulse GP. */
 function GameOverlay({ ride }: { ride: Ride }) {
   const close = () => ride.closeOverlay();
-  const title = ride.overlay === "book" ? "📖 Grand Library" : ride.overlay === "chess" ? "♟️ Chess" : "🏎️ Pulse Racer";
+  const title = ride.overlay === "book" ? "📖 Grand Library" : ride.overlay === "chess" ? "♟️ Chess" : "🏎️ Pulse GP";
   return (
     <div className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-black/55 p-2 backdrop-blur-sm sm:p-6">
       <div className="relative flex h-full max-h-[760px] w-full max-w-[1100px] flex-col overflow-hidden rounded-2xl bg-[#111216] shadow-2xl ring-1 ring-white/10">
@@ -557,7 +557,7 @@ function GameOverlay({ ride }: { ride: Ride }) {
           </button>
         </div>
         <div className="relative min-h-0 flex-1">
-          {ride.overlay === "book" ? <BookReader onClose={close} /> : ride.overlay === "chess" ? <ChessGame /> : <Racer onClose={close} />}
+          {ride.overlay === "book" ? <BookReader onClose={close} /> : ride.overlay === "chess" ? <ChessGame /> : <Racer3D onClose={close} />}
         </div>
       </div>
     </div>
@@ -634,7 +634,7 @@ function PortraitPanel({ ride }: { ride: Ride }) {
   );
 }
 
-/** On horseback: the pace, the gait, rear and dismount. */
+/** On horseback: the pace, the gait, jump, rear and dismount. */
 function HorsePanel({ ride }: { ride: Ride }) {
   const h = ride.horseInfo!;
   const btn = cn(dark, "grid h-11 min-w-11 place-items-center px-3 text-[14px] font-semibold active:scale-95");
@@ -651,6 +651,9 @@ function HorsePanel({ ride }: { ride: Ride }) {
       </div>
       <button className={btn} aria-label="Faster" onClick={() => ride.horseStep(1)}>
         +
+      </button>
+      <button className={cn(btn, h.canJump ? "ring-2 ring-amber-300/80" : "opacity-60")} onClick={() => ride.jump()} title="Jump (Space or J) — needs a trot or faster">
+        ⤴ Jump
       </button>
       <button className={btn} onClick={() => ride.rear()}>
         Rear

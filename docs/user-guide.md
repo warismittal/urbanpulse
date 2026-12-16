@@ -114,8 +114,14 @@ page. Your place is kept. **Close** (or **Esc**) to get up.
 
 Go to → **Game Zone** (or cross the bridge from New Town's south promenade). Inside:
 
-- **Racing cabinets** (west wall): sit (**E**) to play **Pulse Racer** — **←/→** steer, **↑** gas,
-  **↓** brake, **Space** nitro (on touch: the pads). Three laps; your best time is kept.
+- **Racing cabinets** (west wall): sit (**E**) to play **Pulse GP**, a 3D racer. Pick **Race**
+  (you against Kabir, Meera, Arjun, Zoya and Rohan; Easy, Normal or Hard) or **Time trial**. Wait
+  for the five red lights to go out, then: **↑/W** throttle, **↓/S** brake (and reverse), **←/→**
+  steer, **Space** nitro, **Shift** handbrake drift (drifting refills nitro), **C** camera (chase,
+  far, bonnet), **R** back on track, **P** pause, **M** mute. On a phone: the pads at the bottom.
+  Three laps; your best lap and wins are kept. Your car wears your city car's paint.
+- The regulars at cabinets 2 and 5 are racing live (watch their screens), Dev and Ira are playing
+  chess at table 4 (watch the pieces move), and the LED wall shows the live leaderboard and game.
 - **Chess tables** (middle): sit (**E**) to play chess — tap a piece, tap where it goes. Play the
   computer (casual, club or strong) or a friend beside you; undo; play Black or White.
 
@@ -131,7 +137,7 @@ Press **P** (or 📱 next to the emotes) to take your phone out; you look at it 
 - **PulseEats:** order to wherever you're standing. A rider rides to the nearest road, parks and
   walks it to you (off the roads, a drone flies it in). You carry the box; tap *put it down &
   enjoy* (or 1–5).
-- **Games:** chess and Pulse Racer anywhere. **Maps:** go to places. **Torch:** a flashlight.
+- **Games:** chess and Pulse GP anywhere. **Maps:** go to places. **Torch:** a flashlight.
 
 ### Horse riding 🐴
 
@@ -139,12 +145,17 @@ Go to → **Stable**. Walk up to a horse (Toofan and Rani are tied at the rail) 
 *E to ride*, and press **E**.
 
 - **W** steps the pace up (walk → trot → canter) and holds it; **S** steps it down and backs up.
-- **Shift** gallops, **A/D** steer (tighter at a walk), **Space** rears.
+- **Shift** gallops, **A/D** steer (tighter at a walk).
+- **Space** at a trot or faster **jumps** (or **J**, or ⤴ *Jump*) — try the two show jumps in the
+  arena. Standing or walking, **Space** rears.
+- You hear it all: hooves (soft on grass, crunchy on the path and in the sand, clip-clop on paving),
+  breathing at the canter and gallop, the tack, the wind, a snort, a whinny when it rears. **M** mutes.
 - Slow to a walk and press **E** to get off; the horse goes back to grazing.
 - You ride in **third person** (behind and to one side, so you see yourself in the saddle): drag
   to look round, scroll / pinch or **+/−** to zoom. **C / V** switches to a **cinematic** shot
   that circles you, then to first person, then back.
-- The on-screen bar shows the gait and speed, with − / + , *Rear* and *Get off*.
+- The on-screen bar shows the gait and speed, with − / + , *Jump* (lit when you're fast enough),
+  *Rear* and *Get off*.
 
 The name chip next to **Ride the city** sets the name friends see. It starts as your account name.
 

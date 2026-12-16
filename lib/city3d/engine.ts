@@ -1075,9 +1075,19 @@ export class CityEngine {
     this.camera.updateProjectionMatrix();
   }
 
+  /**
+   * While a full-screen game or book is open over the city, the city holds still and stops
+   * drawing (the last frame stays on screen behind the overlay), so the game gets the GPU.
+   */
+  suspended = false;
+
   private loop = (now: number) => {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.loop);
+    if (this.suspended) {
+      this.last = 0;
+      return;
+    }
     const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0.016;
     if (this.last) this.govern((now - this.last) / 1000);
     this.last = now;

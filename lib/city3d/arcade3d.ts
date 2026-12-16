@@ -2,10 +2,15 @@
  * Waris Game Zone: a neon arcade on its own pier off New Town's south promenade.
  *
  *  - A dark hall with a glowing grid floor, neon strips and a big LED wall that plays a light show.
- *  - Six racing cabinets with bucket seats, wheels and animated screens: sit in one (E) to play
- *    Pulse Racer.
- *  - Four digital chess tables (the board is the table top): sit (E) to play chess.
- *  - A snack bar, a claw machine, an air-hockey table, and regulars playing.
+ *  - Six racing cabinets with bucket seats, wheels and screens: sit in one (E) to play Pulse GP,
+ *    the 3D racer. The regulars at cabinets 2 and 5 are racing live — their screens show the
+ *    onboard view of their car in a real race on the Pulse GP circuit (see arcadelive.ts).
+ *  - Four digital chess tables (the board is the table top): sit (E) to play chess. Dev and Ira
+ *    are playing a real game at table 4 — watch the pieces move.
+ *  - An LED wall that switches between a light show, the live race leaderboard (with your best
+ *    lap and wins) and the live chess game.
+ *  - A snack bar, a claw machine with a moving claw, an air-hockey table with a puck in play,
+ *    and regulars playing.
  *
  * `stations` lists where you can sit and play; the ride opens the matching game.
  */
@@ -13,6 +18,7 @@ import * as THREE from "three";
 import { at, canvasTexture, tint } from "./parts";
 import { mergeParts } from "./vehicles";
 import { Avatar, type AvatarLook } from "./avatar3d";
+import { LiveChess, LiveRace } from "./arcadelive";
 
 export const GAMEZONE = { x0: 292, x1: 336, z0: -264, z1: -220, bridge: { x: 314, z0: -212 } };
 const Y = 0.12;
@@ -38,6 +44,12 @@ export class GameZone {
   private t = 0;
   private drawT = 0;
   private players: { a: Avatar; state: "racing" | "chess" | "walk"; path?: [number, number][]; s?: number }[] = [];
+  /** What's really being played here: a chess game at table 4 and a race on the cabinets. */
+  readonly chess = new LiveChess("Dev", "Ira");
+  readonly race = new LiveRace();
+  private chessTex: THREE.CanvasTexture | null = null;
+  private claw: THREE.Object3D | null = null;
+  private puck: { m: THREE.Object3D; x: number; z: number; vx: number; vz: number; mallets: THREE.Object3D[] } | null = null;
 
   constructor() {
     this.group.name = "game-zone";
@@ -144,6 +156,30 @@ export class GameZone {
     // LED wall on the back wall: a sweeping light show.
     const led = screen(512, 192, 16, 6, (g, t) => {
       const W = 512, H = 192;
+      // Every 8 s: light show → live race leaderboard → the chess game at table 4.
+      const slot = Math.floor(t / 8) % 3;
+      if (slot === 1) return this.race.drawBoard(g, W, H);
+      if (slot === 2) {
+        g.fillStyle = "#07070d";
+        g.fillRect(0, 0, W, H);
+        g.save();
+        g.translate(W - 194, 6);
+        this.chess.draw(g, 180);
+        g.restore();
+        g.fillStyle = "#2be4ff";
+        g.font = "bold 20px 'Arial Black', system-ui, sans-serif";
+        g.textAlign = "left";
+        g.fillText("LIVE · TABLE 4", 14, 30);
+        g.fillStyle = "#fff";
+        g.font = "bold 15px system-ui, sans-serif";
+        g.fillText(`${this.chess.white} (white)`, 14, 60);
+        g.fillText(`${this.chess.black} (black)`, 14, 80);
+        g.fillStyle = "rgba(255,255,255,0.6)";
+        g.fillText(`Move ${Math.floor(this.chess.moves / 2) + 1} · ${this.chess.pos.turn === "w" ? this.chess.white : this.chess.black} to play`, 14, 110);
+        g.fillStyle = "#ff3ea5";
+        g.fillText("Sit at a free table (E) to play", 14, 150);
+        return;
+      }
       g.fillStyle = "#05050a";
       g.fillRect(0, 0, W, H);
       for (let x = 0; x < W; x += 8)
@@ -162,6 +198,22 @@ export class GameZone {
 
     // Racing cabinets along the west wall, facing the wall.
     const RED = "#e2324a", CAB = "#1a1b22";
+    // Empty cabinets: attract mode (a road flying by, the title, "sit & press E").
+    const attract = (g: CanvasRenderingContext2D, t: number, k: number) => {
+      racerScreen(g, t + k * 1.7);
+      g.fillStyle = "rgba(0,0,0,0.45)";
+      g.fillRect(0, 40, 256, 52);
+      g.textAlign = "center";
+      g.fillStyle = "#ffd1ec";
+      g.font = "italic 900 30px 'Arial Black', system-ui, sans-serif";
+      g.fillText("PULSE GP", 128, 70);
+      if (Math.floor(t * 2) % 2) {
+        g.fillStyle = "#fff";
+        g.font = "bold 11px monospace";
+        g.fillText("SIT DOWN & PRESS E", 128, 86);
+      }
+      g.textAlign = "left";
+    };
     const racerScreen = (g: CanvasRenderingContext2D, t: number) => {
       const W = 256, H = 160;
       const sky = g.createLinearGradient(0, 0, 0, H / 2);
@@ -187,11 +239,31 @@ export class GameZone {
       g.font = "bold 12px monospace";
       g.fillText(`${Math.floor(160 + Math.sin(t) * 60)} KM/H`, 8, 16);
     };
+    const marquee = canvasTexture(256, 64, (g, W, H) => {
+      const gr = g.createLinearGradient(0, 0, W, 0);
+      gr.addColorStop(0, "#ff3ea5");
+      gr.addColorStop(1, "#2be4ff");
+      g.fillStyle = gr;
+      g.fillRect(0, 0, W, H);
+      g.fillStyle = "#0b0b12";
+      g.font = "italic 900 40px 'Arial Black', system-ui, sans-serif";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText("PULSE GP", W / 2, H / 2 + 2);
+    });
+    const marqueeMat = new THREE.MeshBasicMaterial({ map: marquee ?? null, color: marquee ? "#ffffff" : "#ff3ea5", toneMapped: false });
+    // Cabinets 2 and 5 have regulars racing: their screens show the live onboard view.
+    const liveCar: Record<number, number> = { 1: 0, 4: 3 };
     for (let k = 0; k < 6; k++) {
       const z = cz - d / 2 + 3.2 + k * 3.4, x = lx + 2.0;
       box("dark", 1.2, 1.9, 1.5, x - 0.6, Y + 0.95, z, CAB); // cabinet
       box("red", 1.22, 0.08, 1.52, x - 0.6, Y + 1.92, z, RED);
-      const sc = screen(256, 160, 1.05, 0.66, racerScreen);
+      const mq = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.32), marqueeMat);
+      mq.position.set(x + 0.02, Y + 2.15, z);
+      mq.rotation.y = Math.PI / 2;
+      this.group.add(mq);
+      const car = liveCar[k];
+      const sc = screen(256, 160, 1.05, 0.66, car != null ? (g) => this.race.drawOnboard(g, car, 256, 160) : (g, t) => attract(g, t, k));
       sc.position.set(x + 0.16, Y + 1.38, z);
       sc.rotation.y = Math.PI / 2;
       box("dark", 0.4, 0.5, 0.9, x + 0.35, Y + 0.85, z, "#24252c"); // dash
@@ -230,10 +302,12 @@ export class GameZone {
       }
     });
     const boardMat = new THREE.MeshBasicMaterial({ map: boardTex ?? null, color: boardTex ? "#ffffff" : "#3a5b8c", toneMapped: false });
+    this.chessTex = canvasTexture(256, 256, (g, W) => this.chess.draw(g, W));
+    const liveMat = this.chessTex ? new THREE.MeshBasicMaterial({ map: this.chessTex, toneMapped: false }) : boardMat;
     for (let k = 0; k < 4; k++) {
       const x = cx - 3 + (k % 2) * 6, z = cz - 3 + Math.floor(k / 2) * 6;
       box("dark", 1.0, 0.72, 1.0, x, Y + 0.36, z, "#1d1e25");
-      const top = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.92), boardMat);
+      const top = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.92), k === 3 ? liveMat : boardMat);
       top.rotation.x = -Math.PI / 2;
       top.position.set(x, Y + 0.725, z);
       this.group.add(top);
@@ -267,6 +341,39 @@ export class GameZone {
     box("dark", 1.0, 0.1, 1.0, rx - 2, Y + 2.05, bzw + 2, "#1a1b22");
     box("dark", 1.2, 0.8, 2.2, cx + 6, Y + 0.4, bzw + 3, "#1d1e25");
     box("metal", 1.1, 0.04, 2.1, cx + 6, Y + 0.82, bzw + 3, "#e9f3ff");
+    // The claw (moves about inside the glass), prizes in the bottom, and an air-hockey puck in play.
+    {
+      const claw = new THREE.Group();
+      const steel = new THREE.MeshStandardMaterial({ color: "#c9ced6", metalness: 0.9, roughness: 0.25 });
+      const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.5, 4), steel);
+      wire.position.y = 0.25;
+      claw.add(wire);
+      for (let i = 0; i < 3; i++) {
+        const f = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.14, 0.02), steel);
+        const a = (i / 3) * Math.PI * 2;
+        f.position.set(Math.sin(a) * 0.05, -0.05, Math.cos(a) * 0.05);
+        f.rotation.set(Math.cos(a) * 0.4, 0, -Math.sin(a) * 0.4);
+        claw.add(f);
+      }
+      claw.position.set(rx - 2, Y + 1.55, bzw + 2);
+      this.group.add(claw);
+      this.claw = claw;
+      const toys = ["#ff7a2f", "#2be4ff", "#f2c230", "#e85d9a", "#36b37e", "#a052d6"];
+      for (let i = 0; i < 9; i++) {
+        const t = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshStandardMaterial({ color: toys[i % toys.length], roughness: 0.8 }));
+        t.position.set(rx - 2 - 0.3 + (i % 3) * 0.3, Y + 1.1, bzw + 2 - 0.3 + Math.floor(i / 3) * 0.3);
+        this.group.add(t);
+      }
+      const red = new THREE.MeshStandardMaterial({ color: "#e2324a", roughness: 0.4 });
+      const puck = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.015, 16), new THREE.MeshStandardMaterial({ color: "#111", roughness: 0.3 }));
+      const mallets = [0, 1].map(() => {
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.05, 16), red);
+        this.group.add(m);
+        return m;
+      });
+      this.group.add(puck);
+      this.puck = { m: puck, x: 0, z: 0, vx: 0.9, vz: 1.6, mallets };
+    }
 
     // Build: walls and furniture collide; the deck is walkable ground.
     const mats: Record<string, THREE.Material> = {
@@ -347,6 +454,43 @@ export class GameZone {
     this.neon[1]?.color.setRGB(0.17 * k, 0.89 * k, 1 * k);
     const near = !cam || Math.hypot(cam.x - B.cx, cam.z - B.cz) < 70;
     if (!near) return;
+    // The live games carry on while you're here to watch.
+    this.race.update(dt);
+    if (this.chess.update(dt) && this.chessTex) {
+      const g = (this.chessTex.image as HTMLCanvasElement).getContext("2d");
+      if (g) {
+        this.chess.draw(g, 256);
+        this.chessTex.needsUpdate = true;
+      }
+    }
+    if (this.claw) {
+      const t = this.t * 0.4;
+      this.claw.position.x = B.cx + B.w / 2 - 2 + Math.sin(t) * 0.3;
+      this.claw.position.z = B.cz - B.d / 2 + 2 + Math.sin(t * 1.7) * 0.3;
+      this.claw.position.y = Y + 1.55 - Math.max(0, Math.sin(t * 0.9)) ** 8 * 0.35;
+    }
+    if (this.puck) {
+      // Air hockey: the puck bounces round the table; the mallets chase it at each end.
+      const P = this.puck, hw = 0.5, hl = 1.0, tx = B.cx + 6, tz = B.cz - B.d / 2 + 3;
+      P.x += P.vx * dt;
+      P.z += P.vz * dt;
+      if (Math.abs(P.x) > hw) {
+        P.x = Math.sign(P.x) * hw;
+        P.vx = -P.vx;
+      }
+      if (Math.abs(P.z) > hl - 0.1) {
+        P.z = Math.sign(P.z) * (hl - 0.1);
+        P.vz = -P.vz * (0.95 + Math.random() * 0.15);
+        P.vx += (Math.random() - 0.5) * 0.8;
+        if (Math.abs(P.vz) < 1) P.vz = Math.sign(P.vz) * 1.4;
+      }
+      P.m.position.set(tx + P.x, Y + 0.85, tz + P.z);
+      P.mallets.forEach((m, i) => {
+        const end = i ? 1 : -1;
+        const mx = THREE.MathUtils.clamp(P.x + Math.sin(this.t * 3 + i) * 0.08, -hw + 0.07, hw - 0.07);
+        m.position.set(tx + mx, Y + 0.865, tz + end * (hl - 0.02 - Math.max(0, 0.25 - Math.abs(P.z - end * hl)) * 0.4));
+      });
+    }
     this.drawT -= dt;
     if (this.drawT <= 0) {
       this.drawT = 1 / 10;

@@ -28,6 +28,8 @@ import { Friends } from "./net";
 import { POTHOLES } from "./wear3d";
 import { buildSpeedboat } from "./boat3d";
 import type { Horse } from "./horse3d";
+import { HorseSound, type Ground } from "./horsesound";
+import { MEADOW } from "./meadow3d";
 import type { Expression } from "./avatar3d";
 import { Mirror } from "./mirror3d";
 import { buildDrivable, flashBeacons, takeMarker, takeProfile, type TakeProfile, type TakeType } from "./takeover";
@@ -747,6 +749,9 @@ export class Ride {
   /** Riding pace you've set (m/s): W/S step it up and down; Shift gallops. */
   private horsePace = 0;
   private horseRear = false;
+  /** Hoofbeats, breathing, tack, wind, snorts and whinnies while you ride. */
+  horseSound = new HorseSound();
+  private horseJumpReq = false;
   /** Third-person riding camera distance (1 = default) and the circling shot's angle. */
   private horseZoom = 1;
   private horseCine = 0;
@@ -987,6 +992,9 @@ export class Ride {
       if (this.avatar && this.avatar.root.parent === this.horse.seat) this.avatar.root.removeFromParent();
       this.horse.ridden = false;
       this.horse.hands = null;
+      this.horse.onStep = this.horse.onStride = this.horse.onLand = null;
+      this.horse.root.position.y = this.pos.y;
+      this.horseSound.stop();
       this.life.newtown.meadow.group.add(this.horse.root);
       this.horse = null;
       this.obj = null;
@@ -1046,8 +1054,10 @@ export class Ride {
       if (k === "e" || k === "f") return this.enterOrExit();
       if (k === " " && this.mode === "horse") {
         e.preventDefault();
-        return this.rear();
+        // Space: jump when you're moving (trot or faster), rear when you're standing or walking.
+        return Math.abs(this.horse?.speed ?? 0) > 2.4 ? this.jump() : this.rear();
       }
+      if (k === "j" && this.mode === "horse") return this.jump();
       if (k === "tab" && this.takeList.length > 1) {
         e.preventDefault();
         return this.cycleTake();
@@ -1072,6 +1082,7 @@ export class Ride {
       if (this.mode === "walk" && (k === "-" || k === "_")) return this.zoom(1.25);
       if (k === "m") {
         this.sound.muted = !this.sound.muted;
+        this.horseSound.muted = this.sound.muted;
         this.onChange?.();
         return;
       }
@@ -2150,7 +2161,18 @@ export class Ride {
     this.camPos.copy(h.root.position).add(new THREE.Vector3(-Math.sin(this.yaw) * 6, 2.6, -Math.cos(this.yaw) * 6));
     this.look.yaw = this.look.pitch = 0;
     this.applyView();
-    this.hud.status = `🐴 On ${h.name} — W/S to change pace (walk, trot, canter), Shift to gallop, A/D to steer, Space to rear, E to get off`;
+    this.hud.status = `🐴 On ${h.name} — W/S to change pace (walk, trot, canter), Shift to gallop, A/D to steer, Space to jump (or rear when standing), E to get off`;
+    // Sounds: every hoof that lands, a breath each stride at speed, the landing after a jump.
+    const S = this.horseSound;
+    S.muted = this.sound.muted;
+    S.start();
+    S.snort();
+    h.onStep = (front, hard) => S.hoof(this.horseGround(), hard, front);
+    h.onStride = () => S.breath(Math.min(1, Math.abs(h.speed) / 13));
+    h.onLand = () => {
+      S.land(this.horseGround());
+      this.bumpT = Math.max(this.bumpT, 0.22);
+    };
     this.onChange?.();
   }
 
@@ -2166,6 +2188,7 @@ export class Ride {
     const out = h.root.position.clone().add(side);
     const idx = this.index!;
     const w = idx.walk(out.x, out.z, out.y + 1);
+    this.horseSound.snort();
     this.removeObj();
     this.mode = "walk";
     this.pos.set(out.x, Number.isFinite(w.floor) ? w.floor : out.y, out.z);
@@ -2202,10 +2225,33 @@ export class Ride {
       this.horseRear = false;
       if (Math.abs(v) < 3) this.horsePace = 0;
     }
+    // Jump: committed once asked for — the horse keeps its pace and clears anything lower
+    // than the top of its jump (the arena's show jumps, a hay bale, a low rail).
+    let jumpReq = false;
+    if (this.horseJumpReq) {
+      this.horseJumpReq = false;
+      if (h.jumping || h.rearing) {
+        /* already busy */
+      } else if (v < 2.4) this.hud.status = `Pick up a trot first — ${h.name} needs some pace to jump`;
+      else {
+        jumpReq = true;
+        if (this.horsePace < v) this.horsePace = v;
+        this.horseSound.takeoff(this.horseGround());
+      }
+    }
+    const jumping = h.jumping || jumpReq;
     // Ground and obstacles: look a horse-length ahead.
     const nose = this.pos.clone().add(new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)).multiplyScalar(Math.sign(v || 1) * (Math.sign(v || 1) > 0 ? 1.5 : 1.2)));
-    const ahead = idx.walk(nose.x, nose.z, this.pos.y + 0.3, 0.7, 2.6);
-    const blocked = !Number.isFinite(ahead.floor) || ahead.inside || ahead.bump || ahead.floor > this.pos.y + 0.7 || (Number.isFinite(ahead.water) && ahead.water > ahead.floor + 0.6);
+    let blocked: boolean;
+    if (jumping) {
+      // In the air, only something taller than the jump (or a wall, or water) stops us.
+      const top = this.pos.y + Math.max(0.9, Math.min(1.4, 0.55 + Math.abs(v) * 0.065));
+      const air = idx.walk(nose.x, nose.z, top, 0.25, 0.6);
+      blocked = !Number.isFinite(air.floor) || air.inside || air.bump || (Number.isFinite(air.water) && air.water > air.floor + 0.6);
+    } else {
+      const ahead = idx.walk(nose.x, nose.z, this.pos.y + 0.3, 0.7, 2.6);
+      blocked = !Number.isFinite(ahead.floor) || ahead.inside || ahead.bump || ahead.floor > this.pos.y + 0.7 || (Number.isFinite(ahead.water) && ahead.water > ahead.floor + 0.6);
+    }
     let cmd = this.horsePace;
     if (blocked && Math.sign(cmd) === Math.sign(v || cmd)) {
       cmd = 0;
@@ -2214,32 +2260,37 @@ export class Ride {
         this.hud.status = `${h.name} pulls up — there's something in the way`;
       }
     }
-    h.update(dt, { speed: cmd, turn: rate, rear: this.horseRearReq });
+    if (this.horseRearReq && !h.rearing) this.horseSound.whinny();
+    h.update(dt, { speed: cmd, turn: h.jumping ? rate * 0.3 : rate, rear: this.horseRearReq, jump: jumpReq });
     this.horseRearReq = false;
     // Move with the horse's actual speed; settle onto the ground.
     const sp = blocked && Math.sign(h.speed) === Math.sign(cmd || h.speed) && cmd === 0 ? h.speed * 0.2 : h.speed;
     this.pos.x += Math.sin(this.yaw) * sp * dt;
     this.pos.z += Math.cos(this.yaw) * sp * dt;
-    const here = idx.walk(this.pos.x, this.pos.z, this.pos.y + 0.5, 0.7, 2.6);
+    // Over a jump, the ground is what's under the hooves — not the top of the poles we're clearing.
+    const here = h.jumping ? idx.walk(this.pos.x, this.pos.z, this.pos.y, 0.15, 0.3) : idx.walk(this.pos.x, this.pos.z, this.pos.y + 0.5, 0.7, 2.6);
     if (Number.isFinite(here.floor)) this.pos.y += (here.floor - this.pos.y) * Math.min(1, dt * 10);
     h.root.position.copy(this.pos);
+    h.root.position.y += h.jumpLift;
     h.root.rotation.set(0, this.yaw, 0);
+    this.horseSound.tick(h.speed);
     // Rider: posture follows the pace (upright at the walk, forward in a gallop), hands on the reins.
     const a = this.avatar;
     if (a) {
-      a.update(dt, "ride", Math.abs(h.speed), rate);
+      // Over a jump the rider folds forward (two-point seat), as at a gallop.
+      a.update(dt, "ride", h.jumping ? Math.max(13, Math.abs(h.speed)) : Math.abs(h.speed), rate);
       a.root.updateMatrixWorld(true);
       const hl = a.joint("handL"), hr = a.joint("handR");
       if (hl && hr) h.hands = hl.getWorldPosition(new THREE.Vector3()).add(hr.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5);
     }
     this.v = h.speed;
     this.hud.speed = Math.abs(h.speed) * 3.6;
-    this.hud.gear = h.rearing ? "REAR" : h.gait.toUpperCase();
+    this.hud.gear = h.rearing ? "REAR" : h.jumping ? "JUMP" : h.gait.toUpperCase();
     this.traffic.player = { x: this.pos.x, z: this.pos.z, r: 1.4, v: Math.max(0, h.speed), yaw: this.yaw };
     this.nameClock -= dt;
     if (this.nameClock <= 0) {
       this.nameClock = 0.5;
-      if (!this.hud.status.includes("pulls up") || Math.random() < 0.1) this.hud.status = `🐴 ${h.name} · ${h.rearing ? "rearing!" : h.gait === "stand" ? "standing" : h.gait}${this.life.newtown.meadow.on(this.pos.x, this.pos.z) ? " · Waris Riding Meadow" : ""} · E to get off`;
+      if ((!this.hud.status.includes("pulls up") && !this.hud.status.includes("Pick up")) || Math.random() < 0.1) this.hud.status = `🐴 ${h.name} · ${h.rearing ? "rearing!" : h.jumping ? "jumping!" : h.gait === "stand" ? "standing" : h.gait}${this.life.newtown.meadow.on(this.pos.x, this.pos.z) ? " · Waris Riding Meadow" : ""} · E to get off`;
     }
   }
   private horseRearReq = false;
@@ -2249,11 +2300,27 @@ export class Ride {
     this.horseRearReq = true;
     this.horseRear = true;
   }
+  /** J (or Space at a trot or faster): jump. */
+  jump() {
+    if (this.mode !== "horse") return;
+    this.horseJumpReq = true;
+  }
+  /** What the hooves are on, for the sound: the arena's sand, the meadow's turf, or paving. */
+  private horseGround(): Ground {
+    const { x, z } = this.pos, A = MEADOW.arena;
+    if (Math.abs(x - A.x) < A.w / 2 && Math.abs(z - A.z) < A.d / 2) return "sand";
+    if (this.life.newtown.meadow.on(x, z)) {
+      // The bridle path runs 7 m in from the fence.
+      const dx = Math.min(x - MEADOW.x0, MEADOW.x1 - x), dz = Math.min(z - MEADOW.z0, MEADOW.z1 - z);
+      return Math.abs(Math.min(dx, dz) - 7) < 1.7 ? "dirt" : "grass";
+    }
+    return "hard";
+  }
   /** Riding info for the UI. */
   get horseInfo() {
     const h = this.horse;
     if (this.mode !== "horse" || !h) return null;
-    return { name: h.name, gait: h.rearing ? "rear" : h.gait, kmh: Math.round(Math.abs(h.speed) * 3.6) };
+    return { name: h.name, gait: h.rearing ? "rear" : h.jumping ? "jump" : h.gait, kmh: Math.round(Math.abs(h.speed) * 3.6), canJump: Math.abs(h.speed) > 2.4 && !h.jumping && !h.rearing };
   }
   /** The horse you could mount right now (on foot). */
   get horseNear() {
@@ -2396,7 +2463,7 @@ export class Ride {
 
   /* ------------------------------------------- reading, the game zone, overlays */
 
-  /** A full-screen activity on top of the city: reading a book, chess, or Pulse Racer. */
+  /** A full-screen activity on top of the city: reading a book, chess, or Pulse GP. */
   overlay: null | "book" | "chess" | "racing" = null;
   /** Where the overlay was opened: a seat in the world, or your phone. */
   overlayFrom: "seat" | "phone" | "stand" | null = null;
@@ -2406,6 +2473,9 @@ export class Ride {
     this.overlay = kind;
     this.overlayFrom = from;
     this.keys.clear();
+    // The city pauses behind the overlay (and stops drawing), so the game runs smoothly.
+    this.engine.suspended = true;
+    this.horseSound.tick(0);
     if (from === "phone" && this.avatar) this.avatar.arms = "phone";
     this.onChange?.();
   }
@@ -2413,6 +2483,7 @@ export class Ride {
     const was = this.overlayFrom;
     this.overlay = null;
     this.overlayFrom = null;
+    this.engine.suspended = false;
     if (was === "seat") this.leaveSeat();
     if (was === "stand" && this.emote === "readstand") this.emote = null;
     if (this.avatar) {
@@ -2474,7 +2545,7 @@ export class Ride {
     const G = nt.arcade;
     if (G && G.on(P.x, P.z)) {
       const st = G.stationNear(P.x, P.z, 1.5);
-      if (st) this.nearSpot = { label: st.kind === "racing" ? "🏎️ E to play Pulse Racer" : "♟️ E to play chess", act: () => this.sitAt(st.x, st.y - 0.0, st.z, st.yaw, st.kind === "racing" ? "racing" : "chess", st.kind, st.kind === "racing" ? "In the racing seat" : "At the chess table", st.kind === "racing" ? "racing" : "chess") };
+      if (st) this.nearSpot = { label: st.kind === "racing" ? "🏎️ E to play Pulse GP" : "♟️ E to play chess", act: () => this.sitAt(st.x, st.y - 0.0, st.z, st.yaw, st.kind === "racing" ? "racing" : "chess", st.kind, st.kind === "racing" ? "In the racing seat" : "At the chess table", st.kind === "racing" ? "racing" : "chess") };
     }
   }
 
@@ -2629,6 +2700,7 @@ export class Ride {
     if (this.overlay && this.overlayFrom === "seat") {
       this.overlay = null;
       this.overlayFrom = null;
+      this.engine.suspended = false;
     }
     this.avatar?.prop("book", false);
     if (k === "read") this.home.news.visible = false;
@@ -3512,6 +3584,7 @@ export class Ride {
     if (want.y < floor) want.y = floor;
     this.camPos.lerp(want, this.camPos.distanceTo(want) > 25 ? 1 : 1 - Math.exp(-dt * (this.view === "window" ? 2.5 : 4.5)));
     cam.position.copy(this.camPos);
+    if (this.bumpT > 0) cam.position.add(new THREE.Vector3((Math.random() - 0.5) * this.bumpT * 0.3, (Math.random() - 0.5) * this.bumpT * 0.4, 0));
     cam.up.copy(UP);
     cam.lookAt(look);
     const fov = this.view === "window" ? 44 : 58 + Math.min(10, v * 0.6);

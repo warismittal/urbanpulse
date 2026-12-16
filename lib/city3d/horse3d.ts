@@ -388,6 +388,18 @@ export class Horse {
   private turn = 0;
   private graze = 0;
   private rearT = -1;
+  /** Jumping: time into the jump (-1 when not), how long it takes, and how high it goes. */
+  private jumpT = -1;
+  private jumpDur = 1;
+  private jumpH = 1;
+  /** Footfalls for sound: called as each hoof lands (front or hind, and how hard). */
+  onStep: ((front: boolean, hard: number) => void) | null = null;
+  /** Once per stride at the canter and gallop (when a horse breathes out). */
+  onStride: (() => void) | null = null;
+  /** Called as the horse lands after a jump. */
+  onLand: (() => void) | null = null;
+  private lastU: Record<string, number> = { LF: 0, RF: 0, LH: 0, RH: 0 };
+  private lastPhase = 0;
   private hairU = { value: new THREE.Vector4() };
   private reins: THREE.InstancedMesh | null = null;
   private bit: THREE.Object3D[] = [];
@@ -632,18 +644,33 @@ float hzH(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43
   }
 
   /** Command the horse: target speed (m/s), turn rate; rear on request. */
-  update(dt: number, cmd: { speed: number; turn?: number; rear?: boolean; graze?: boolean }) {
+  update(dt: number, cmd: { speed: number; turn?: number; rear?: boolean; graze?: boolean; jump?: boolean }) {
     dt = Math.min(dt, 0.05);
     this.t += dt;
     this.speed += (cmd.speed - this.speed) * Math.min(1, dt * (cmd.speed > this.speed ? 1.6 : 2.4));
     this.turn += ((cmd.turn ?? 0) - this.turn) * Math.min(1, dt * 4);
     const v = Math.abs(this.speed);
     this.gait = v < 0.15 ? "stand" : v < 2.6 ? "walk" : v < 5.2 ? "trot" : v < 9.5 ? "canter" : "gallop";
-    if (cmd.rear && this.rearT < 0 && v < 3) this.rearT = 0;
+    if (cmd.rear && this.rearT < 0 && this.jumpT < 0 && v < 3) this.rearT = 0;
+    if (cmd.jump && this.jumpT < 0 && this.rearT < 0 && v > 2.2) {
+      // Faster horses jump longer and a little higher; a trot pops over, a gallop flies.
+      this.jumpT = 0;
+      this.jumpDur = THREE.MathUtils.clamp(1.15 - v * 0.02, 0.85, 1.1);
+      this.jumpH = THREE.MathUtils.clamp(0.55 + v * 0.065, 0.7, 1.4);
+    }
     this.graze += ((cmd.graze && v < 0.2 && this.rearT < 0 ? 1 : 0) - this.graze) * Math.min(1, dt * 1.2);
     // Strides per second for the pace.
     const freq = this.gait === "walk" ? 0.55 + v * 0.18 : this.gait === "trot" ? 1.25 + v * 0.06 : this.gait === "canter" ? 1.45 + v * 0.04 : this.gait === "gallop" ? 1.9 + v * 0.025 : 0;
     this.phase = (this.phase + freq * dt * Math.sign(this.speed || 1)) % 1;
+    if (this.phase < this.lastPhase - 0.5 && (this.gait === "canter" || this.gait === "gallop") && this.jumpT < 0) this.onStride?.();
+    this.lastPhase = this.phase;
+    if (this.jumpT >= 0) {
+      const was = this.jumpT / this.jumpDur;
+      this.jumpT += dt;
+      const now = this.jumpT / this.jumpDur;
+      if (was < 0.78 && now >= 0.78) this.onLand?.();
+      if (this.jumpT >= this.jumpDur) this.jumpT = -1;
+    }
     this.pose(dt);
     this.hairU.value.set(this.t, v, FOLIAGE_WIND.uGust.value, 0);
     this.layReins();
@@ -672,6 +699,9 @@ float hzH(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43
     for (const [leg, front] of [["LF", 1], ["RF", 1], ["LH", 0], ["RH", 0]] as const) {
       const S = leg[0];
       const u = (((φ + P.off[leg]) % 1) + 1) % 1;
+      // A hoof lands as its stance begins (u wraps round to 0).
+      if (g !== "stand" && this.jumpT < 0 && this.speed > 0 && u < this.lastU[leg] - 0.5) this.onStep?.(front === 1, g === "walk" ? 0.45 : g === "trot" ? 0.7 : g === "canter" ? 0.85 : 1);
+      this.lastU[leg] = u;
       let up = 0, mid = 0, low = 0;
       if (g !== "stand") {
         if (u < P.duty) {
@@ -708,6 +738,20 @@ float hzH(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43
           low = low * (1 - r) + 0.15 * r;
         }
       }
+      if (this.jumpT >= 0) {
+        // Jump: gather, take off (forelegs folded tight), bascule over the top, land on the forelegs.
+        const J = this.jumpPose(), w = J.w;
+        const side = S === "L" ? 0 : 0.04; // a touch of asymmetry, like a real horse
+        if (front) {
+          up = up * (1 - w) + (J.fu + side) * w;
+          mid = mid * (1 - w) + J.fk * w;
+          low = low * (1 - w) + J.ff * w;
+        } else {
+          up = up * (1 - w) + (J.hu + side) * w;
+          mid = mid * (1 - w) + J.hk * w;
+          low = low * (1 - w) + J.hf * w;
+        }
+      }
       const F = front ? "f" : "h";
       set(F + "u" + S, up);
       set(F + "k" + S, mid);
@@ -730,6 +774,13 @@ float hzH(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43
       set("body", th, 0, bank);
       this.rearT += dt;
       if (this.rearT > 2.6) this.rearT = -1;
+    } else if (this.jumpT >= 0) {
+      const J = this.jumpPose();
+      body.position.lerp(new THREE.Vector3(0, 1.25 + bob * (1 - J.w), 0), k);
+      // Snappier than the gait smoothing, so the bascule reads.
+      const r = body.rotation, kk = 1 - Math.exp(-dt * 20);
+      r.x += (pitch * (1 - J.w) + J.pitch * J.w - r.x) * kk;
+      r.z += (bank - r.z) * kk;
     } else {
       body.position.lerp(new THREE.Vector3(0, 1.25 + bob, 0), k);
       set("body", pitch, 0, bank);
@@ -739,15 +790,64 @@ float hzH(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43
     const gz = this.graze;
     const idleLook = g === "stand" ? Math.sin(t * 0.21) * 0.25 : 0;
     const stretch = g === "gallop" ? -0.18 : 0; // the neck reaches forward at speed
-    set("neck1", nod + gz * 1.45 + stretch, idleLook * 0.4 - this.turn * 0.15, 0);
+    const jneck = this.jumpT >= 0 ? (() => { const J = this.jumpPose(); return J.neck * J.w; })() : 0;
+    set("neck1", nod + gz * 1.45 + stretch + jneck, idleLook * 0.4 - this.turn * 0.15, 0);
     set("neck2", nod * 0.5 + gz * 0.15 + stretch * 0.5, idleLook * 0.4 - this.turn * 0.1, 0);
-    set("head", -nod * 0.6 + gz * 0.1 + (rear ? -0.3 : 0) + Math.sin(t * 2.7) * 0.02 * gz, idleLook * 0.3, 0);
+    const jn = this.jumpT >= 0 ? this.jumpPose() : null;
+    set("head", -nod * 0.6 + gz * 0.1 + (rear ? -0.3 : 0) + Math.sin(t * 2.7) * 0.02 * gz + (jn ? jn.neck * 0.5 * jn.w : 0), idleLook * 0.3, 0);
     // Tail: a lazy swish standing, carried higher and streaming with pace.
     const lift = Math.min(1, v / 10);
     const swish = (1 - lift) * (Math.sin(t * 1.3) * 0.25 + Math.sin(t * 3.1) * 0.08 * Math.max(0, Math.sin(t * 0.4)));
     set("tail1", -0.25 * lift - (rear ? 0.4 : 0), 0, swish);
     set("tail2", -0.35 * lift + Math.sin(t * 6) * 0.05 * lift, 0, swish * 0.8);
     set("tail3", -0.3 * lift, 0, swish * 0.6);
+  }
+
+  /**
+   * The jump as key poses over its length (0..1): leg angles (upper, knee/hock, fetlock), body
+   * pitch (+ is nose down) and the neck; `w` blends it in and out of the gait.
+   */
+  private jumpPose() {
+    const u = THREE.MathUtils.clamp(this.jumpT / this.jumpDur, 0, 1);
+    // fu fk ff hu hk hf pitch neck
+    const K: [number, number[]][] = [
+      [0.0, [-0.2, 0.3, 0.2, -0.1, 0, 0.1, 0.0, 0.0]],
+      [0.16, [0.25, 0.2, 0.1, -0.55, -0.25, 0.35, 0.1, 0.15]], // gather: hocks under, head down
+      [0.3, [-0.75, 1.9, 1.0, 0.45, -0.1, -0.2, -0.38, -0.2]], // take-off: forehand up, knees tucked
+      [0.5, [-0.85, 2.05, 1.1, 0.85, -0.2, 0.1, -0.02, 0.35]], // over the top: bascule, neck stretched down
+      [0.66, [-0.55, 0.9, 0.5, 0.95, -0.9, 0.7, 0.28, 0.25]], // descending: forelegs reach for the ground
+      [0.8, [-0.3, 0.05, -0.15, -0.2, -0.7, 0.55, 0.22, -0.1]], // landing on the forelegs, hinds tucked
+      [1.0, [0.0, 0.2, 0.15, -0.2, 0.1, 0.1, 0.0, 0.0]],
+    ];
+    let a = K[0], b = K[K.length - 1];
+    for (let i = 0; i < K.length - 1; i++)
+      if (u >= K[i][0] && u <= K[i + 1][0]) {
+        a = K[i];
+        b = K[i + 1];
+        break;
+      }
+    const f = THREE.MathUtils.smoothstep(u, a[0], b[0] + 1e-6);
+    const v = a[1].map((x, i) => x + (b[1][i] - x) * f);
+    const w = THREE.MathUtils.smoothstep(u, 0, 0.12) * (1 - THREE.MathUtils.smoothstep(u, 0.86, 1));
+    return { fu: v[0], fk: v[1], ff: v[2], hu: v[3], hk: v[4], hf: v[5], pitch: v[6], neck: v[7], w };
+  }
+
+  /** True while jumping. */
+  get jumping() {
+    return this.jumpT >= 0;
+  }
+  /** Height of the jump right now (metres): the root is raised by this while airborne. */
+  get jumpLift() {
+    if (this.jumpT < 0) return 0;
+    const u = this.jumpT / this.jumpDur;
+    // Airborne from take-off (0.26) to landing (0.78): a parabola.
+    if (u < 0.26 || u > 0.78) return 0;
+    const q = (u - 0.26) / 0.52;
+    return this.jumpH * 4 * q * (1 - q);
+  }
+  /** 0..1 through the jump, or -1. */
+  get jumpPhase() {
+    return this.jumpT < 0 ? -1 : this.jumpT / this.jumpDur;
   }
 
   private rearAmt() {

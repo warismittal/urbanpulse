@@ -43,7 +43,7 @@ Mesh names start with `meadow_`; grass, earth and sand count as ground in `Groun
 
 ### Gaits
 
-`Horse.update(dt, { speed, turn, rear, graze })` picks the gait from speed:
+`Horse.update(dt, { speed, turn, rear, graze, jump })` picks the gait from speed:
 
 | Gait | Speed (m/s) |
 |---|---|
@@ -57,6 +57,24 @@ Each gait has its own footfall timing (four-beat walk, diagonal trot, three-beat
 four-beat gallop), leg flexion, body bob and pitch, and head-and-neck nod. Grazing lowers the
 neck; rearing (about 2.6 s) pivots the body up on the hind legs at the hips.
 
+### Jumping
+
+`jump: true` above 2.2 m/s starts a jump lasting 0.85–1.1 s (shorter when faster), with a height
+of 0.7–1.4 m (`0.55 + 0.065 × speed`). `jumpPose()` interpolates key poses over the jump —
+approach, gather (hocks under, head down), take-off (forehand up, knees tucked), over the top
+(bascule, neck stretched), descent (forelegs reaching), landing on the forelegs with the hinds
+tucked — and blends them over the gait. `jumpLift` is the parabola the root rises by while
+airborne (26–78 % of the jump); `jumping`, `jumpPhase`.
+
+### Sound hooks
+
+`onStep(front, hard)` fires as each hoof lands (stance begins), with how hard (walk 0.45 … gallop 1);
+`onStride()` once a stride at the canter and gallop; `onLand()` as the horse lands from a jump.
+The ride wires these to `HorseSound` (`horsesound.ts`): Web Audio, synthesised — hoofbeats shaped
+by the ground (`grass`, `dirt` on the bridle path, `sand` in the arena, `hard` off the meadow),
+breaths, tack jingle and leather creak, wind with speed, snort, whinny (a formant-filtered
+sawtooth with a quickening tremolo) and the landing.
+
 ### Meadow AI
 
 `RidingMeadow.update` steers riderless horses between `graze`, `rest` and `walk` to spots in the
@@ -67,7 +85,10 @@ meadow (never while someone rides them).
 - On foot within 2.6 m of a horse: **E** mounts (`mount`): mode `"horse"`, the horse's root
   becomes the ride object and your figure sits on `horse.seat` in the `ride` pose.
 - `rideHorse(dt)`: **W/S** step a target pace (held until changed), **Shift** gallops (up to
-  13 m/s), **A/D** steer (tighter at low speed), **Space** rears. A probe a horse-length ahead
+  13 m/s), **A/D** steer (tighter at low speed), **Space** jumps above 2.4 m/s and rears below
+(**J** always jumps). During a jump the probe ahead looks at the jump's height: only something
+taller (or a wall, or water) stops the horse, and the ground under it is read with a small step so
+the poles it clears don't count as floor. A probe a horse-length ahead
   stops it at walls, steps and deep water; the ground follows `GroundIndex.walk`.
 - **E** dismounts at a walk (`dismount`), to the left; the horse returns to the meadow.
 - Camera (`horseCamera`): third person by default on mounting — a three-quarter view from behind
