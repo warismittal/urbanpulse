@@ -26,6 +26,9 @@ import {
 } from "postprocessing";
 import { ASSET_BASE, CENTER, ENV_MAP, FIELD, MODELS, PALETTES, type Palette, type PaletteId } from "./config";
 import { paletteAt } from "./daynight";
+
+/** The fill light indoors at night: warm white from above, a soft bounce off the floors. */
+const INDOOR = { sky: new THREE.Color("#fff1dd"), ground: new THREE.Color("#c9b496"), intensity: 1.35 };
 import { FILM_FRAG, FOLIAGE_WIND, SKY_FRAG, SKY_VERT, SPLIT_TONE_FRAG, WINDOW_NIGHT, patchFacade, patchFoliage, patchWindows, waterPatch } from "./shaders";
 
 export type Quality = "high" | "medium" | "low";
@@ -1010,9 +1013,38 @@ export class CityEngine {
     const md = new THREE.Vector3(...p.sun.direction).normalize();
     this.moon.userData.dir = n > 0.5 ? md : new THREE.Vector3(-0.6, 0.45, -0.6).normalize();
     this.scene.environmentIntensity = ENV_MAP.intensity * (1 - n * 0.65);
+    this.applyIndoor();
     if (shadows || this.shadowClock++ % 8 === 0) this.renderer.shadowMap.needsUpdate = true;
   }
   private shadowClock = 0;
+
+  /**
+   * Indoors at night (set by a building when the camera is inside its lit rooms, 0..1): instead of
+   * the night grade — dim blue fill, heavy bloom, deep vignette — the rooms get soft, even, warm-white
+   * light like a bright day indoors. Everything is clearly visible, nothing glares.
+   */
+  indoorTarget = 0;
+  private indoor = 0;
+  private applyIndoor() {
+    const k = this.indoor, p = this.palette, g = p.grade;
+    if (!p) return;
+    const mix = (a: number, b: number) => a + (b - a) * k;
+    const c = new THREE.Color();
+    this.hemi.color.copy(c.set(p.hemi.sky)).lerp(INDOOR.sky, k);
+    this.hemi.groundColor.copy(c.set(p.hemi.ground)).lerp(INDOOR.ground, k);
+    this.hemi.intensity = mix(p.hemi.intensity * g.exposure, INDOOR.intensity);
+    this.effects.bloom.intensity = mix(g.bloomIntensity, 0.2);
+    this.effects.bloom.luminanceMaterial.threshold = mix(g.bloomThreshold, 0.94);
+    this.effects.hue.saturation = mix(g.saturation, 0.1);
+    this.effects.bc.brightness = mix(g.brightness, 0.01);
+    this.effects.bc.contrast = mix(g.contrast, 0.07);
+    const su = this.effects.split.uniforms;
+    (su.get("shadowTint")!.value as THREE.Color).setRGB(mix(g.shadowTint[0], 0.98), mix(g.shadowTint[1], 0.99), mix(g.shadowTint[2], 1.02));
+    (su.get("highlightTint")!.value as THREE.Color).setRGB(mix(g.highlightTint[0], 1.02), mix(g.highlightTint[1], 1.0), mix(g.highlightTint[2], 0.98));
+    su.get("strength")!.value = mix(g.splitStrength, 0.35);
+    this.effects.vignette.darkness = mix(g.vignette, 0.28);
+    this.scene.environmentIntensity = ENV_MAP.intensity * (1 - this.night * 0.65 * (1 - k * 0.6));
+  }
 
   /** Vintage film grade on/off (fades in and out). */
   setFilm(on: boolean) {
@@ -1099,6 +1131,12 @@ export class CityEngine {
     this.sky.position.copy(this.camera.position);
     this.stars.position.copy(this.camera.position);
     this.updateSky(dt);
+    // Ease the indoor grade in and out (about a second) as you go in and out of a lit house.
+    const want = THREE.MathUtils.clamp(this.indoorTarget, 0, 1);
+    if (Math.abs(want - this.indoor) > 0.002) {
+      this.indoor += THREE.MathUtils.clamp(want - this.indoor, -dt * 1.5, dt * 1.5);
+      this.applyIndoor();
+    }
     const md = this.moon.userData.dir as THREE.Vector3 | undefined;
     if (md) {
       this.moon.position.copy(this.camera.position).addScaledVector(md, 900);

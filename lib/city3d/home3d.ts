@@ -871,8 +871,7 @@ export class Home {
     chand("L0", px0 + 3, FL1 - 0.9, CZ, 0.8);
     chand("L1", px0 + 3, TOP - 0.9, CZ, 0.7);
     chand("L0", px0 + 3.5, FL1 - 0.9, CZ + 7.5, 0.6);
-    // Warm lights inside, brighter at night.
-    // Warm lights: hall and rooms, both floors (bright, day and night).
+    // Warm lights: hall and rooms, both floors (the same strength day and night).
     for (const [x, y, z] of [[px0 + 3.5, FL1 - 1.0, CZ], [px0 + 3.5, TOP - 1.0, CZ], [px0 + 9.5, FL1 - 1.0, CZ - 6], [px0 + 9.5, TOP - 1.0, CZ + 6]]) {
       const l = new THREE.PointLight("#ffe2bd", 0, 24, 1.1);
       l.position.set(x, y, z);
@@ -1764,18 +1763,21 @@ export class Home {
     this.req = {};
     this.lastT = t;
     const { CZ, X0, FL1 } = this;
-    // Windows glow and the inside lights come on at dusk.
-    this.winGlow.emissiveIntensity = this.lightsOn ? night * 0.9 : 0;
-    for (const l of this.lights) l.intensity = this.lightsOn ? 12 + night * 30 : 0;
-    // At night the rooms are bright: a warm lift on the interior finishes.
-    const lift = this.lightsOn ? night * 0.2 : 0;
-    if (Math.abs(lift - this.lift) > 0.01) {
-      this.lift = lift;
-      for (const k of ["stone", "trim", "marble", "wood", "fabric"] as Mat[]) {
-        const m = this.mats[k] as THREE.MeshStandardMaterial;
-        m.emissive.set("#ffe6c4");
-        m.emissiveIntensity = lift;
-      }
+    const p0 = this.player;
+    // Indoors at night with the lights on, the rooms are lit softly and evenly, like a bright day
+    // inside: the city's grade eases to a warm-white fill (see CityEngine.indoorTarget), the lamps
+    // stay at their daytime strength (warm pools, no glare), and the windows don't glow at you.
+    const cam = this.engine.camera.position;
+    const inRoom = (x: number, y: number, z: number, m: number) => x > this.px0 - m && x < this.px1 + m && z > this.pz0 - m && z < this.pz1 + m && y > this.FL0 - 0.5 && y < this.TOP + 0.5;
+    const indoors = inRoom(cam.x, cam.y, cam.z, 0.4) || (!!p0 && this.inside(p0.x, p0.z) && p0.y < this.TOP && inRoom(cam.x, cam.y, cam.z, 6));
+    const fill = this.lightsOn && indoors ? THREE.MathUtils.smoothstep(night, 0.05, 0.6) : 0;
+    this.engine.indoorTarget = fill;
+    this.winGlow.emissiveIntensity = this.lightsOn ? night * 0.9 * (1 - fill * 0.85) : 0;
+    for (const l of this.lights) l.intensity = this.lightsOn ? 12 : 0;
+    if (this.lift !== 0) {
+      // (Older builds put an emissive "lift" on the finishes at night; it flattened everything.)
+      this.lift = 0;
+      for (const k of ["stone", "trim", "marble", "wood", "fabric"] as Mat[]) (this.mats[k] as THREE.MeshStandardMaterial).emissiveIntensity = 0;
     }
     // Cut-away: when you walk in (or in X-ray view), lift the roof and upper floor.
     let cut = this.xray;

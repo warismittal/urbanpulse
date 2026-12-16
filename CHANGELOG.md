@@ -2,6 +2,17 @@
 
 What changed in each update. Newest first.
 
+## Update 33.1 — Natural light indoors at night
+
+- Waris Palace at night no longer looks over-lit and washed out. When you're inside with the lights
+  on, the light eases (over about a second) to a soft, even, warm-white fill, like a bright day
+  indoors: true colours, natural contrast, everything clearly visible.
+- Glare is gone: the heavy night bloom, the blue night tint and the dark vignette are turned down
+  indoors, and the lamps stay at their daytime strength instead of tripling at night.
+- Removed the glow that was added to walls, floors and furniture at night (it made everything look
+  flat). Windows no longer glow orange from the inside; they show the night outside.
+- Step outside and the night look comes back. Lights off (or a power cut) keeps it dark.
+
 ## Update 33 — Pulse GP, a live Game Zone, horse jumps and hoofbeats
 
 **Pulse GP (the racing cabinets): a real 3D racer** in place of the old flat road game.
