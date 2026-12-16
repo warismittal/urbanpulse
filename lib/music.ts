@@ -179,6 +179,18 @@ class Music {
     window.addEventListener("touchstart", once, true);
   }
 
+  private tap: MediaStreamAudioDestinationNode | null = null;
+  /** The music as an audio track (for filming clips with sound), if it's playing. */
+  captureTrack(): MediaStreamTrack | null {
+    const ctx = this.ctx, g = this.gain;
+    if (!ctx || !g || ctx.state !== "running") return null;
+    if (!this.tap || this.tap.context !== ctx) {
+      this.tap = ctx.createMediaStreamDestination();
+      g.connect(this.tap);
+    }
+    return this.tap.stream.getAudioTracks()[0] ?? null;
+  }
+
   /** Loading screen (full) or in the city / elsewhere (a softer bed). */
   setScene(s: MusicScene) {
     if (this.scene === s) return;

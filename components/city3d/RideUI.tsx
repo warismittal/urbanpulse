@@ -512,6 +512,7 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
       {ride.selfieCam ? <SelfieFaces ride={ride} /> : null}
       {ride.phoneOpen ? <PhoneUI ride={ride} /> : null}
       {ride.overlay ? <GameOverlay ride={ride} /> : null}
+      {ride.workoutReps >= 0 ? <WorkoutPanel ride={ride} /> : null}
       {ride.carrying ? (
         <button className={cn(dark, "absolute bottom-56 left-1/2 -translate-x-1/2 px-4 py-2.5 text-[14px] font-semibold active:scale-95 md:bottom-52")} onClick={() => ride.putDown()}>
           {ride.carrying} — put it down & enjoy
@@ -565,6 +566,37 @@ function GameOverlay({ ride }: { ride: Ride }) {
 }
 
 /** The selfie camera's expression picker (front camera on your phone). */
+const WORKOUTS = [
+  ["pushup", "🤸", "Push-ups"],
+  ["bench", "🏋️", "Bench"],
+  ["muscleup", "🧗", "Muscle-ups"],
+  ["squat", "🦵", "Squats"],
+  ["curl", "💪", "Curls"],
+] as const;
+
+/** While you work out: the rep count, other exercises, done. */
+function WorkoutPanel({ ride }: { ride: Ride }) {
+  const doing = ride.doing;
+  return (
+    <div className="pointer-events-auto absolute left-1/2 top-20 z-20 flex -translate-x-1/2 flex-col items-center gap-2">
+      <div className="rounded-2xl bg-black/60 px-5 py-2 text-center text-white backdrop-blur">
+        <div className="font-mono text-[40px] font-black leading-none">{ride.workoutReps}</div>
+        <div className="text-[11px] uppercase tracking-[0.2em] text-white/70">reps</div>
+      </div>
+      <div className="flex gap-1.5 rounded-2xl bg-black/50 p-1.5 backdrop-blur">
+        {WORKOUTS.map(([k, e, label]) => (
+          <button key={k} title={label} className={cn("rounded-xl px-2.5 py-1.5 text-[12px] text-white", doing === k ? "bg-white/30" : "bg-white/10 hover:bg-white/20")} onClick={() => ride.homeAction(k)}>
+            {e} <span className="hidden sm:inline">{label}</span>
+          </button>
+        ))}
+        <button className="rounded-xl bg-white/10 px-2.5 py-1.5 text-[12px] text-white hover:bg-white/20" onClick={() => ride.stopWorkout()}>
+          ✓ Done
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function SelfieFaces({ ride }: { ride: Ride }) {
   const faces = [
     ["neutral", "😐"],
@@ -1232,6 +1264,14 @@ function HomeServices({ ride, onClose, onWardrobe }: { ride: Ride; onClose: () =
         <button className={btn} onClick={act(() => ride.homeAction("read"))}>📰 Read the paper</button>
         <button className={btn} onClick={act(() => ride.homeAction("sleep"))}>😴 Sleep</button>
         <button className={cn(btn, "col-span-2")} onClick={act(() => (ride.homeAction("wardrobe"), onWardrobe()))}>👕 Walk-in wardrobe</button>
+      </div>
+      <div className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-white/55">Home gym</div>
+      <div className="mt-1 grid grid-cols-2 gap-1.5">
+        {WORKOUTS.map(([k, e, label]) => (
+          <button key={k} className={btn} onClick={act(() => ride.homeAction(k))}>
+            {e} {label}
+          </button>
+        ))}
       </div>
       <div className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-white/55">House</div>
       <div className="mt-1 grid grid-cols-2 gap-1.5">

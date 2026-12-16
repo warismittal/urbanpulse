@@ -19,7 +19,7 @@ import { Carriage } from "./carriage3d";
 import type { CityLife } from "./world3d";
 import { NEWTOWN } from "./district3d";
 import type { Home } from "./home3d";
-import { Avatar, WARIS_GYM, WARIS_HOODIE, prewarmHero, type AvatarLook, type AvatarState } from "./avatar3d";
+import { Avatar, WARIS_GYM, WARIS_HOODIE, isWorkout, prewarmHero, type AvatarLook, type AvatarState, type Workout } from "./avatar3d";
 import { supercar } from "./supercar";
 import { Cockpit } from "./cockpit3d";
 import { CoachInterior } from "./coach3d";
@@ -31,6 +31,7 @@ import type { Horse } from "./horse3d";
 import { HorseSound, type Ground } from "./horsesound";
 import { MEADOW } from "./meadow3d";
 import { getMusic } from "../music";
+import { clipRecorder } from "./clips";
 import type { Expression } from "./avatar3d";
 import { Mirror } from "./mirror3d";
 import { buildDrivable, flashBeacons, takeMarker, takeProfile, type TakeProfile, type TakeType } from "./takeover";
@@ -506,6 +507,8 @@ function rectsOverlap(ax: number, az: number, ay: number, aL: number, aW: number
   }
   return true;
 }
+
+const WORKOUT_NAME: Record<Workout, string> = { pushup: "Push-ups", bench: "Bench press", muscleup: "Muscle-ups", squat: "Back squats", curl: "Dumbbell curls" };
 
 const ROAD = {
   car: { wheelbase: 2.6, vmax: 33, boost: 46, accel: 6.5, lock: 0.55, half: 0.8, nose: 2.2, r: 2.2, sound: 55 },
@@ -2616,6 +2619,17 @@ export class Ride {
     const nt = this.life?.newtown;
     if (!nt) return;
     const P = this.pos;
+    // The home gym: walk up to the kit.
+    if (this.home && P.y > 4) {
+      for (const [k, sp] of Object.entries(this.home.actSpots)) {
+        if (!isWorkout(k) || Math.abs(sp.y - P.y) > 1.2) continue;
+        const near = Math.hypot(sp.stand.x - P.x, sp.stand.z - P.z) < 1.1 || Math.hypot(sp.x - P.x, sp.z - P.z) < 1.1;
+        if (near) {
+          this.nearSpot = { label: `💪 E: ${WORKOUT_NAME[k]}`, act: () => this.homeAction(k) };
+          return;
+        }
+      }
+    }
     const L = nt.library;
     if (L && Math.abs(P.y - 1.2) < 0.8 && P.x > 190 && P.x < 290 && P.z < -212 && P.z > -300) {
       let best: (typeof L.seats)[number] | null = null, bd = 1.3;
@@ -2715,6 +2729,15 @@ export class Ride {
     }
     this.onChange?.();
   }
+  /** Film a Pulsegram clip of what the camera sees (up to 15 s); stop early with stopClip. */
+  startClip() {
+    clipRecorder.start(this.engine);
+    this.onChange?.();
+  }
+  stopClip() {
+    clipRecorder.stop();
+    this.onChange?.();
+  }
   /** Take a picture of what the camera sees now (a selfie, or the view): a small JPEG data URL. */
   snap(done: (url: string) => void) {
     this.engine.capture((c) => {
@@ -2767,7 +2790,7 @@ export class Ride {
   get doing() {
     return this.homeSeat?.kind ?? null;
   }
-  homeAction(kind: "tv" | "shower" | "read" | "sleep" | "wardrobe") {
+  homeAction(kind: "tv" | "shower" | "read" | "sleep" | "wardrobe" | Workout) {
     if (this.mode !== "walk") this.start("walk");
     const sp = this.home.actSpots[kind];
     if (!sp) return;
@@ -2786,6 +2809,14 @@ export class Ride {
       n.visible = true;
     }
     if (kind === "shower") this.home.showering = { x: sp.x, z: sp.z };
+    if (isWorkout(kind)) {
+      // Gym kit on first (for him: shirtless), then into position with the weights.
+      if (this.pick.body !== "female" && this.pick.top !== "gym") this.wear({ top: "gym" });
+      const a = this.ensureAvatar();
+      a.trigger(kind);
+      this.reps = -1;
+      this.gymProp(sp.prop ?? null);
+    }
     // Camera: close, a little above, looking at you.
     this.camYaw = sp.yaw;
     this.look.yaw = Math.PI * 0.8;
@@ -2808,8 +2839,97 @@ export class Ride {
     this.avatar?.prop("book", false);
     if (k === "read") this.home.news.visible = false;
     if (k === "shower") this.home.showering = null;
+    if (isWorkout(k)) {
+      this.gymProp(null);
+      this.hud.status = this.reps > 0 ? `💪 Nice set — ${this.reps} ${WORKOUT_NAME[k as Workout].toLowerCase()}` : "Back on your feet";
+    }
     if (this.avatar) this.avatar.root.rotation.x = 0;
     this.onChange?.();
+  }
+
+  /* ---------------------------------------------------------------- gym */
+
+  private reps = -1;
+  private barbell: THREE.Group | null = null;
+  private dumbbells: THREE.Group[] = [];
+  /** Finish the set and stand up. */
+  stopWorkout() {
+    if (this.homeSeat && isWorkout(this.homeSeat.state)) this.leaveSeat();
+  }
+  /** How many reps in the set you're doing now (−1 when not working out). */
+  get workoutReps() {
+    return this.homeSeat && isWorkout(this.homeSeat.state) ? Math.max(0, this.reps) : -1;
+  }
+
+  /** The bar (in both hands, placed every frame) or a dumbbell in each hand. */
+  private gymProp(kind: "barbell" | "dumbbells" | null) {
+    this.barbell?.removeFromParent();
+    for (const d of this.dumbbells) d.removeFromParent();
+    this.dumbbells = [];
+    if (kind === "barbell") {
+      if (!this.barbell) {
+        const g = new THREE.Group();
+        const chrome = new THREE.MeshStandardMaterial({ color: "#c9ccd0", metalness: 0.9, roughness: 0.25 });
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 2.0, 10), chrome);
+        g.add(bar);
+        for (const s of [-1, 1]) {
+          const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.36, 10), chrome);
+          sleeve.position.y = s * 0.82;
+          g.add(sleeve);
+          const plates: [number, number, string][] = [[0.225, 0.05, "#c3262d"], [0.225, 0.045, "#1f5fbf"], [0.16, 0.035, "#f2c230"]];
+          let off = 0.68;
+          for (const [r, w, c] of plates) {
+            const pl = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 24), new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 }));
+            pl.position.y = s * (off + w / 2);
+            off += w;
+            g.add(pl);
+          }
+        }
+        g.traverse((o) => ((o as THREE.Mesh).castShadow = true));
+        this.barbell = g;
+      }
+      this.engine.scene.add(this.barbell);
+    } else if (kind === "dumbbells" && this.avatar) {
+      for (const hand of ["handL", "handR"]) {
+        const g = new THREE.Group();
+        const black = new THREE.MeshStandardMaterial({ color: "#1d1e22", roughness: 0.5 });
+        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.16, 8), new THREE.MeshStandardMaterial({ color: "#c9ccd0", metalness: 0.9, roughness: 0.3 }));
+        g.add(handle);
+        for (const s of [-1, 1]) {
+          const head = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.07, 14), black);
+          head.position.y = s * 0.1;
+          g.add(head);
+        }
+        // Across the palm (the hand's own side-to-side axis).
+        g.rotation.z = Math.PI / 2;
+        g.position.set(0, -0.07, 0.02);
+        this.avatar.attach(hand, g);
+        this.dumbbells.push(g);
+      }
+    }
+  }
+
+  /** Each frame of a set: move the body with the rep, carry the bar, count the reps. */
+  private workoutStep(a: Avatar, kind: Workout, prone: boolean) {
+    const r = a.rep;
+    if (prone) {
+      // Push-up: pivot on the toes, from a 23° plank at the top to nearly flat at the bottom.
+      a.root.rotation.x = Math.PI / 2 - (0.4 - 0.3 * r.depth);
+    }
+    if (kind === "muscleup") a.root.position.y += Avatar.muscleLift(r.u);
+    if (this.barbell?.parent) {
+      a.root.updateMatrixWorld(true);
+      const hl = a.joint("handL")?.getWorldPosition(new THREE.Vector3()), hr = a.joint("handR")?.getWorldPosition(new THREE.Vector3());
+      if (hl && hr) {
+        this.barbell.position.copy(hl).add(hr).multiplyScalar(0.5);
+        this.barbell.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), hr.sub(hl).normalize());
+      }
+    }
+    if (r.reps !== this.reps) {
+      this.reps = r.reps;
+      this.hud.status = `💪 ${WORKOUT_NAME[kind]} · ${r.reps} rep${r.reps === 1 ? "" : "s"} — W/A/S/D to stop`;
+      this.onChange?.();
+    }
   }
 
   /** Swing the camera round in front of you, pulled back, to see the palace facade behind you. */
@@ -3221,17 +3341,20 @@ export class Ride {
     this.canShoot = games.canShoot(this.pos.x, this.pos.z);
     this.actT -= dt;
     const state: AvatarState = this.actT > 0 ? this.actState : this.air ? "jump" : this.v > 3.2 ? "run" : this.v > 0.2 ? "walk" : (this.emote ?? "idle");
-    this.netState = this.homeSeat ? this.homeSeat.state : state;
+    // (friends see the upright moves as they are; lying and hanging ones as a flex)
+    this.netState = this.homeSeat ? (this.homeSeat.state === "pushup" || this.homeSeat.state === "bench" || this.homeSeat.state === "muscleup" ? "flex" : this.homeSeat.state) : state;
     a.root.position.copy(this.pos);
+    a.root.rotation.order = "YXZ"; // (pitch about the body's own axis, then turn)
     a.root.rotation.x = 0;
     a.root.rotation.y = this.yaw;
     if (this.homeSeat) {
-      // Sitting / lying / standing under the shower at the spot.
+      // Sitting / lying / standing under the shower / working out at the spot.
       const st = this.homeSeat;
       a.root.position.set(st.x, st.y, st.z);
       a.root.rotation.y = st.yaw;
-      if (st.lie) a.root.rotation.x = -Math.PI / 2;
+      if (st.lie === true) a.root.rotation.x = -Math.PI / 2;
       a.update(dt, st.state, 0, 0);
+      if (isWorkout(st.state)) this.workoutStep(a, st.state, st.lie === "prone");
       this.pet?.update(dt, { x: this.pos.x, y: this.pos.y, z: this.pos.z, yaw: this.yaw, v: 0, state: "idle" }, this.index ?? undefined);
       return;
     }

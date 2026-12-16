@@ -22,7 +22,13 @@ import { BIND_POSE, BODY_BONES, bindTransforms, faceMorphs, sculptHero, type Joi
 import { buildDupatta, buildWaves, dupattaMaterial, wavesMaterial } from "./hair3d";
 import { mergeParts } from "./vehicles";
 
-export type AvatarState = "idle" | "walk" | "run" | "jump" | "wave" | "dance" | "sit" | "drive" | "bike" | "pockets" | "phone" | "shoot" | "swing" | "kick" | "golfaddr" | "golfhit" | "cook" | "eat" | "sleep" | "shower" | "read" | "sitphone" | "type" | "ride" | "flex" | "call" | "selfie" | "racing" | "chess" | "readbook" | "readstand" | "carry";
+export type AvatarState = "idle" | "walk" | "run" | "jump" | "wave" | "dance" | "sit" | "drive" | "bike" | "pockets" | "phone" | "shoot" | "swing" | "kick" | "golfaddr" | "golfhit" | "cook" | "eat" | "sleep" | "shower" | "read" | "sitphone" | "type" | "ride" | "flex" | "call" | "selfie" | "racing" | "chess" | "readbook" | "readstand" | "carry" | Workout;
+
+/** Gym exercises: each one a repeating movement (see Avatar.rep). */
+export type Workout = "pushup" | "bench" | "muscleup" | "squat" | "curl";
+/** Seconds per rep. */
+export const WORKOUT_PERIOD: Record<Workout, number> = { pushup: 1.9, bench: 2.5, muscleup: 3.8, squat: 2.8, curl: 2.4 };
+export const isWorkout = (s: string): s is Workout => s in WORKOUT_PERIOD;
 
 export interface AvatarLook {
   skin: string;
@@ -1156,6 +1162,22 @@ export class Avatar {
   }
 
   /** Attach something (a racket, a ball) to a joint, e.g. "handR". */
+  /**
+   * Where a workout is: `u` 0..1 through the current rep, `depth` 0 at the top (arms straight,
+   * standing tall) → 1 at the bottom, and completed `reps` since the exercise began (trigger()).
+   */
+  get rep() {
+    const per = isWorkout(this.state) ? WORKOUT_PERIOD[this.state] : 1;
+    const x = this.act / per;
+    const u = x - Math.floor(x);
+    return { u, depth: 0.5 - 0.5 * Math.cos(u * Math.PI * 2), reps: Math.floor(x) };
+  }
+  /** Muscle-up: how far the body has risen above the dead hang (m), at phase u. */
+  static muscleLift(u: number) {
+    const k = (a: number, b: number) => THREE.MathUtils.smoothstep(u, a, b);
+    return 0.55 * k(0.12, 0.38) + 0.42 * k(0.38, 0.5) + 0.3 * k(0.5, 0.66) - 1.27 * k(0.8, 0.98);
+  }
+
   attach(joint: string, o: THREE.Object3D) {
     this.j[joint]?.add(o);
   }
@@ -1744,6 +1766,119 @@ export class Avatar {
         }
         Object.assign(p, q);
         p.__hip = [0, this.hipY - 0.06, -0.02];
+        break;
+      }
+      case "pushup": {
+        // Face down (the caller tips the root over and pitches it with the rep): a straight plank
+        // from heels to head, hands under the shoulders; elbows bend back at ~45° to the chest.
+        const d = this.rep.depth;
+        p.spine = [0, 0, 0];
+        p.chest = [0, 0, 0];
+        p.neck = [-0.1, 0, 0];
+        p.head = [-0.25, 0, 0];
+        p.armL = [-1.22 + d * 0.95, 0, -0.22 - d * 0.35];
+        p.armR = [-1.22 + d * 0.95, 0, 0.22 + d * 0.35];
+        p.foreL = [-d * 1.55, 0, 0];
+        p.foreR = [-d * 1.55, 0, 0];
+        p.handL = [1.2 - d * 0.2, 0, 0];
+        p.handR = [1.2 - d * 0.2, 0, 0];
+        p.thighL = [0, 0, -0.03];
+        p.thighR = [0, 0, 0.03];
+        p.shinL = [0, 0, 0];
+        p.shinR = [0, 0, 0];
+        p.footL = [-0.9, 0, 0];
+        p.footR = [-0.9, 0, 0];
+        p.__hip = [0, this.hipY, 0];
+        break;
+      }
+      case "bench": {
+        // On your back on the bench (the caller lays the root flat), feet planted either side,
+        // pressing a barbell from the chest to straight arms.
+        const d = this.rep.depth;
+        p.spine = [-0.06, 0, 0];
+        p.chest = [-0.1, 0, 0];
+        p.head = [0.12, 0, 0];
+        p.armL = [-1.57 + d * 0.95, 0, -0.2 - d * 0.75];
+        p.armR = [-1.57 + d * 0.95, 0, 0.2 + d * 0.75];
+        p.foreL = [-d * 1.25, 0, 0];
+        p.foreR = [-d * 1.25, 0, 0];
+        p.handL = [0.35, 0, 0];
+        p.handR = [0.35, 0, 0];
+        p.thighL = [0.55, 0.2, -0.32];
+        p.thighR = [0.55, -0.2, 0.32];
+        p.shinL = [1.45, 0, 0];
+        p.shinR = [1.45, 0, 0];
+        p.footL = [-0.45, 0, 0];
+        p.footR = [-0.45, 0, 0];
+        p.__hip = [0, this.hipY, 0];
+        break;
+      }
+      case "muscleup": {
+        // On the bar: dead hang → explosive pull (a little kip) → the chest rolls over the bar →
+        // press out to straight-arm support → controlled lower. The caller lifts the root.
+        const u = this.rep.u;
+        const k = (x: number, y: number) => THREE.MathUtils.smoothstep(u, x, y);
+        const pull = k(0.12, 0.38) * (1 - k(0.8, 0.98)), over = k(0.38, 0.5) * (1 - k(0.8, 0.98)), press = k(0.5, 0.66) * (1 - k(0.8, 0.98));
+        // Upper arms: overhead → elbows down → elbows behind (hands at the chest) → by the sides.
+        const ax = -2.95 + pull * 1.55 + over * 2.0 - press * 0.5;
+        const az = 0.22 + pull * 0.4 - over * 0.3 - press * 0.2;
+        p.armL = [ax, 0, -az];
+        p.armR = [ax, 0, az];
+        const fx = -pull * 1.9 + press * 1.85;
+        p.foreL = [fx, 0, 0];
+        p.foreR = [fx, 0, 0];
+        p.handL = [-0.3, 0, 0];
+        p.handR = [-0.3, 0, 0];
+        p.spine = [over * 0.32 - press * 0.22, 0, 0];
+        p.chest = [over * 0.2 - pull * 0.12, 0, 0];
+        p.head = [-0.25 + over * 0.3, 0, 0];
+        const kip = Math.sin(Math.min(1, pull + over * 0.5) * Math.PI) * 0.7;
+        p.thighL = [-0.15 - kip * 0.6 - press * 0.15, 0, -0.03];
+        p.thighR = [-0.15 - kip * 0.6 - press * 0.15, 0, 0.03];
+        p.shinL = [0.25 + kip * 0.9, 0, 0];
+        p.shinR = [0.25 + kip * 0.9, 0, 0];
+        p.footL = [0.5, 0, 0];
+        p.footR = [0.5, 0, 0];
+        p.__hip = [0, this.hipY, 0];
+        break;
+      }
+      case "squat": {
+        // Back squat: the bar across the upper back, hands just outside the shoulders; sit down
+        // between the heels to just below parallel, chest up, then drive up.
+        const d = this.rep.depth;
+        // (found by search: hands just outside the shoulders, at the base of the neck)
+        p.armL = [0.15, -1.6, -1.4];
+        p.armR = [0.15, 1.6, 1.4];
+        p.foreL = [-2.55, -0.9, 0];
+        p.foreR = [-2.55, 0.9, 0];
+        p.handL = [0.2, 0, 0];
+        p.handR = [0.2, 0, 0];
+        p.spine = [d * 0.42, 0, 0];
+        p.chest = [d * 0.05 - 0.08, 0, 0];
+        p.head = [-d * 0.35, 0, 0];
+        p.thighL = [-d * 1.7, 0.25 * d, -0.16 - d * 0.12];
+        p.thighR = [-d * 1.7, -0.25 * d, 0.16 + d * 0.12];
+        p.shinL = [d * 1.95, 0, 0];
+        p.shinR = [d * 1.95, 0, 0];
+        p.footL = [-d * 0.4, -0.15, 0];
+        p.footR = [-d * 0.4, 0.15, 0];
+        p.__hip = [0, this.hipY - d * 0.5, -d * 0.2];
+        break;
+      }
+      case "curl": {
+        // Alternating dumbbell curls: elbows pinned at the sides, palms up, squeeze at the top.
+        const u = this.rep.u;
+        const L = u < 0.5 ? 0.5 - 0.5 * Math.cos(u * 4 * Math.PI) : 0, R = u >= 0.5 ? 0.5 - 0.5 * Math.cos((u - 0.5) * 4 * Math.PI) : 0;
+        p.armL = [-0.08 - L * 0.12, 0, -0.1];
+        p.armR = [-0.08 - R * 0.12, 0, 0.1];
+        p.foreL = [-0.15 - L * 2.15, 0.9, 0];
+        p.foreR = [-0.15 - R * 2.15, -0.9, 0];
+        p.handL = [-L * 0.3, 0, 0];
+        p.handR = [-R * 0.3, 0, 0];
+        p.chest = [-0.05, 0, 0];
+        p.head = [0.05, 0, 0];
+        p.thighL = [-0.02, 0.12, -0.08];
+        p.thighR = [-0.02, -0.12, 0.08];
         break;
       }
       case "kick": {

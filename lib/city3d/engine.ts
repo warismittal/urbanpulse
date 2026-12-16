@@ -1186,8 +1186,11 @@ export class CityEngine {
         }
       }
     }
+    for (const f of this.afterRender) f(this.renderer.domElement);
   };
   private captures: ((c: HTMLCanvasElement) => void)[] = [];
+  /** Called with the canvas right after every frame is drawn (for filming clips). */
+  afterRender = new Set<(c: HTMLCanvasElement) => void>();
   /** Run `f` with the canvas just after the next frame is drawn (for screenshots / selfies). */
   capture(f: (c: HTMLCanvasElement) => void) {
     this.captures.push(f);

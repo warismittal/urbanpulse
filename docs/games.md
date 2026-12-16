@@ -97,13 +97,45 @@ overlay is open the city sets `engine.suspended` and stops updating and drawing.
 `Ride.togglePhone()` (**P**) puts a phone in your right hand (`Avatar.prop("phone")`) and sets
 `Avatar.arms = "phone"`. Apps: Phone (`startCall` / `endCall`, pose `call`), Messages (friends'
 chat via `Friends.say`), Camera (`setSelfie`, `snap` — a JPEG of the next frame via
-`CityEngine.capture`), Pulsegram (photos in `urbanpulse:photos`), PulseEats (`orderItem`), Games
+`CityEngine.capture`), Pulsegram (photos in `urbanpulse:photos`; clips — see below), PulseEats (`orderItem`), Games
 (`openOverlay`), Maps (`goTo`), Torch (`setTorch`, a spot light on the phone).
 
 ## Deliveries (`lib/city3d/delivery3d.ts`)
 
-`Deliveries` lives in `CityLife`. Six riders loop jobs: a route between two road nodes 250–1 100 m
-apart (`Traffic3D.route`), sampled every 4 m in the left lane; at the end they park, walk the box
-6 m to a door, and ride on. `order(item, emoji, to, done)` sends one to you: a rider from
-140–420 m away to the node nearest you, who parks and walks to `to()`; if the nearest road is more
-than 90 m away, a drone flies it in. Riders far from the camera aren't animated.
+`Deliveries` lives in `CityLife`. Four riders loop jobs: a route between two road nodes 250–1 100 m
+apart. On the road each rider **is traffic**: `Traffic3D.addGuest(from, to, spec, onArrive)` puts a
+scooter-sized vehicle (1.9 × 0.8 m, 40 km/h) in a free gap on the first road, and the traffic AI
+drives it like everyone else — left lane, Intelligent Driver Model car-following, red lights,
+give-way and junction conflicts, "don't block the box" — along its own route (boxed in for 12 s, it
+finds another way to the same place). Guests aren't drawn, counted, towed, rerouted to the map
+edge or taken over by the player; `Deliveries` sits the scooter and rider on the car's pose. At the
+end of the route `onArrive` fires: the rider pulls in to the kerb (on the left), walks the box 6 m
+to a door, and rides on. Held up (not by a red) for 40 s out of sight, a rider starts again
+elsewhere. `order(item, emoji, to, done)` sends one to you: a free rider from 140–420 m away to
+the junction nearest you, who parks and walks to `to()` (held up for a minute, they park where they
+are and walk); if the nearest road is more than 90 m away, a drone flies it in. Riders far from
+the camera aren't animated.
+
+## Clips and Reels (`lib/city3d/clips.ts`)
+
+`Ride.startClip()` / `stopClip()` drive `clipRecorder`: a hook on `CityEngine.afterRender` crops
+every drawn frame to 9:16 onto a 540 × 960 canvas, `canvas.captureStream(30)` plus the music
+(`getMusic().captureTrack()`, a `MediaStreamAudioDestinationNode` on the music's gain) feed a
+`MediaRecorder` (MP4/H.264 where supported, else WebM), 3 Mb/s, stopped at 15 s. The clip (blob,
+duration, a thumbnail from the 8th frame, caption, posted, likes, liked) goes to IndexedDB
+(`urbanpulse-clips`, newest 20 kept) via `clipStore`. The phone (`PhoneUI`) shows a REC pill while
+filming, a preview to caption / post / save / delete, the clips in the gallery, and Pulsegram's
+Feed and Reels tabs; the music ducks (`duck(…, "reels")`) while Reels play with sound.
+
+## Home gym workouts (`avatar3d.ts`, `home3d.ts`, `ride.ts`)
+
+`Workout` states — `pushup`, `bench`, `muscleup`, `squat`, `curl` — are repeating moves with a
+period each (`WORKOUT_PERIOD`); `Avatar.rep` gives the phase `u`, the `depth` (0 top → 1 bottom)
+and completed `reps` since `trigger()`. Poses were checked by rendering each phase; the squat's
+bar hold was found by a search over arm angles. `Home.actSpots` has a spot per exercise at the gym
+kit (`lie: "prone"` for push-ups, `true` for the bench, `prop: "barbell" | "dumbbells"`).
+`Ride.homeAction(workout)` puts you there (gym look on), and each frame `workoutStep` pitches the
+body for push-ups (a 23° → 5° plank pivoting on the toes), lifts it for muscle-ups
+(`Avatar.muscleLift(u)`, up to 1.27 m), places the barbell between the hands, and counts reps for
+the HUD (`workoutReps`, `WorkoutPanel`). Friends see lying and hanging moves as a flex.
+

@@ -2,6 +2,25 @@
 
 What changed in each update. Newest first.
 
+## Update 37 — Home gym workouts; Pulsegram clips and Reels
+
+**Work out at the home gym** — walk up to the kit and press **E**, or pick from the 🏠 Home panel:
+- **Push-ups** on the floor facing the mirror wall: a straight plank pivoting on the toes, elbows
+  bending back at ~45°, chest to the floor and up.
+- **Bench press** on the bench with a loaded barbell (25, 20 and 15 kg plates), feet planted.
+- **Muscle-ups** on the power rack's bar: dead hang → explosive pull with a little kip → chest over
+  the bar → press out to support → controlled lower.
+- **Back squats** with the bar on your traps, to just below parallel, in front of the mirror.
+- **Dumbbell curls**, alternating arms, a dumbbell in each hand.
+- A big rep counter, switch exercises from the bar under it, ✓ Done (or W/A/S/D) to stand up.
+  Waris changes into his gym look; friends online see you flexing.
+
+**Pulsegram clips and Reels** — Camera → 🎬 Clip films up to 15 s of the view or a selfie, with the
+music as the soundtrack (MP4 where the browser supports it). The phone shrinks to a ● REC pill so
+you can move in shot. Then caption and **Post**, **Save** to your device, or delete. Pulsegram has a
+🎬 Reels tab: your clips full-screen one after another — tap to pause, ♥ like, ⬇ save, 🗑 delete —
+and clips play in the feed and collect likes. Clips are kept on this device (the last 20).
+
 ## Update 36 — Music all session, no audio lag, a more sensual hook
 
 - **"Pulse" now plays through the whole session**, across pages: full on the loading screen, a

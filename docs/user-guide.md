@@ -105,6 +105,18 @@ a full-figure shot, then back to play. Choose an expression — natural, smile, 
 smoulder, pout, surprised — from the bar or with **0–7**, and move round with **←/→** (**↑/↓**
 to raise or lower the camera). **Esc** leaves. The wardrobe and the gym have real mirrors.
 
+### Working out at the home gym 💪
+
+Go upstairs to the gym (🗺️ Maps → Home gym, or the 🏠 Home panel → *Home gym*) and walk up to
+the kit — **E** starts the exercise you're next to — or pick one from the panel:
+
+- **Push-ups** on the floor facing the mirror wall, **Bench press** on the bench (with a loaded
+  barbell), **Muscle-ups** on the power rack's pull-up bar (dead hang → pull → over the bar →
+  press out), **Back squats** with the bar on your back in front of the mirror, and alternating
+  **Dumbbell curls**.
+- A rep counter shows how many you've done; switch exercise from the bar under it, **✓ Done**
+  (or W/A/S/D) to stand up. Waris changes into his gym look for it.
+
 ### Reading at the Grand Library 📖
 
 Go to → **Reading desks**. Walk up to a free chair at one of the radial desks until it says
@@ -137,6 +149,12 @@ Press **P** (or 📱 next to the emotes) to take your phone out; you look at it 
 - **Messages:** chat with friends who are online, or text Kabir.
 - **Camera:** 🤳 selfie (your face, with an expression bar) or 🏙️ the view; the shutter saves to
   your gallery. **Post** a photo to **Pulsegram** with a caption and watch the likes come in.
+- **🎬 Clips:** switch the Camera to *Clip* and press the red button to film up to 15 seconds of
+  what the camera sees, with the music as the soundtrack. The phone shrinks to a ● REC pill so you
+  can move, dance or work out in shot; **■ Stop** (or 15 s) and the clip opens: add a caption and
+  **Post** it, **Save** it to your device (MP4 where your browser supports it), or delete it.
+- **Pulsegram → 🎬 Reels:** your posted clips full-screen, one after another (▲ ▼) — tap to pause,
+  ♥ to like, ⬇ to save, 🗑 to delete. Clips appear in the feed too and collect likes.
 - **PulseEats:** order to wherever you're standing. A rider rides to the nearest road, parks and
   walks it to you (off the roads, a drone flies it in). You carry the box; tap *put it down &
   enjoy* (or 1–5).

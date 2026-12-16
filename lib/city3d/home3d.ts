@@ -88,7 +88,22 @@ export class Home {
   levels: Record<Level, THREE.Group> = { site: new THREE.Group(), L0: new THREE.Group(), L1: new THREE.Group(), roof: new THREE.Group() };
   residents: Resident[] = [];
   /** Things you can do at home: where to sit / stand / lie, and the pose. */
-  actSpots: Record<string, { x: number; y: number; z: number; yaw: number; state: AvatarState; lie?: boolean; stand: { x: number; z: number }; label: string }> = {};
+  actSpots: Record<
+    string,
+    {
+      x: number;
+      y: number;
+      z: number;
+      yaw: number;
+      state: AvatarState;
+      /** Lying on your back (true) / face down ("prone"). */
+      lie?: boolean | "prone";
+      /** Something in your hands for it. */
+      prop?: "barbell" | "dumbbells";
+      stand: { x: number; z: number };
+      label: string;
+    }
+  > = {};
   /** Set by the ride while you're in the shower (the water runs). */
   showering: { x: number; z: number } | null = null;
   feeds: Feed[] = [];
@@ -1167,6 +1182,13 @@ export class Home {
   private gymKit(gx0: number, CZ: number, FL1: number) {
     const L1: Level = "L1";
     const X = (a: number) => gx0 + a, Z = (b: number) => CZ + b, Y = (h: number) => FL1 + h;
+    // Your workouts (Ride.homeAction / E at the kit). x, y, z is where the figure's root goes:
+    // for push-ups that's your toes, on the bench a point a hip-height past your feet.
+    this.actSpots.pushup = { x: X(1.75), y: Y(0.03), z: Z(4.8), yaw: Math.PI / 2, state: "pushup", lie: "prone", stand: { x: X(2.3), z: Z(5.4) }, label: "Push-ups on the gym floor (facing the mirror wall)" };
+    this.actSpots.bench = { x: X(2.6), y: Y(0.62), z: Z(7.75), yaw: -Math.PI / 2, state: "bench", lie: true, prop: "barbell", stand: { x: X(4.0), z: Z(7.05) }, label: "Bench press" };
+    this.actSpots.muscleup = { x: X(5.35), y: Y(0.15), z: Z(9.55), yaw: 0, state: "muscleup", stand: { x: X(5.35), z: Z(8.35) }, label: "Muscle-ups on the rack's pull-up bar" };
+    this.actSpots.squat = { x: X(4.9), y: Y(0.02), z: Z(6.0), yaw: Math.PI, state: "squat", prop: "barbell", stand: { x: X(4.9), z: Z(6.0) }, label: "Back squats (watch your form in the mirror)" };
+    this.actSpots.curl = { x: X(1.9), y: Y(0.02), z: Z(6.9), yaw: Math.PI, state: "curl", prop: "dumbbells", stand: { x: X(1.9), z: Z(6.9) }, label: "Dumbbell curls" };
     const steel = "#3a3d42", chrome = "#c9ccd0", black = "#16171a", red = "#c3262d", yellow = "#f2c230";
     const cylX = (mat: "metal" | "dark" | "fabric", r: number, len: number, a: number, h: number, b: number, c: string, seg = 20) => this.add(L1, mat, tint(at(new THREE.CylinderGeometry(r, r, len, seg).rotateZ(Math.PI / 2), X(a), Y(h), Z(b)), c));
     const cylZ = (mat: "metal" | "dark" | "fabric", r: number, len: number, a: number, h: number, b: number, c: string, seg = 20) => this.add(L1, mat, tint(at(new THREE.CylinderGeometry(r, r, len, seg).rotateX(Math.PI / 2), X(a), Y(h), Z(b)), c));
