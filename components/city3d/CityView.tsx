@@ -7,6 +7,7 @@ import type { ScenarioDirector, SensorLayer } from "@/lib/city3d/layers3d";
 import type { CityLife } from "@/lib/city3d/world3d";
 import type { LiveOps } from "@/lib/city3d/live3d";
 import type { PaletteId } from "@/lib/city3d/config";
+import { IntroMusic } from "@/lib/city3d/intromusic";
 
 export interface CityHandles {
   engine: CityEngine;
@@ -49,6 +50,27 @@ export function CityView({
   const [handles, setHandles] = useState<CityHandles | null>(null);
   const [progress, setProgress] = useState({ p: 0, label: "Loading the city" });
   const [error, setError] = useState<string | null>(null);
+  // The opening hook while the city loads (starts on the first tap or key; fades after the fly-in).
+  const music = useRef<IntroMusic | null>(null);
+  const [musicState, setMusicState] = useState<"waiting" | "on" | "off">("waiting");
+  useEffect(() => {
+    const m = new IntroMusic();
+    music.current = m;
+    m.onChange = (playing) => setMusicState(playing ? "on" : "off");
+    if (IntroMusic.enabled) m.play();
+    else Promise.resolve().then(() => setMusicState("off"));
+    return () => {
+      m.onChange = null;
+      m.fadeOut(0.3);
+      music.current = null;
+    };
+  }, []);
+  useEffect(() => {
+    if (!handles) return;
+    // Let it play through the sweep in over the island, then fade.
+    const id = window.setTimeout(() => music.current?.fadeOut(4), 9000);
+    return () => window.clearTimeout(id);
+  }, [handles]);
   const clickRef = useRef(onCanvasClick);
   useEffect(() => {
     clickRef.current = onCanvasClick;
@@ -134,6 +156,19 @@ export function CityView({
                 <div className="h-full bg-primary transition-[width] duration-300" style={{ width: `${progress.p}%` }} />
               </div>
               <p className="mt-1.5 text-[11px] tabular-nums text-muted">{Math.round(progress.p)}%</p>
+              <button
+                type="button"
+                className="mt-2 rounded-full px-3 py-1 text-[11.5px] font-medium text-muted transition-colors hover:bg-black/5 hover:text-ink dark:hover:bg-white/10"
+                onClick={() => {
+                  const m = music.current;
+                  // (the first tap anywhere starts it — this tap included — so only toggle once it's playing or off)
+                  if (!m || musicState === "waiting") return;
+                  setMusicState(m.toggle() ? "waiting" : "off");
+                }}
+                aria-label="Intro music"
+              >
+                {musicState === "on" ? "🎵 Music on — tap to mute" : musicState === "off" ? "🔇 Music off — tap for music" : "🎵 Tap anywhere for music"}
+              </button>
             </div>
           </div>
         ) : null}

@@ -26,6 +26,9 @@ Every role can also open **Queries**.
 
 ## 2. The 3D city (`/`)
 
+- **Opening music:** while the city loads, "Pulse", UrbanPulse's own soulful stomp-and-clap
+  hook, plays (tap anywhere or press a key to start it; browsers need that first). It fades
+  out after the fly-in. The button on the loading card turns it off or back on.
 - **Look around:** drag to orbit, right-drag to pan, scroll or pinch to zoom.
 - **Panel tabs** switch layers: City, Live, Traffic, Emergency, CCTV, Air and Citizen.
 - **Time of day:** set sunrise, noon, sunset or night from the command palette.

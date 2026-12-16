@@ -2,6 +2,39 @@
 
 What changed in each update. Newest first.
 
+## Update 35 — "Pulse", an opening hook
+
+- An original piece plays on the loading screen: a slow, soulful stomp-and-clap groove (75 BPM,
+  D minor) with a warm electric piano, a hummed choir, deep bass and a sung hook — two bars of intro,
+  eight of groove, a breakdown and a build, then it loops seamlessly.
+- It's synthesised live in the browser (no audio file to download) and starts on your first tap or
+  key (browsers don't allow sound before that), or at once if your browser already allows it.
+- It plays through the fly-in over the island and fades out about 9 seconds after the city is ready.
+- The button on the loading card turns it off (remembered on this device) or back on.
+
+## Update 34 — Riders follow traffic rules; no driving or riding through things
+
+**Delivery riders are proper traffic now.** Each PulseEats scooter is a vehicle in the traffic
+simulation: it keeps to the left lane, stops at red lights, gives way at junctions, keeps a safe
+distance from the vehicle in front (and slows, follows or waits rather than riding through it), and
+finds another way round a blocked junction. At the end of a job the rider pulls in to the kerb on
+the left and walks to the door from the pavement side. Your orders work the same way: the rider
+rides through traffic to the junction nearest you and walks the rest (if traffic holds them up for
+a minute, they park where they are and walk). You can't hijack a delivery scooter.
+
+**Your car, bike and horse no longer pass through buildings or vehicles.**
+- The whole vehicle is checked — front corners, both sides and the tail — not just the nose, so
+  the sides and back can't swing into a building when you turn or reverse.
+- Movement is checked in small steps (≤ 0.4 m), so at speed you can't skip through a thin wall,
+  a pillar or a car.
+- Traffic vehicles (cars, buses, scooters, emergency units) are solid: your car's body is tested
+  against theirs as rectangles, so side-swipes and corners count too, not only head-on.
+- On horseback the same: the horse's whole body is tested against walls, rails and vehicles every
+  step; it stops instead of edging into a wall (the old "slow creep" is gone), and the turn is only
+  allowed if the horse still fits. Jumps still clear low obstacles.
+- If you start touching something (spawned against a wall), you can ease out slowly but never
+  drive further in.
+
 ## Update 33.1 — Natural light indoors at night
 
 - Waris Palace at night no longer looks over-lit and washed out. When you're inside with the lights
