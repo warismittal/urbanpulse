@@ -903,9 +903,9 @@ export function sculptHead(o: HeroOpts, h: number): Part {
             e([0, 0.11, -0.012], [0.07, 0.094, 0.095]),
             e([0, 0.128, 0.03], [0.062, 0.05, 0.062]),
             e([0, 0.082, 0.04], [0.064, 0.042, 0.054]),
-            ...mirror((s) => e([s * 0.038, 0.062, 0.056], [0.022, 0.022, 0.028])), // soft round cheeks
-            e([0, 0.028, 0.043], [0.046, 0.032, 0.049]),
-            e([0, 0.002, 0.04], [0.034, 0.022, 0.044]), // a slim jaw
+            ...mirror((s) => e([s * 0.036, 0.064, 0.057], [0.02, 0.021, 0.027])), // soft round cheeks
+            e([0, 0.028, 0.044], [0.042, 0.032, 0.048]),
+            e([0, 0.002, 0.041], [0.031, 0.022, 0.043]), // a slim jaw
             e([0, -0.008, 0.06], [0.02, 0.014, 0.022]), // small round chin
             ...mirror((s) => k([s * 0.047, 0.116, 0.07], [s * 0.012, 0.12, 0.086], 0.0085, 0.0085)), // soft brow
             k([0, -0.09, -0.02], [0, 0.02, -0.015], 0.036, 0.036), // neck stub
@@ -1192,15 +1192,19 @@ export function sculptHead(o: HeroOpts, h: number): Part {
         // A soft, natural hairline: short fine hairs at the edge growing into the full length,
         // and the scalp showing through a little there (no hard cut, no speckled halo).
         const t = sm(0, 0.016, -hairline.d(x, y, z));
-        fur[v] *= 0.25 + 0.75 * t;
+        // (At the edge the strands are very short, so none hang over the skin as specks.)
+        fur[v] *= 0.08 + 0.92 * t * t;
         const k = 0.45 + 0.55 * t, sk = P.skin.c;
         c = [sk[0] * 0.75 + (c[0] - sk[0] * 0.75) * k, sk[1] * 0.75 + (c[1] - sk[1] * 0.75) * k, sk[2] * 0.75 + (c[2] - sk[2] * 0.75) * k];
       }
     } else if (kind === "beard") {
       // Stubble: dark hair over skin, so it reads as a shadow along the jaw.
-      c = o.stubble ? [P.skin.c[0] * 0.42 + P.beard.c[0] * 0.58, P.skin.c[1] * 0.42 + P.beard.c[1] * 0.58, P.skin.c[2] * 0.42 + P.beard.c[2] * 0.58] : P.beard.c;
+      // (Under a portrait: mostly skin with a light shadow, fading out towards its edge, so the
+      // stubble beyond the art is a soft, even shade — not a dark, dirty band.)
+      const bw = o.portrait ? 0.22 * sm(0, 0.006, -beardMask.d(x, y, z)) : o.stubble ? 0.58 : 1;
+      c = [P.skin.c[0] * (1 - bw) + P.beard.c[0] * bw, P.skin.c[1] * (1 - bw) + P.beard.c[1] * bw, P.skin.c[2] * (1 - bw) + P.beard.c[2] * bw];
       s = P.beard.s;
-      fur[v] = o.stubble ? 0.0035 : 0.0068;
+      fur[v] = o.portrait ? 0.0025 * (0.3 + 0.7 * sm(0, 0.006, -beardMask.d(x, y, z))) : o.stubble ? 0.0035 : 0.0068;
       furKind[v] = 2;
     } else {
       const sk = P.skin.c;

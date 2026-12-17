@@ -1359,7 +1359,7 @@ export class Ride {
         ...(hShoes.look as Partial<AvatarLook>),
         ...HER,
         // Her face from the ranger concept art: its skin tone, no fringe over the painted brows.
-        ...(p.herFace !== "sculpt" ? { portrait: "/faces/her-face.png", skin: "#af7a6d" } : {}),
+        ...(p.herFace !== "sculpt" ? { portrait: "/faces/her-face.png", skin: "#b77b66" } : {}),
         earrings: p.herEarrings ?? "hoops",
         bangs: p.herFace !== "sculpt" ? false : p.herBangs !== false,
         bindi: !!p.bindi,

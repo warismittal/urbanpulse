@@ -1119,7 +1119,7 @@ export class Avatar {
       }
       const long = L.hairStyle === "long" || L.hairStyle === "ponytail" || L.hairStyle === "waves";
       const o: FurOpts = kind === 1 ? L.hairStyle === "curly" ? { shells: 14, density: 1500, gravity: 0.1, thickness: 0.42, curl: 0.9 } : { shells: 18, density: long ? 1100 : 950, gravity: long ? 0.35 : 0.1, thickness: 0.3, curl: long ? 0.04 : 0.08, streak: 0.07 } : L.portrait
-            ? { shells: 5, density: 2600, gravity: 0.05, thickness: 0.14, curl: 0.25 } // fine, sparse stubble over the art's skin
+            ? { shells: 4, density: 2600, gravity: 0.05, thickness: 0.11, curl: 0.25 } // fine, sparse stubble over the art's skin
             : { shells: 10, density: 2100, gravity: 0.25, thickness: 0.38, curl: 0.3 };
       const shells = furShells(g, o);
       // The shells share the face's expression shapes: give every instance its weights now
@@ -1378,7 +1378,9 @@ export class Avatar {
           stem.position.set(0, -0.015, 0.006);
           stem.rotation.x = 0.35;
           bud.add(head, stem);
-          bud.position.set(sd * 0.095, 0.067, 0.002);
+          // In the ear itself: the bud in the bowl, the stem down by the lobe; a little smaller.
+          bud.position.set(sd * 0.081, 0.079, 0.006);
+          bud.scale.setScalar(0.8);
           o.add(bud);
         }
         this.headMesh?.add(o);

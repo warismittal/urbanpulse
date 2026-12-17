@@ -2,6 +2,20 @@
 
 What changed in each update. Newest first.
 
+## Update 46 — Her face: clear skin and a warm tone
+
+No scars or marks on her face any more (filled in from the skin around them), smooth, even skin
+with the features kept crisp, and a cleaner forehead up to the hairline. Her tone is a warm,
+light-medium one (face and body match), the art's one-sided shading is flattened further so the
+face blends into the head with no visible edge, and her lower face is a touch slimmer.
+
+## Update 45 — Jaw and ear touch-ups
+
+His stubble beyond the face art is now a soft, even shade that fades out at its edge (shorter,
+finer strands) instead of a dark, patchy band along the jaw; the hair at its edge is very short, so
+no specks fall on the skin by the ear; and the earbuds sit in his ears (a little smaller) instead of
+floating outside the hair.
+
 ## Update 44 — Even foreheads, his face rebuilt and a lean jawline, smoother bodies, hair that moves as one, matte clothes
 
 - **Waris's face, rebuilt like hers:** his head is now built to the art at true scale (a long
