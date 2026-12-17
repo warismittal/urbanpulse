@@ -726,7 +726,7 @@ export class Avatar {
     if (!sculpt) add("neck", sph(0.045, 10, 8), L.skin, SKIN, 0, 0.03, 0.04, 0.8, 0.6, 0.5); // throat
 
     /* A chain necklace resting on the collarbones and chest (his heavier, hers fine with a little star). */
-    if (L.chain && this.j.chest) {
+    if (L.chain && this.j.chest && !sculpt) {
       const fem = L.body === "female";
       const col = L.chain === "gold" ? "#d8b24a" : "#d3d6da";
       // His: a curb chain of interlocking links lying on the chest (closer links read as a chain, not beads).
@@ -1013,6 +1013,7 @@ export class Avatar {
     // Strand hair: her long waves to the waist (with face-framing lengths), his medium-length
     // waves to the collar — real strands, skinned to the same skeleton.
     const W = bindTransforms(defs);
+    if (L.chain) this.chain(L, H.body.pos, W.chest.t, mat);
     if (L.hairStyle === "waves" || (L.hairStyle === "flow" && L.body !== "female")) {
       const hg = buildWaves({
         length: L.hairStyle === "flow" ? "collar" : "waist",
@@ -1100,7 +1101,7 @@ export class Avatar {
         g.morphTargetsRelative = true;
       }
       const long = L.hairStyle === "long" || L.hairStyle === "ponytail" || L.hairStyle === "waves";
-      const o: FurOpts = kind === 1 ? { shells: 14, density: long ? 1900 : 1500, gravity: long ? 0.35 : 0.1, thickness: long ? 0.36 : 0.42, curl: L.hairStyle === "curly" ? 0.9 : long ? 0.04 : 0.1 } : L.portrait
+      const o: FurOpts = kind === 1 ? L.hairStyle === "curly" ? { shells: 14, density: 1500, gravity: 0.1, thickness: 0.42, curl: 0.9 } : { shells: 18, density: long ? 1100 : 950, gravity: long ? 0.35 : 0.1, thickness: 0.3, curl: long ? 0.04 : 0.08, streak: 0.07 } : L.portrait
             ? { shells: 5, density: 2600, gravity: 0.05, thickness: 0.14, curl: 0.25 } // fine, sparse stubble over the art's skin
             : { shells: 10, density: 2100, gravity: 0.25, thickness: 0.38, curl: 0.3 };
       const shells = furShells(g, o);
@@ -1116,6 +1117,70 @@ export class Avatar {
     }
   }
 
+  /**
+   * The chain: separate interlocking links running right round the neck — over the traps at the
+   * back, along the sides of the neck, down onto the chest at the front — each one laid on the
+   * body's surface (found from the sculpted body), so it neither floats nor sinks in.
+   */
+  private chain(L: AvatarLook, body: Float32Array, chest: readonly number[], mat: THREE.Material) {
+    const fem = L.body === "female";
+    const N = fem ? 110 : 150, link = fem ? 0.0021 : 0.003, tube = fem ? 0.0006 : 0.00105;
+    const yb = fem ? 0.312 : 0.322, yf = fem ? 0.235 : 0.222;
+    // Body points near the neck ring, in the chest's space.
+    const pts: number[] = [];
+    for (let i = 0; i < body.length; i += 3) {
+      const x = body[i] - chest[0], y = body[i + 1] - chest[1], z = body[i + 2] - chest[2];
+      if (y > yf - 0.03 && y < yb + 0.03 && Math.hypot(x, z) < 0.16) pts.push(x, y, z);
+    }
+    const zc = -0.004;
+    const ring: THREE.Vector3[] = [];
+    for (let k = 0; k < N; k++) {
+      const t = (k / N) * Math.PI * 2, c = Math.cos(t);
+      const y = yb - (yb - yf) * Math.max(0, c) ** 1.7;
+      const dx = Math.sin(t), dz = c;
+      // The outermost surface along this direction at this height (a thin slice), plus the link.
+      let r = 0.05;
+      for (let i = 0; i < pts.length; i += 3) {
+        if (Math.abs(pts[i + 1] - y) > 0.006) continue;
+        const px = pts[i], pz = pts[i + 2] - zc, pr = Math.hypot(px, pz);
+        if (pr < 1e-4 || (px * dx + pz * dz) / pr < 0.9986) continue; // within ~3°
+        if (pr > r && pr < 0.15) r = pr;
+      }
+      ring.push(new THREE.Vector3(dx * (r + tube * 2.2), y, zc + dz * (r + tube * 2.2)));
+    }
+    // Smooth the path so the chain drapes in an even curve.
+    for (let it = 0; it < 3; it++) {
+      const sm = ring.map((p, k) => p.clone().add(ring[(k + 1) % N]).add(ring[(k + N - 1) % N]).multiplyScalar(1 / 3));
+      ring.forEach((p, k) => p.lerp(sm[k], 0.6));
+    }
+    const col = L.chain === "gold" ? "#d8b24a" : "#d3d6da";
+    const links: THREE.BufferGeometry[] = [];
+    const m = new THREE.Matrix4(), T = new THREE.Vector3(), Nn = new THREE.Vector3(), B = new THREE.Vector3();
+    for (let k = 0; k < N; k++) {
+      const p = ring[k];
+      T.subVectors(ring[(k + 1) % N], ring[(k + N - 1) % N]).normalize();
+      Nn.set(p.x, 0, p.z - zc).normalize();
+      B.crossVectors(T, Nn).normalize();
+      Nn.crossVectors(B, T);
+      // Alternate links lie flat and on edge, so each one threads through the next.
+      const g = new THREE.TorusGeometry(link, tube, 6, 12);
+      g.scale(1.55, 1, 1);
+      if (k % 2) m.makeBasis(T, Nn, B);
+      else m.makeBasis(T, B, Nn);
+      m.setPosition(p);
+      g.applyMatrix4(m);
+      links.push(paint(g, col, STEEL));
+    }
+    if (fem) {
+      const g = new THREE.OctahedronGeometry(0.007);
+      g.scale(1, 1.2, 0.5);
+      g.translate(ring[0].x, ring[0].y - 0.011, ring[0].z + 0.002);
+      links.push(paint(g, col, STEEL));
+    }
+    const mesh = new THREE.Mesh(mergeSurf(links), mat);
+    mesh.castShadow = true;
+    this.j.chest.add(mesh);
+  }
   /** Portrait face: where the art goes on the head (skin facing forward), and the art itself. */
   private faceU: { uFaceOn: { value: number }; uLids: { value: THREE.Vector2 }; uSweat: { value: number }; uFace: { value: THREE.Texture } } | null = null;
   private portrait(url: string, g: THREE.BufferGeometry, h: Part, mat: THREE.Material) {
@@ -1224,7 +1289,7 @@ export class Avatar {
   /** What the arms are doing over a walk or idle: "carry", "call" or "phone" (null = free). */
   arms: AvatarState | null = null;
 
-  private props: Partial<Record<"phone" | "book" | "box", THREE.Object3D>> = {};
+  private props: Partial<Record<"phone" | "book" | "box" | "bottle" | "earbuds", THREE.Object3D>> = {};
   private torch: THREE.SpotLight | null = null;
   /** The phone's screen (its colour follows the app you have open). */
   phoneScreen: THREE.MeshBasicMaterial | null = null;
@@ -1232,7 +1297,7 @@ export class Avatar {
    * Hold a prop: your phone (right hand), an open book (both hands, in front), a delivery box
    * (both hands). Pass null to put it away. Several can be shown at once (a phone and a box).
    */
-  prop(kind: "phone" | "book" | "box", on: boolean) {
+  prop(kind: "phone" | "book" | "box" | "bottle" | "earbuds", on: boolean) {
     let o = this.props[kind];
     if (!on) {
       if (o) o.visible = false;
@@ -1271,6 +1336,33 @@ export class Avatar {
         o.position.set(0, 0.06, 0.26);
         o.rotation.set(-0.85, 0, 0);
         this.j.chest?.add(o);
+      } else if (kind === "bottle") {
+        // A gym shaker: frosted body with measuring lines, a black screw lid and flip cap.
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.034, 0.17, 20), new THREE.MeshStandardMaterial({ color: "#dfe6ea", roughness: 0.35, metalness: 0, transparent: true, opacity: 0.82 }));
+        const drink = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.031, 0.1, 16), new THREE.MeshStandardMaterial({ color: "#7a4a2a", roughness: 0.6 }));
+        drink.position.y = -0.03;
+        const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.03, 20), new THREE.MeshStandardMaterial({ color: "#16171b", roughness: 0.5 }));
+        lid.position.y = 0.1;
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.012, 0.026), new THREE.MeshStandardMaterial({ color: "#c3262d", roughness: 0.5 }));
+        cap.position.set(0, 0.12, 0.008);
+        o.add(body, drink, lid, cap);
+        // Held loosely in the left hand, hanging by the side.
+        o.position.set(0, -0.08, 0.02);
+        this.j.handL?.add(o);
+      } else if (kind === "earbuds") {
+        // White earbuds, one in each ear (stem pointing down).
+        const m = new THREE.MeshStandardMaterial({ color: "#f4f4f2", roughness: 0.25 });
+        for (const sd of [-1, 1]) {
+          const bud = new THREE.Group();
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.009, 12, 8), m);
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.003, 0.026, 8), m);
+          stem.position.set(0, -0.015, 0.006);
+          stem.rotation.x = 0.35;
+          bud.add(head, stem);
+          bud.position.set(sd * 0.081, 0.07, -0.004);
+          o.add(bud);
+        }
+        this.headMesh?.add(o);
       } else {
         // A delivery box (a pizza box on top of a paper bag).
         const bx = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.05, 0.34), new THREE.MeshStandardMaterial({ color: "#d9b27a", roughness: 0.9 }));

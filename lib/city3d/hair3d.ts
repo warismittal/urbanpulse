@@ -64,6 +64,8 @@ class Ribbons {
   N: number[] = [];
   C: number[] = [];
   A: number[] = [];
+  /** Across the ribbon, −1 → 1 (the shader splits each ribbon into separate fibres). */
+  X: number[] = [];
   SI: number[] = [];
   SW: number[] = [];
   I: number[] = [];
@@ -92,6 +94,7 @@ class Ribbons {
         this.N.push(f[0], f[1], f[2]);
         this.C.push(r, g, b);
         this.A.push(t);
+        this.X.push(s);
         this.SI.push(wt[0], wt[2], 0, 0);
         this.SW.push(wt[1], wt[3], 0, 0);
       }
@@ -108,6 +111,7 @@ class Ribbons {
     g.setAttribute("normal", new THREE.Float32BufferAttribute(this.N, 3));
     g.setAttribute("color", new THREE.Float32BufferAttribute(this.C, 3));
     g.setAttribute("aStr", new THREE.Float32BufferAttribute(this.A, 1));
+    g.setAttribute("aAcross", new THREE.Float32BufferAttribute(this.X, 1));
     g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(this.SI, 4));
     g.setAttribute("skinWeight", new THREE.Float32BufferAttribute(this.SW, 4));
     g.setIndex(this.I);
@@ -137,7 +141,7 @@ function boneWeights(o: { head: V3; neckY: number; chestY: number; spineY: numbe
 
 export function buildWaves(o: WavesOpts) {
   const collar = o.length === "collar";
-  const N = o.count ?? (collar ? 420 : 680), SEG = collar ? 9 : 16;
+  const N = o.count ?? (collar ? 700 : 1000), SEG = collar ? 9 : 16;
   const back = surfaceOf(o.body, "back"), front = surfaceOf(o.body, "front");
   const base = new THREE.Color(o.color), tip = new THREE.Color(o.tips ?? o.color);
   // The scalp the hair grows from (head space): a little outside the sculpted cap.
@@ -247,7 +251,8 @@ export function wavesMaterial() {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uHair = U;
     sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute float aStr;\nuniform vec4 uHair;\nvarying float vStr;")
+      .replace("#include <common>", "#include <common>\nattribute float aStr;\nattribute float aAcross;\nuniform vec4 uHair;\nvarying float vStr;\nvarying float vAcross;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvAcross = aAcross;")
       .replace(
         "#include <skinning_vertex>",
         `#include <skinning_vertex>
@@ -260,14 +265,27 @@ export function wavesMaterial() {
 }`,
       );
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying float vStr;")
+      .replace("#include <common>", "#include <common>\nvarying float vStr;\nvarying float vAcross;\nfloat hh(float p) { return fract(sin(p * 127.1) * 43758.5453); }")
+      .replace(
+        "#include <clipping_planes_fragment>",
+        `#include <clipping_planes_fragment>
+// Each ribbon is a lock of separate fibres: thin strands with gaps between them, thinning and
+// fraying towards the tips (some strands end early), so it never reads as a flat card.
+float fibres = 9.0;
+float u = (vAcross * 0.5 + 0.5) * fibres;
+float id = floor(u);
+float seedS = hh(id + vColor.r * 311.0 + vColor.g * 97.0);
+float ends = 0.55 + 0.45 * seedS;
+float w = mix(0.62, 0.22, smoothstep(0.0, ends, vStr));
+if (vStr > ends || abs(fract(u) - 0.5) > w * 0.5) discard;`,
+      )
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
-diffuseColor.rgb *= 0.78 + 0.22 * smoothstep(0.0, 0.12, vStr);`,
+diffuseColor.rgb *= (0.78 + 0.22 * smoothstep(0.0, 0.12, vStr)) * (0.8 + 0.4 * seedS);`,
       );
   };
-  m.customProgramCacheKey = () => "urbanpulse-waves";
+  m.customProgramCacheKey = () => "urbanpulse-waves-2";
   return m;
 }
 

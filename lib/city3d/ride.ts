@@ -1421,6 +1421,11 @@ export class Ride {
       a.headVisible = this.view !== "cockpit";
       old.root.removeFromParent();
     }
+    // Carry the gym kit over to the new figure.
+    if (this.kitOn) {
+      a.prop("earbuds", true);
+      a.prop("bottle", !(this.homeSeat && isWorkout(this.homeSeat.state)));
+    }
   }
 
   /** Your car: model, paint, wheels, trim and wing (kept between visits). */
@@ -2565,6 +2570,8 @@ export class Ride {
     if (where === "home") this.frontView();
     this.zone = "";
     this.hud.status = at.label;
+    this.gymKit(where === "gym");
+    if (where === "gym") this.hud.status = "🏋️ Home gym — gym kit on, shaker in hand, earbuds in. Walk up to a station and press E (push-ups, bench, muscle-ups, squats, curls).";
     this.onChange?.();
   }
 
@@ -2824,8 +2831,14 @@ export class Ride {
       if (this.pick.body !== "female" && this.pick.top !== "gym") this.wear({ top: "gym" });
       const a = this.ensureAvatar();
       a.trigger(kind);
+      this.endSet();
       this.reps = -1;
       this.gymProp(sp.prop ?? null);
+      this.gymKit(true);
+      this.avatar?.prop("bottle", false); // both hands on the weights
+      this.session ??= { start: performance.now(), kcal: 0, sets: [] };
+      this.setStart = performance.now();
+      this.setKind = kind;
     }
     // Camera: close, a little above, looking at you.
     this.camYaw = sp.yaw;
@@ -2839,6 +2852,10 @@ export class Ride {
   private leaveSeat() {
     if (!this.homeSeat) return;
     const k = this.homeSeat.kind;
+    if (isWorkout(k)) {
+      this.endSet();
+      if (this.kitOn) this.avatar?.prop("bottle", true); // shaker back in hand between sets
+    }
     this.homeSeat = null;
     if (this.overlay && this.overlayFrom === "seat") {
       this.overlay = null;
@@ -2920,12 +2937,46 @@ export class Ride {
   }
 
   /** Each frame of a set: move the body with the rep, carry the bar, count the reps. */
+  /* Gym session: kit, sets, time, an energy estimate. */
+  private kitOn = false;
+  private session: { start: number; kcal: number; sets: { kind: Workout; reps: number }[] } | null = null;
+  private setStart = 0;
+  private setKind: Workout | null = null;
+  /** Gym kit for the trip to the gym: the gym look, a shaker in hand, earbuds in. */
+  private gymKit(on: boolean) {
+    this.kitOn = on;
+    if (on && this.pick.body !== "female" && this.pick.top !== "gym") this.wear({ top: "gym" });
+    const a = this.avatar;
+    a?.prop("bottle", on);
+    a?.prop("earbuds", on);
+    if (!on) this.session = null;
+  }
+  private endSet() {
+    if (this.session && this.setKind && this.reps > 0) this.session.sets.push({ kind: this.setKind, reps: this.reps });
+    this.setKind = null;
+  }
+  /** For the workout panel: this set's time, the session's sets, total time, kcal (estimate), sweat and pump. */
+  get gymStats() {
+    const now = performance.now();
+    const s = this.session;
+    return {
+      setSec: this.setKind ? (now - this.setStart) / 1000 : 0,
+      sessionSec: s ? (now - s.start) / 1000 : 0,
+      sets: s?.sets.length ?? 0,
+      totalReps: (s?.sets.reduce((n, x) => n + x.reps, 0) ?? 0) + Math.max(0, this.setKind ? this.reps : 0),
+      kcal: s?.kcal ?? 0,
+      sweat: this.sweatV,
+      pump: Math.max(...this.pumpV),
+    };
+  }
   /** Sweat builds over a workout (glossy skin, beads) and dries off slowly after. */
   private sweatV = 0;
   /** The pump: worked muscles fill up over a set, and the rep's squeeze shows on top. */
   private pumpV = [0, 0, 0, 0];
   private bodyHeat(a: Avatar, dt: number, kind: Workout | null) {
     this.sweatV = kind ? Math.min(1, this.sweatV + dt * 0.014) : Math.max(0, this.sweatV - dt * 0.004);
+    // Rough energy use per second of each lift (a 75 kg man; an estimate, not a tracker).
+    if (kind && this.session) this.session.kcal += dt * ({ pushup: 0.13, bench: 0.1, muscleup: 0.17, squat: 0.15, curl: 0.07 } as Record<Workout, number>)[kind];
     a.sweat = this.sweatV;
     // Which groups each lift works: arms, chest, shoulders/back, legs.
     const T: Record<Workout, number[]> = { pushup: [0.6, 1, 0.5, 0], bench: [0.6, 1, 0.5, 0], muscleup: [1, 0.5, 1, 0], squat: [0.1, 0, 0.35, 1], curl: [1, 0, 0.2, 0] };

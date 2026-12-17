@@ -2,6 +2,20 @@
 
 What changed in each update. Newest first.
 
+## Update 39 — Cleaner forehead, real hair strands, chain round the neck, gym kit
+
+- **Forehead:** the loose painted hairs on his forehead are gone, and the face art now runs up to
+  the hairline (no blurry band); the hairline itself is softer.
+- **Hair:** the shell hair now grows long separate fibres that flow back and down (each strand
+  its own shade) instead of a speckled mop; his collar-length waves are hundreds more locks, each
+  split into fine fibres that fray towards the tips — no flat cards from behind.
+- **Chest and abs:** the pecs sit a little lower and the six-pack higher, closing the gap.
+- **Chain:** 150 interlocking links right round the neck — over the traps at the back, along the
+  sides of the neck, down onto the chest — each laid on the body's surface (no floating/sinking).
+- **Going to the gym:** Maps → Home gym puts the gym kit on — gym look, a shaker in his hand,
+  earbuds in. The shaker goes down while you lift and comes back between sets. The workout panel
+  now shows the set timer, session time, sets and total reps, ≈ kcal, and Pump and Sweat meters.
+
 ## Update 38 — Waris's portrait face, sweat and the gym pump, a sharper build
 
 **His face from the reference art** — Waris now wears the face from his warrior portraits: the

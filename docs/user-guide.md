@@ -116,6 +116,8 @@ the kit — **E** starts the exercise you're next to — or pick one from the pa
   **Dumbbell curls**.
 - A rep counter shows how many you've done; switch exercise from the bar under it, **✓ Done**
   (or W/A/S/D) to stand up. Waris changes into his gym look for it.
+- Going there from Maps → *Home gym* puts the **gym kit** on: gym look, shaker in hand, earbuds
+  in. The panel shows the set timer, session time, sets, total reps, ≈ kcal, pump and sweat.
 - Train for a while and he starts to **sweat** (a wet sheen and beads, drying slowly after), and
   the muscles the lift works **pump up** — more with each rep's squeeze, veins coming up on the arms.
 

@@ -577,11 +577,39 @@ const WORKOUTS = [
 /** While you work out: the rep count, other exercises, done. */
 function WorkoutPanel({ ride }: { ride: Ride }) {
   const doing = ride.doing;
+  // Tick twice a second for the timers and meters.
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick((n) => n + 1), 500);
+    return () => clearInterval(t);
+  }, []);
+  const g = ride.gymStats;
+  const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
+  const bar = (label: string, v: number, color: string) => (
+    <div className="flex items-center gap-1.5">
+      <span className="w-12 text-right text-[10px] uppercase tracking-wide text-white/60">{label}</span>
+      <div className="h-1.5 w-20 overflow-hidden rounded-full bg-white/15">
+        <div className="h-full rounded-full" style={{ width: `${Math.round(v * 100)}%`, background: color }} />
+      </div>
+    </div>
+  );
   return (
     <div className="pointer-events-auto absolute left-1/2 top-20 z-20 flex -translate-x-1/2 flex-col items-center gap-2">
-      <div className="rounded-2xl bg-black/60 px-5 py-2 text-center text-white backdrop-blur">
-        <div className="font-mono text-[40px] font-black leading-none">{ride.workoutReps}</div>
-        <div className="text-[11px] uppercase tracking-[0.2em] text-white/70">reps</div>
+      <div className="flex items-center gap-4 rounded-2xl bg-black/60 px-5 py-2 text-white backdrop-blur">
+        <div className="text-center">
+          <div className="font-mono text-[40px] font-black leading-none">{ride.workoutReps}</div>
+          <div className="text-[11px] uppercase tracking-[0.2em] text-white/70">reps</div>
+        </div>
+        <div className="flex flex-col gap-0.5 text-[11px] text-white/80">
+          <div>
+            ⏱ set <span className="font-mono font-semibold text-white">{mmss(g.setSec)}</span> · session <span className="font-mono">{mmss(g.sessionSec)}</span>
+          </div>
+          <div>
+            🔁 {g.sets} set{g.sets === 1 ? "" : "s"} done · {g.totalReps} reps · 🔥 ≈{Math.round(g.kcal)} kcal
+          </div>
+          {bar("Pump", g.pump, "#e0574f")}
+          {bar("Sweat", g.sweat, "#5fb3e6")}
+        </div>
       </div>
       <div className="flex gap-1.5 rounded-2xl bg-black/50 p-1.5 backdrop-blur">
         {WORKOUTS.map(([k, e, label]) => (

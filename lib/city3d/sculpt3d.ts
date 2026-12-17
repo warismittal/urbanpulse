@@ -548,12 +548,12 @@ export function sculptHero(joints: Record<string, JointDef>, o: HeroOpts, res = 
     // His chest: broad pecs with a clear lower edge.
     // Bare, they're fuller and squarer, with a sharp lower edge (the references: heavy, rounded pecs).
     // (The references: heavy, rounded pecs with a hard lower line, full at the outer edge.)
-    for (const s of [-1, 1]) defs.push(E("chest", [s * 0.063, 0.162, bare || o.muscle ? 0.065 : 0.058], bare || o.muscle ? [0.09, 0.068, 0.066] : [0.082, 0.062, 0.058], "chest", "torso"));
-    if (bare || o.muscle) for (const s of [-1, 1]) defs.push(E("chest", [s * 0.075, 0.138, 0.078], [0.062, 0.038, 0.05], "chest", "torso")); // the full lower pec
+    for (const s of [-1, 1]) defs.push(E("chest", [s * 0.063, 0.15, bare || o.muscle ? 0.065 : 0.058], bare || o.muscle ? [0.09, 0.068, 0.066] : [0.082, 0.062, 0.058], "chest", "torso"));
+    if (bare || o.muscle) for (const s of [-1, 1]) defs.push(E("chest", [s * 0.075, 0.126, 0.078], [0.062, 0.038, 0.05], "chest", "torso")); // the full lower pec
     if (bare) {
       // A six-pack in three rows, the lowest a touch smaller; obliques and the V at the hips;
       // serratus along the ribs; traps sloping into the neck; collarbones.
-      for (const [y, rx, ry] of [[0.205, 0.022, 0.028], [0.14, 0.023, 0.03], [0.075, 0.022, 0.03], [0.012, 0.02, 0.024]])
+      for (const [y, rx, ry] of [[0.219, 0.022, 0.028], [0.154, 0.023, 0.03], [0.089, 0.022, 0.03], [0.026, 0.02, 0.024]])
         for (const x of [-0.026, 0.026]) defs.push(E("spine", [x, y, 0.1 - (y < 0.03 ? 0.004 : 0)], [rx * 1.08, ry, 0.0125], y > 0.15 ? [["spine", 0.6], ["chest", 0.4]] : "spine", "torso"));
       for (const s of [-1, 1]) {
         defs.push(E("spine", [s * 0.1, 0.06, 0.06], [0.034, 0.09, 0.04], "spine", "torso")); // obliques
@@ -589,9 +589,9 @@ export function sculptHero(joints: Record<string, JointDef>, o: HeroOpts, res = 
   if (bare && !fem) {
     trunk = new Sub(trunk, new Cone(pt("spine", [0, -0.02, 0.122]), pt("spine", [0, 0.25, 0.118]), 0.0028, 0.0028), 0.007); // linea alba
     // The tendinous lines between the rows of the six-pack (deep cut, like the references).
-    for (const y of [0.173, 0.108, 0.044]) trunk = new Sub(trunk, new Cone(pt("spine", [-0.05, y - 0.004, 0.116]), pt("spine", [0.05, y + 0.004, 0.116]), 0.0026, 0.0026), 0.006);
+    for (const y of [0.187, 0.122, 0.058]) trunk = new Sub(trunk, new Cone(pt("spine", [-0.05, y - 0.004, 0.116]), pt("spine", [0.05, y + 0.004, 0.116]), 0.0026, 0.0026), 0.006);
 
-    trunk = new Sub(trunk, new Cone(pt("chest", [-0.02, 0.118, 0.118]), pt("chest", [0.02, 0.118, 0.118]), 0.003, 0.003), 0.006); // the line under the pecs, mid-chest
+    trunk = new Sub(trunk, new Cone(pt("chest", [-0.02, 0.106, 0.118]), pt("chest", [0.02, 0.106, 0.118]), 0.003, 0.003), 0.006); // the line under the pecs, mid-chest
   }
   if (fem && dress) trunk = new Sub(trunk, new Ell(pt("chest", [0, 0.118, 0.13]), [0.01, 0.028, 0.018], inv("chest")), 0.012); // the soft valley between
   // His open shirt is thin cotton, so the build shows through.
@@ -850,7 +850,7 @@ function paintBody(S: Surface, prims: Prim[], o: HeroOpts, W: Record<string, Mat
     if (tag === "belt" && bare) shade = 0.8;
     if (key === "skin" && bare) {
       // A little darker in the areolae and where muscles meet.
-      for (const q of [-1, 1]) if (Math.hypot(x - q * 0.07, y - (chestY + 0.155), z > 0.05 ? 0 : 1) < 0.011) shade = 0.72;
+      for (const q of [-1, 1]) if (Math.hypot(x - q * 0.07, y - (chestY + 0.143), z > 0.05 ? 0 : 1) < 0.011) shade = 0.72;
     }
     // Baked occlusion: creases, armpits, under the pecs, where cloth meets skin get a soft,
     // warm shadow (skin darkens towards a deeper, redder brown rather than grey).
@@ -869,7 +869,7 @@ function paintBody(S: Surface, prims: Prim[], o: HeroOpts, W: Record<string, Mat
       const dx = x - hx, yc = y - chestY;
       if (!o.female && o.chestHair && z - hz > 0.02 && tag !== "sleeve") {
         // Over the pecs and sternum, thinning out to the sides; a line down the stomach to the navel and below.
-        const chest = Math.exp(-((dx / 0.085) ** 2) - (((yc - 0.16) / 0.075) ** 2)) * 1.1 + Math.exp(-((dx / 0.035) ** 2) - (((yc - 0.13) / 0.12) ** 2)) * 0.7;
+        const chest = Math.exp(-((dx / 0.085) ** 2) - (((yc - 0.148) / 0.075) ** 2)) * 1.1 + Math.exp(-((dx / 0.035) ** 2) - (((yc - 0.13) / 0.12) ** 2)) * 0.7;
         const trail = y < chestY + 0.06 && y > hipsY - 0.02 ? Math.exp(-((dx / (0.014 + Math.max(0, hipsY + 0.12 - y) * 0.06)) ** 2)) * 0.85 : 0;
         feat[v * 4] = Math.min(1, Math.max(chest, trail));
       }
@@ -1016,7 +1016,7 @@ export function sculptHead(o: HeroOpts, h: number): Part {
     ? new Fn((x, y, z) => {
         // Only the face is kept clear; at the back and sides the hair falls freely.
         const front = sm(-0.005, 0.045, z) * (1 - sm(0.058, 0.082, Math.abs(x)));
-        const line = -0.4 + (0.4 + 0.142 - 0.5 * Math.min(Math.abs(x), 0.055) + 0.45 * Math.max(z, 0)) * front;
+        const line = -0.4 + (0.4 + (o.portrait ? 0.134 : 0.142) - 0.5 * Math.min(Math.abs(x), 0.055) + 0.45 * Math.max(z, 0)) * front;
         return line - y;
       })
     : new Fn((x, y, z) => {
@@ -1146,6 +1146,14 @@ export function sculptHead(o: HeroOpts, h: number): Part {
       s = P.hair.s;
       fur[v] = kind === "brow" ? (fem ? 0.004 : 0.0055) : o.curly ? 0.017 : o.wavy ? 0.015 : o.swept ? 0.016 : o.long ? 0.011 : 0.013;
       furKind[v] = 1;
+      if (kind === "hair") {
+        // A soft, natural hairline: short fine hairs at the edge growing into the full length,
+        // and the scalp showing through a little there (no hard cut, no speckled halo).
+        const t = sm(0, 0.016, -hairline.d(x, y, z));
+        fur[v] *= 0.25 + 0.75 * t;
+        const k = 0.45 + 0.55 * t, sk = P.skin.c;
+        c = [sk[0] * 0.75 + (c[0] - sk[0] * 0.75) * k, sk[1] * 0.75 + (c[1] - sk[1] * 0.75) * k, sk[2] * 0.75 + (c[2] - sk[2] * 0.75) * k];
+      }
     } else if (kind === "beard") {
       // Stubble: dark hair over skin, so it reads as a shadow along the jaw.
       c = o.stubble ? [P.skin.c[0] * 0.42 + P.beard.c[0] * 0.58, P.skin.c[1] * 0.42 + P.beard.c[1] * 0.58, P.skin.c[2] * 0.42 + P.beard.c[2] * 0.58] : P.beard.c;
