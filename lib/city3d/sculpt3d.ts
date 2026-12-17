@@ -688,7 +688,8 @@ export function sculptHero(joints: Record<string, JointDef>, o: HeroOpts, res = 
       ],
       0.026,
     );
-    body = new Union([body, new Bumpy(arm, dress ? 0.002 : cloth, gym || dress ? 0 : 0.002, [14, 60, 14], s * 7)], 0.026);
+    // (A wider blend where the arm meets the shoulder and armpit: one smooth body, no seam.)
+    body = new Union([body, new Bumpy(arm, dress ? 0.002 : cloth, gym || dress ? 0 : 0.002, [14, 60, 14], s * 7)], 0.036);
     body = new Union([body, new Bumpy(leg, wideLeg ? 0.004 : dress ? 0.001 : 0.008, wideLeg ? 0.0025 : dress ? 0 : 0.0012, wideLeg ? [40, 6, 40] : [14, 45, 14], s * 11, 1)], 0.045);
   }
 
@@ -894,36 +895,53 @@ export function sculptHead(o: HeroOpts, h: number): Part {
   const skull = new Union(
     [
       // Hers: a smooth oval — soft brow, high rounded cheeks, a gently tapered jaw and a small rounded chin.
-      ...(o.portrait && !fem
+      ...(o.portrait && fem
         ? [
-            // A portrait: one smooth, lean face (the art brings its own features and shading) —
-            // a long oval, gently defined cheekbones, a clean jawline into a firm chin.
+            // Her portrait head, built to the art's own proportions (measured from it): a soft,
+            // round oval — full cheeks, a smooth jaw into a small round chin — so the painted face
+            // sits on matching 3D form (nose, lips, cheeks, chin where the art has them).
+            e([0, 0.11, -0.012], [0.07, 0.094, 0.095]),
+            e([0, 0.128, 0.03], [0.062, 0.05, 0.062]),
+            e([0, 0.082, 0.04], [0.064, 0.042, 0.054]),
+            ...mirror((s) => e([s * 0.038, 0.062, 0.056], [0.022, 0.022, 0.028])), // soft round cheeks
+            e([0, 0.028, 0.043], [0.046, 0.032, 0.049]),
+            e([0, 0.002, 0.04], [0.034, 0.022, 0.044]), // a slim jaw
+            e([0, -0.008, 0.06], [0.02, 0.014, 0.022]), // small round chin
+            ...mirror((s) => k([s * 0.047, 0.116, 0.07], [s * 0.012, 0.12, 0.086], 0.0085, 0.0085)), // soft brow
+            k([0, -0.09, -0.02], [0, 0.02, -0.015], 0.036, 0.036), // neck stub
+          ]
+        : o.portrait && !fem
+        ? [
+            // His portrait head, built to the art's own proportions (measured from it at true
+            // scale): a long, lean face, a long straight nose, the mouth and a strong chin low,
+            // and a defined, angular jawline — the ramus down from the ear to a clear jaw angle,
+            // then the jaw's edge running forward to the chin.
             e([0, 0.108, -0.014], [0.076, 0.094, 0.1]),
             e([0, 0.126, 0.03], [0.065, 0.052, 0.062]),
-            e([0, 0.072, 0.044], [0.055, 0.058, 0.058]),
-            e([0, 0.03, 0.04], [0.045, 0.046, 0.058]),
-            e([0, -0.014, 0.06], [0.025, 0.022, 0.025]), // chin
-            ...mirror((s) => k([s * 0.054, 0.045, -0.004], [s * 0.018, -0.014, 0.056], 0.013, 0.012)), // jawline
-            ...mirror((s) => e([s * 0.05, 0.087, 0.058], [0.02, 0.014, 0.022])), // cheekbones
+            e([0, 0.07, 0.044], [0.056, 0.05, 0.058]),
+            e([0, 0.024, 0.043], [0.039, 0.04, 0.053]),
+            e([0, -0.013, 0.061], [0.022, 0.017, 0.023]), // a strong chin
+            ...mirror((s) => k([s * 0.056, 0.055, -0.012], [s * 0.05, 0.016, 0.004], 0.008, 0.009)), // ramus
+            ...mirror((s) => k([s * 0.05, 0.016, 0.004], [s * 0.016, -0.022, 0.055], 0.009, 0.0085)), // jaw edge: lean and defined
+            ...mirror((s) => e([s * 0.05, 0.08, 0.058], [0.02, 0.014, 0.022])), // cheekbones
             ...mirror((s) => k([s * 0.05, 0.114, 0.072], [s * 0.012, 0.119, 0.09], 0.01, 0.0095)), // brow
-            k([0, -0.075, -0.014], [0, 0.02, -0.01], 0.045, 0.045), // neck stub
+            k([0, -0.085, -0.014], [0, 0.0, -0.01], 0.045, 0.045), // neck stub
           ]
         : fem
         ? [
-            // Hers: a soft heart-shaped face — rounded forehead, full apple cheeks set high under
-            // the eyes, a short lower face tapering to a small rounded chin. Eyes sit in the face.
-            e([0, 0.11, -0.012], [0.073, 0.094, 0.096]),
-            e([0, 0.124, 0.032], [0.064, 0.05, 0.06]),
-            e([0, 0.098, 0.04], [0.058, 0.034, 0.048]),
-            e([0, 0.068, 0.04], [0.048, 0.05, 0.055]),
-            e([0, 0.04, 0.034], [0.036, 0.04, 0.051]),
-            e([0, 0.014, 0.056], [0.0155, 0.0145, 0.017]), // a small, softly pointed chin
-            ...mirror((s) => e([s * 0.039, 0.079, 0.07], [0.02, 0.017, 0.02])), // apple cheeks
-            ...mirror((s) => e([s * 0.053, 0.092, 0.05], [0.019, 0.017, 0.026])), // high cheekbones
-            ...mirror((s) => k([s * 0.042, 0.064, 0.012], [s * 0.014, 0.022, 0.046], 0.009, 0.008)), // a clean jawline
-            ...mirror((s) => k([s * 0.048, 0.117, 0.072], [s * 0.012, 0.121, 0.088], 0.0085, 0.0085)), // soft brow
+            // Hers: a model's face — a slim oval with high, defined cheekbones and no puffiness
+            // under the eyes, a clean V-line jaw into a small, softly rounded chin.
+            e([0, 0.11, -0.012], [0.069, 0.094, 0.095]),
+            e([0, 0.124, 0.031], [0.058, 0.05, 0.059]),
+            e([0, 0.092, 0.047], [0.047, 0.033, 0.05]), // under the eyes: smooth, narrow
+            e([0, 0.066, 0.042], [0.039, 0.038, 0.052]),
+            e([0, 0.036, 0.043], [0.03, 0.03, 0.049]), // the lower face tapers
+            e([0, 0.013, 0.058], [0.0165, 0.0145, 0.0175]), // a small, softly rounded chin
+            ...mirror((s) => e([s * 0.046, 0.086, 0.056], [0.016, 0.011, 0.02])), // high cheekbones
+            ...mirror((s) => k([s * 0.047, 0.07, 0.0], [s * 0.011, 0.012, 0.054], 0.0085, 0.007)), // V-line jaw
+            ...mirror((s) => k([s * 0.047, 0.113, 0.072], [s * 0.012, 0.117, 0.088], 0.0085, 0.0085)), // soft brow
             k([0, -0.075, -0.022], [0, 0.03, -0.016], 0.035, 0.035), // neck stub (a natural neck, not a stalk)
-            ...mirror((s) => e([s * 0.036, 0.098, 0.084], [0.017, 0.015, 0.012])), // eye beds (the eyes sit in them)
+            ...mirror((s) => e([s * 0.036, 0.098, 0.082], [0.016, 0.012, 0.01])), // eye beds
           ]
         : [
             e([0, 0.108, -0.014], [0.077, 0.094, 0.1]),
@@ -942,17 +960,36 @@ export function sculptHead(o: HeroOpts, h: number): Part {
             k([0, -0.075, -0.012], [0, 0.03, -0.004], 0.05, 0.054), // neck stub
           ]),
     ],
-    fem ? 0.017 : o.portrait ? 0.026 : 0.022,
+    o.portrait ? 0.026 : fem ? 0.021 : 0.022,
   );
-  const nose = fem
+  const nose = fem && o.portrait
     ? new Union(
         [
-          k([0, 0.106, 0.09], [0, 0.076, 0.104], 0.0033, 0.0048),
+          k([0, 0.104, 0.086], [0, 0.068, 0.1], 0.0045, 0.0062), // a straight bridge
+          e([0, 0.062, 0.101], [0.0085, 0.0075, 0.0075]), // a soft, rounded tip
+          ...mirror((s) => e([s * 0.0115, 0.058, 0.093], [0.0068, 0.0058, 0.0065])), // the wings
+        ],
+        0.006,
+      )
+    : o.portrait
+    ? new Union(
+        [
+          // His (from the art): a long, straight nose with a firm tip, low on the face.
+          k([0, 0.105, 0.09], [0, 0.052, 0.111], 0.0038, 0.006),
+          e([0, 0.047, 0.11], [0.0085, 0.0085, 0.009]),
+          ...mirror((s) => e([s * 0.0105, 0.041, 0.1], [0.0068, 0.006, 0.0072])),
+        ],
+        0.008,
+      )
+    : fem
+    ? new Union(
+        [
+          k([0, 0.108, 0.091], [0, 0.076, 0.104], 0.0031, 0.0044), // a slim, straight bridge
           e([0, 0.0718, 0.1032], [0.0068, 0.0066, 0.0074]), // a small, neat tip
           e([0, 0.0745, 0.1048], [0.0042, 0.0042, 0.004]), // tip highlight point, a touch upturned
-          ...mirror((s) => e([s * 0.0082, 0.0668, 0.0975], [0.0058, 0.005, 0.0058])),
+          ...mirror((s) => e([s * 0.0072, 0.0672, 0.0975], [0.005, 0.0046, 0.0054])), // narrow wings
         ],
-        0.007,
+        0.006,
       )
     : new Union(
         [
@@ -963,18 +1000,21 @@ export function sculptHead(o: HeroOpts, h: number): Part {
         ],
         0.008,
       );
-  const lips = fem
+  const lips = fem && o.portrait
+    ? // (Under a portrait: soft, low lips — the art brings their shape and colour.)
+      new Union([e([0, 0.0325, 0.091], [0.025, 0.0055, 0.0065]), e([0, 0.0215, 0.0885], [0.021, 0.007, 0.0072])], 0.004)
+    : fem
     ? new Union(
         [
           // Full lips: a defined cupid's bow over two soft upper lobes, a fuller lower lip.
-          ...mirror((s) => e([s * 0.0062, 0.0462, 0.0856], [0.0094, 0.005, 0.0066])),
-          e([0, 0.0368, 0.085], [0.0128, 0.006, 0.007]),
-          ...mirror((s) => e([s * 0.0124, 0.0412, 0.0815], [0.0044, 0.0028, 0.0036])), // corners
+          ...mirror((s) => e([s * 0.0066, 0.0464, 0.0884], [0.0098, 0.0049, 0.0061])),
+          e([0, 0.0366, 0.0877], [0.0135, 0.0062, 0.0067]),
+          ...mirror((s) => e([s * 0.0132, 0.0412, 0.084], [0.0042, 0.0027, 0.0034])), // corners
         ],
         0.004,
       )
     : o.portrait
-      ? new Union([e([0, 0.0385, 0.0955], [0.019, 0.0055, 0.0075]), e([0, 0.027, 0.0945], [0.0172, 0.0064, 0.0078])], 0.004)
+      ? new Union([e([0, 0.024, 0.097], [0.021, 0.0055, 0.0075]), e([0, 0.012, 0.095], [0.018, 0.0065, 0.0078])], 0.004)
       : new Union([e([0, 0.0385, 0.0985], [0.0195, 0.0058, 0.0088]), e([0, 0.027, 0.0975], [0.0178, 0.0068, 0.009])], 0.004);
   // Ears: rim, a hollow bowl and a lobe (hers smaller and finer).
   const ears = mirror((s) => {
@@ -987,23 +1027,23 @@ export function sculptHead(o: HeroOpts, h: number): Part {
   for (const s of [-1, 1]) {
     if (o.portrait) {
       // Just the soft hollow the eyes sit in, so the painted eyes catch a little shadow.
-      face = new Sub(face, e([s * 0.036, 0.099, 0.108], [0.016, 0.009, 0.006]), 0.008);
+      face = new Sub(face, e([s * 0.036, 0.099, fem ? 0.094 : 0.108], [0.016, 0.009, 0.006]), 0.008);
       continue;
     }
-    face = new Sub(face, fem ? e([s * 0.036, 0.099, 0.097], [0.0145, 0.0105, 0.01]) : e([s * 0.036, 0.1, 0.1], [0.0165, 0.012, 0.012]), fem ? 0.006 : 0.007);
+    face = new Sub(face, fem ? e([s * 0.036, 0.0985, 0.094], [0.0138, 0.0078, 0.0085]) : e([s * 0.036, 0.1, 0.1], [0.0165, 0.012, 0.012]), fem ? 0.006 : 0.007);
     if (!fem) face = new Sub(face, e([s * 0.0085, 0.0505, 0.111], [0.0042, 0.003, 0.0055]), 0.002);
   }
-  face = fem ? new Sub(face, new Union(mirror((s) => k([0, 0.0416, 0.0962], [s * 0.0138, 0.0436, 0.094], 0.0007, 0.0007)), 0.001), 0.0018) /* a soft, slight smile */ : new Sub(face, k([-0.0215, 0.0305, 0.108], [0.0215, 0.0305, 0.108], 0.0011, 0.0011), 0.0025);
+  face = o.portrait ? face : fem ? new Sub(face, new Union(mirror((s) => k([0, 0.0416, 0.0962], [s * 0.0138, 0.0436, 0.094], 0.0007, 0.0007)), 0.001), 0.0018) /* a soft, slight smile */ : new Sub(face, k([-0.0215, 0.0305, 0.108], [0.0215, 0.0305, 0.108], 0.0011, 0.0011), 0.0025);
   // Philtrum (the groove above the lip) and, for her, the notch of the cupid's bow.
   face = new Sub(face, k([0, fem ? 0.062 : 0.054, fem ? 0.0975 : 0.11], [0, fem ? 0.0505 : 0.044, fem ? 0.0965 : 0.108], 0.0022, 0.0026), 0.003);
   // Eyelids: a thin skin shell round each eyeball with an almond-shaped opening.
   const lids = mirror((s) => {
-    const c: V3 = [s * 0.036, 0.098, fem ? 0.088 : 0.094];
+    const c: V3 = [s * 0.036, 0.098, fem ? 0.085 : 0.094];
     // Solid lids just bigger than the eyeball; the opening is carved down into the eyeball,
     // so only the lid margins show round the eye.
     return new Sub(e([c[0], c[1] + 0.0004, c[2] - 0.001], [0.0152, 0.0146, 0.0142]), e([c[0] + s * 0.001, c[1] - 0.0006, c[2] + 0.0145], [0.0118, 0.0049, 0.0125]), 0.002);
   });
-  if (!o.portrait) face = new Union([face, ...lids], 0.01);
+  if (!o.portrait) face = new Union([face, ...lids], fem ? 0.005 : 0.01);
   const skin = face;
 
   // Hair: a shell above the hairline, swept up (quiff) or a mop of tight curls; or hers —
@@ -1015,8 +1055,9 @@ export function sculptHead(o: HeroOpts, h: number): Part {
   const hairline = o.long || o.wavy
     ? new Fn((x, y, z) => {
         // Only the face is kept clear; at the back and sides the hair falls freely.
-        const front = sm(-0.005, 0.045, z) * (1 - sm(0.058, 0.082, Math.abs(x)));
-        const line = -0.4 + (0.4 + (o.portrait ? 0.134 : 0.142) - 0.5 * Math.min(Math.abs(x), 0.055) + 0.45 * Math.max(z, 0)) * front;
+        // (Hers comes a little lower and closer round the face, framing it.)
+        const front = sm(-0.005, 0.045, z) * (1 - sm(fem ? 0.052 : 0.058, 0.082, Math.abs(x)));
+        const line = -0.4 + (0.4 + (o.portrait ? 0.134 : fem ? 0.131 : 0.142) - 0.5 * Math.min(Math.abs(x), 0.055) + 0.45 * Math.max(z, 0)) * front;
         return line - y;
       })
     : new Fn((x, y, z) => {
@@ -1107,7 +1148,8 @@ export function sculptHead(o: HeroOpts, h: number): Part {
   const hair = new Bumpy(hairF, 0, o.curly ? 0.0065 : o.wavy ? 0.0045 : o.swept ? 0.003 : o.long ? 0.0018 : 0.0022, o.curly ? [95, 95, 95] : o.wavy ? [70, 40, 70] : o.swept ? [120, 40, 35] : o.long ? [170, 16, 170] : [60, 22, 150], 1.7);
   // Beard: a short, full beard following the jaw, a moustache, sideburns.
   const beardMask = new Fn((x, y, z) => {
-    const line = o.stubble ? 0.094 - 0.46 * Math.max(z, 0) : 0.09 - 0.5 * Math.max(z, 0); // a clean, low cheek line
+    // (Under a portrait the stubble keeps to the jaw and chin, where the art has it — no dark cheeks.)
+    const line = o.portrait ? 0.05 - 0.38 * Math.max(z, 0) : o.stubble ? 0.094 - 0.46 * Math.max(z, 0) : 0.09 - 0.5 * Math.max(z, 0); // a clean, low cheek line
     const bottom = -0.046 + 0.42 * Math.max(0, 0.06 - z);
     return Math.max(y - line, -0.006 - z, bottom - y);
   });
@@ -1116,11 +1158,11 @@ export function sculptHead(o: HeroOpts, h: number): Part {
     // Full beard, or a close, even stubble that follows the jaw.
     // The full beard is thick and groomed: dense on the chin and jaw, a clean cheek line.
     beard = new Inter(new Bumpy(skull, o.stubble ? 0.0017 : 0.0036, o.stubble ? 0.0005 : 0.0009, [220, 220, 220], 5.3, 1), beardMask, 0.008);
-    beard = new Sub(beard, e([0, 0.031, 0.1], [0.025, 0.0145, 0.02]), 0.004);
+    beard = new Sub(beard, e([0, o.portrait ? 0.018 : 0.031, 0.1], [0.025, 0.0145, 0.02]), 0.004);
     beard = new Union([beard, ...mirror((s) => k([s * 0.072, 0.11, 0.008], [s * 0.07, 0.07, 0.022], 0.0075, 0.009))], 0.006);
   }
   const brows = fem
-    ? new Bumpy(new Union(mirror((s) => new Union([k([s * 0.015, 0.1222, 0.0955], [s * 0.037, 0.1268, 0.093], 0.0019, 0.0018), k([s * 0.037, 0.1268, 0.093], [s * 0.055, 0.1215, 0.082], 0.0018, 0.001)], 0.002)), 0.002), 0, 0.0005, [400, 400, 400], 0, 1)
+    ? new Bumpy(new Union(mirror((s) => new Union([k([s * 0.014, 0.1165, 0.0985], [s * 0.037, 0.121, 0.0965], 0.0031, 0.0028), k([s * 0.037, 0.121, 0.0965], [s * 0.054, 0.1165, 0.0855], 0.0028, 0.0012)], 0.002)), 0.002), 0, 0.0005, [400, 400, 400], 0, 1)
     : // His: thick, straight, low over the eyes, with a slight lift at the arch.
       new Bumpy(new Union(mirror((s) => new Union([k([s * 0.016, 0.1205, 0.1005], [s * 0.038, 0.1225, 0.0975], 0.0054, 0.0048), k([s * 0.038, 0.1225, 0.0975], [s * 0.056, 0.1185, 0.086], 0.0048, 0.003)], 0.002)), 0.002), 0, 0.0009, [400, 400, 400], 0, 1);
   const parts: [Field, string][] = o.portrait ? [[skin, "skin"], [hair, "hair"], ...(beard ? [[beard, "beard"] as [Field, string]] : [])] : [[skin, "skin"], [hair, "hair"], [brows, "brow"], ...(beard ? [[beard, "beard"] as [Field, string]] : [])];
@@ -1129,7 +1171,7 @@ export function sculptHead(o: HeroOpts, h: number): Part {
   const n = S.pos.length / 3;
   const col = new Float32Array(n * 3), surf = new Float32Array(n * 3), fur = new Float32Array(n), furKind = new Uint8Array(n);
   const P = o.pal;
-  const cheekR = mirror((s) => (fem ? e([s * 0.042, 0.076, 0.075], [0.024, 0.018, 0.03]) : e([s * 0.05, 0.058, 0.075], [0.03, 0.025, 0.03])));
+  const cheekR = mirror((s) => (fem ? e([s * 0.045, 0.082, 0.07], [0.012, 0.008, 0.01]) : e([s * 0.05, 0.058, 0.075], [0.03, 0.025, 0.03])));
   for (let v = 0; v < n; v++) {
     const x = S.pos[v * 3], y = S.pos[v * 3 + 1], z = S.pos[v * 3 + 2];
     let best = Infinity, kind = "skin";
@@ -1163,18 +1205,18 @@ export function sculptHead(o: HeroOpts, h: number): Part {
     } else {
       const sk = P.skin.c;
       // Living skin: warmer cheeks, nose and ears, lips, a touch darker round the eyes and in creases.
-      const lip = Math.max(0, 1 - Math.max(0, lips.d(x, y, z)) / 0.0025);
+      const lip = o.portrait ? 0 : Math.max(0, 1 - Math.max(0, lips.d(x, y, z)) / (fem ? 0.0034 : 0.0025));
       const blush = Math.max(...cheekR.map((f) => Math.max(0, 1 - Math.max(0, f.d(x, y, z)) / 0.02))) * 0.6 + Math.max(0, 1 - Math.max(0, nose.d(x, y, z) - 0.0) / 0.006) * 0.35 + (Math.abs(x) > 0.07 && y > 0.05 && y < 0.125 && z < 0.015 ? 0.35 : 0);
       const ao = Math.max(0, Math.min(1, (skull.d(x, y, z) + 0.004) / -0.006)) * 0.25;
       const eye = Math.max(...[-1, 1].map((q) => Math.max(0, 1 - Math.hypot(x - q * 0.036, (y - 0.1) * 1.3, z - 0.095) / 0.03))) * 0.06;
-      c = fem ? [sk[0] * (1 + blush * 0.15), sk[1] * (1 - blush * 0.075), sk[2] * (1 - blush * 0.035)] : [sk[0] * (1 + blush * 0.1), sk[1] * (1 - blush * 0.04), sk[2] * (1 - blush * 0.03)];
+      c = fem ? [sk[0] * (1 + blush * 0.08), sk[1] * (1 - blush * 0.035), sk[2] * (1 - blush * 0.015)] : [sk[0] * (1 + blush * 0.1), sk[1] * (1 - blush * 0.04), sk[2] * (1 - blush * 0.03)];
       const dk = 1 - ao - eye;
       c = [c[0] * dk, c[1] * dk, c[2] * dk];
       c = [c[0] + (P.lips.c[0] - c[0]) * lip, c[1] + (P.lips.c[1] - c[1]) * lip, c[2] + (P.lips.c[2] - c[2]) * lip];
       s = lip > 0.5 ? P.lips.s : P.skin.s;
       // A beauty mark (hers, above the lip) or a small mole on his cheek.
       const mole = fem ? Math.hypot(x + 0.021, y - 0.061) : Math.hypot(x + 0.047, y - 0.066);
-      if (z > 0.05 && mole < (fem ? 0.0019 : 0.0022) && !o.portrait) c = [0.12, 0.065, 0.045];
+      if (z > 0.05 && mole < 0.0022 && !o.portrait && !fem) c = [0.12, 0.065, 0.045];
     }
     col.set(c, v * 3);
     surf.set(s, v * 3);
@@ -1189,13 +1231,14 @@ export function sculptHead(o: HeroOpts, h: number): Part {
  * smile, a big grin (cheeks up, eyes narrowing), brows up, brows drawn down (a smoulder),
  * a one-sided smirk and a pout. Used as morph targets on the head and its hair/brow/beard shells.
  */
-export function faceMorphs(pos: Float32Array, fem: boolean): Record<string, Float32Array> {
+export function faceMorphs(pos: Float32Array, fem: boolean, portrait = false): Record<string, Float32Array> {
   const n = pos.length / 3;
   const shapes = ["smile", "grin", "browUp", "browDown", "smirk", "pout"] as const;
   const out: Record<string, Float32Array> = {};
   for (const k of shapes) out[k] = new Float32Array(n * 3);
-  const corner = fem ? [0.0136, 0.0415, 0.092] : [0.0205, 0.0305, 0.104];
-  const lipC = fem ? [0, 0.041, 0.09] : [0, 0.033, 0.102];
+  // (Her portrait face has the art's wider, lower mouth.)
+  const corner = fem && portrait ? [0.027, 0.0277, 0.088] : fem ? [0.0136, 0.0415, 0.092] : portrait ? [0.023, 0.018, 0.096] : [0.0205, 0.0305, 0.104];
+  const lipC = fem && portrait ? [0, 0.028, 0.094] : fem ? [0, 0.041, 0.09] : portrait ? [0, 0.018, 0.1] : [0, 0.033, 0.102];
   const g = (x: number, y: number, z: number, c: number[], s: number) => Math.exp(-((x - c[0]) ** 2 + (y - c[1]) ** 2 + (z - c[2]) ** 2) / (s * s));
   for (let v = 0; v < n; v++) {
     const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2];

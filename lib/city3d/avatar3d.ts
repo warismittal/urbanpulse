@@ -156,11 +156,12 @@ type Pose = Record<string, [number, number, number]>;
 export type Surf = [rough: number, metal: number, cloth: number];
 const SKIN: Surf = [0.5, 0, -1];
 const HAIR: Surf = [0.62, 0, 0.55];
-const NYLON: Surf = [0.4, 0, 0.45];
+// (Fabrics are matte, like real cloth — no plastic sheen.)
+const NYLON: Surf = [0.62, 0, 0.5];
 const RIB: Surf = [0.92, 0, 0.9];
 const COTTON: Surf = [0.94, 0, 0.6];
 const DENIM: Surf = [0.9, 0, 1];
-const LEATHER: Surf = [0.42, 0, 0.15];
+const LEATHER: Surf = [0.52, 0, 0.15];
 const RUBBER: Surf = [0.82, 0, 0.25];
 const STEEL: Surf = [0.22, 1, 0];
 const LENS: Surf = [0.06, 0.7, 0];
@@ -168,7 +169,7 @@ const FLEECE: Surf = [0.96, 0, 0.8];
 const KNIT: Surf = [0.97, 0, 0.85];
 const EYEBALL: Surf = [0.08, 0, 0];
 const FRAME: Surf = [0.3, 0.5, 0];
-const SATIN_S: Surf = [0.38, 0, 0.35];
+const SATIN_S: Surf = [0.48, 0, 0.35];
 /** Facial expressions (morph shapes plus the eyelids and a little head language). */
 export type Expression = "neutral" | "soft" | "smile" | "grin" | "smoulder" | "wink" | "smirk" | "pout" | "surprised";
 const EXPR_SHAPES = ["smile", "grin", "browUp", "browDown", "smirk", "pout"] as const;
@@ -382,6 +383,15 @@ if (vSurf.z < 0.0 && uSweat > 0.0) roughnessFactor = mix(roughnessFactor, 0.32, 
       .replace(
         "#include <normal_fragment_maps>",
         `#include <normal_fragment_maps>
+if (vSurf.z > 0.05) {
+  // Cloth: a fine woven relief (threads catch the light), so fabric reads as fabric.
+  float wv = (sin(vLoc.x * 1500.0) * sin(vLoc.y * 1500.0) * 0.5 + n3(vLoc * 260.0) * 0.5) * 0.00012 * vSurf.z;
+  vec3 cx = dFdx(-vViewPosition), cy = dFdy(-vViewPosition);
+  vec2 cd = vec2(dFdx(wv), dFdy(wv));
+  vec3 c1 = cross(cy, normal), c2 = cross(normal, cx);
+  float cdet = dot(cx, c1) * faceDirection;
+  normal = normalize(abs(cdet) * normal - sign(cdet) * (cd.x * c1 + cd.y * c2));
+}
 if (vSurf.z < 0.0 && uSweat > 0.02) {
   // Beads stand up off the skin: bump the normal with their height.
   float hgt = sweatBead(vLoc) * 0.00045;
@@ -421,7 +431,7 @@ function heroSculpt(L: AvatarLook, defs: Record<string, JointDef>) {
     const hoodie = L.outfit === "hoodie";
     const female = L.body === "female";
     const dress = female && L.outfit === "dress" && L.dress ? L.dress : undefined;
-    const SATIN: Surf = [0.42, 0, 0.35];
+    const SATIN: Surf = [0.5, 0, 0.35];
     H = sculptHero(defs, {
       hoodie,
       gym: L.outfit === "gym" && !female,
@@ -435,7 +445,7 @@ function heroSculpt(L: AvatarLook, defs: Record<string, JointDef>) {
       veins: !female,
       beard: L.beardOn && !female,
       stubble: !!L.stubble,
-      portrait: !!L.portrait && !female,
+      portrait: !!L.portrait,
       female,
       long: L.hairStyle === "long" || L.hairStyle === "ponytail" ? L.hairStyle : L.hairStyle === "waves" ? "long" : undefined,
       bangs: female && !!L.bangs,
@@ -831,15 +841,15 @@ export class Avatar {
         add("head", new THREE.TorusGeometry(0.03, 0.0022, 6, q(24)), "#cfd2d6", STEEL, s * 0.037, 0.096, 0.11, 1.12, 0.94, 1, 0, s * 0.18);
         add("head", new THREE.BoxGeometry(0.003, 0.003, 0.115), "#cfd2d6", STEEL, s * 0.09, 0.101, 0.05);
         add("head", sph(0.005, 6, 4), "#cfd2d6", STEEL, s * 0.016, 0.086, 0.118); // nose pads
-      } else if (!(sculpt && L.portrait && L.body !== "female")) {
+      } else if (!(sculpt && L.portrait)) {
         // Real eyes: glossy whites, a brown iris, pupil and catchlight, and lids that blink.
         // (A portrait face paints its own eyes.)
         const her = L.body === "female";
-        const ex = s * 0.036, ey = 0.098, ez = her && sculpt ? 0.088 : 0.094;
+        const ex = s * 0.036, ey = 0.098, ez = her && sculpt ? 0.085 : 0.094;
         add("head", sph(0.0128, 16, 12), "#efe9e1", EYEBALL, ex, ey, ez);
         // Hers: a slightly larger, warmer iris and pupil — a softer, sweeter gaze.
-        add("head", sph(her ? 0.0083 : 0.0068, 14, 10), L.eyes ?? (her ? "#5a3219" : "#4b2a15"), EYEBALL, ex, ey, ez + (her ? 0.0092 : 0.0096), 1, 1, 0.5);
-        if (L.eyes) add("head", new THREE.TorusGeometry(her ? 0.0074 : 0.0065, 0.0009, 4, q(18)), new THREE.Color(L.eyes).multiplyScalar(0.45).getStyle(), EYEBALL, ex, ey, ez + (her ? 0.0103 : 0.0106)); // the darker limbal ring
+        add("head", sph(her ? 0.0074 : 0.0068, 14, 10), L.eyes ?? (her ? "#5a3219" : "#4b2a15"), EYEBALL, ex, ey, ez + (her ? 0.0092 : 0.0096), 1, 1, 0.5);
+        if (L.eyes) add("head", new THREE.TorusGeometry(her ? 0.0067 : 0.0065, 0.0009, 4, q(18)), new THREE.Color(L.eyes).multiplyScalar(0.45).getStyle(), EYEBALL, ex, ey, ez + (her ? 0.0103 : 0.0106)); // the darker limbal ring
         add("head", sph(her ? 0.0037 : 0.0031, 10, 8), "#0b0705", EYEBALL, ex, ey, ez + (her ? 0.0116 : 0.0118), 1, 1, 0.5);
         add("head", sph(0.0013, 6, 4), "#ffffff", EYEBALL, ex - s * 0.002, ey + 0.0026, ez + 0.0128);
         J("lid" + side, head, ex, ey, ez);
@@ -847,6 +857,12 @@ export class Avatar {
         lid.rotateX(-1.45);
         add("lid" + side, lid, L.skin, SKIN);
         add("lid" + side, new THREE.TorusGeometry(0.0128, her ? 0.0016 : sculpt ? 0.0007 : 0.0012, 4, q(16), Math.PI), "#1a120d", HAIR, 0, 0.001, 0.003, 1, 0.5, 1, -0.4); // lashes
+        if (her && sculpt) {
+          // Her lower lid: a soft skin rim over the bottom of the eyeball, so the eye is almond-shaped.
+          const low = new THREE.SphereGeometry(0.0137, q(16), q(6), 0, Math.PI * 2, Math.PI * 0.66, Math.PI * 0.34);
+          low.rotateX(0.32);
+          add("head", low, L.skin, SKIN, ex, ey, ez);
+        }
         if (her) {
           add("lid" + side, new THREE.ConeGeometry(0.0018, 0.008, 4), "#1a120d", HAIR, s * 0.0127, 0.0036, 0.0045, 1, 1, 1, 0, 0, -s * 1.0); // a little flick at the outer corner
           // Long upper lashes fanning up and out, and a fine lower lash line.
@@ -1061,9 +1077,9 @@ export class Avatar {
     this.root.updateMatrixWorld(true);
     // Head and hands ride on their bones.
     const hg = geo(H.head);
-    if (L.portrait && L.body !== "female") this.portrait(L.portrait, hg, H.head, mat);
+    if (L.portrait) this.portrait(L.portrait, hg, H.head, mat);
     // Expression shapes, shared with the hair, brow and beard shells (same vertices).
-    const morphs = faceMorphs(H.head.pos, L.body === "female");
+    const morphs = faceMorphs(H.head.pos, L.body === "female", !!L.portrait);
     const morphAttrs = EXPR_SHAPES.map((k) => new THREE.BufferAttribute(morphs[k], 3));
     hg.morphAttributes.position = morphAttrs;
     hg.morphTargetsRelative = true;
@@ -1235,8 +1251,9 @@ export class Avatar {
       if (Math.abs(w - this.exprW[i]) > 1e-4) moved = true;
       this.exprW[i] = w;
     });
-    // Her eyes stay a little more open than his (wider, softer).
-    const off = (v: number) => (this.fem && this.expression !== "neutral" && v < 2.2 ? v - 0.22 : v);
+    // Her eyes rest a touch lower-lidded than wide open: the upper lid meets the top of the iris
+    // (a relaxed, model's gaze — no white showing above it).
+    const off = (v: number) => (this.fem && v < 2.2 ? v + 0.06 : v);
     this.lidBase[0] += (off(E.lidL) - this.lidBase[0]) * k;
     this.lidBase[1] += (off(E.lidR) - this.lidBase[1]) * k;
     for (let i = 0; i < 3; i++) this.headTilt[i] += (E.head[i] - this.headTilt[i]) * k;
@@ -1266,17 +1283,18 @@ export class Avatar {
       S[p] += S[q] * h;
     };
     step("x", "vx", THREE.MathUtils.clamp(tx, -0.12, 0.12), 60, 7);
-    step("hx", "hvx", THREE.MathUtils.clamp(tx * 1.3, -0.15, 0.15), 30, 5);
+    step("hx", "hvx", THREE.MathUtils.clamp(tx * 0.8, -0.1, 0.1), 70, 16.7);
     {
       const a = (tz - S.z) * 60 - S.vz * 7;
       S.vz += a * h;
       S.z += S.vz * h;
-      const b = (tz * 1.6 - S.hz) * 30 - S.hvz * 5;
+      // (The hair moves with the head as one mass: stiff and critically damped, a small trail.)
+      const b = (tz * 0.9 - S.hz) * 70 - S.hvz * 16.7;
       S.hvz += b * h;
       S.hz += S.hvz * h;
     }
     if (this.flowU) this.flowU.value.set(S.x, S.z, this.t, v);
-    for (const u of this.hairU) u.value.set(this.t, S.hz - 0.01, S.hx, 0.4 + Math.sin(this.t * 0.31) * 0.3);
+    for (const u of this.hairU) u.value.set(this.t, S.hz - 0.005, S.hx, 0.25 + Math.sin(this.t * 0.31) * 0.15);
   }
 
   /** Hide the head (first-person views). */

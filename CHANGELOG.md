@@ -2,6 +2,50 @@
 
 What changed in each update. Newest first.
 
+## Update 44 — Even foreheads, his face rebuilt and a lean jawline, smoother bodies, hair that moves as one, matte clothes
+
+- **Waris's face, rebuilt like hers:** his head is now built to the art at true scale (a long
+  straight nose, the mouth and chin lower, as in the art), the art cleaned and de-lit and
+  covering the whole face, his body skin set to the face's exact tone — no sticker edges or
+  dark side patches. **Jawline:** a lean, defined jaw — the ramus from the ear to a clear jaw
+  angle, then a clean edge into a strong chin (no boxy jowls). His stubble strands keep to the jaw
+  and chin where the art has them.
+- **Foreheads:** both faces are smoothed out towards the hairline (no patches or fill marks).
+- **Arms into the body:** a wider, smoother blend where the arms meet the shoulders and armpits.
+- **Hair moves as one:** the sway follows the head stiffly (critically damped, a small trail) —
+  no lagging or wobbling behind; her locks hold together, fraying only at the ends; less sheen.
+- **Clothes:** fabrics are matte like real cloth (nylon, satin and leather no longer plastic-shiny)
+  with a fine woven relief that catches the light.
+
+## Update 43 — Her face as one with her head
+
+The face is no longer a picture laid on a head: her head is now built to the art's own
+proportions, measured from it (a soft, round oval; full, rounded cheeks; a slim jaw into a small
+round chin; the nose, lips and mouth width where the art has them), and the art is mapped at its
+true scale instead of being squashed to fit. The art itself is cleaned up (stray hair strands over
+the face removed, the one-sided lighting taken out so the 3D head does the shading) and covers the
+whole face out to its edge, fading only round the sides. Her body's skin is now the exact tone of
+the face, so there is no visible edge anywhere. Smiles and winks follow the new mouth.
+
+## Update 42 — Her face from the ranger concept art
+
+She now wears the face from the AI ranger concept sheet, built the same way as Waris's: the art
+(`public/faces/her-face.png`, aligned to her head by the eyes and mouth, partly de-lit and matched
+to her skin tone) is projected onto her refined head, with softer, lower 3D lips under it so the
+painted lips sit right. She keeps blinking, winking and smiling (painted lids over the art's
+eyes); no fringe over the painted brows. 🎨 Her portrait face in the wardrobe switches back to
+the sculpted face.
+
+## Update 41 — Her face, refined
+
+A slimmer, model-like face instead of the puffy one: no round cheek mounds or bruise-like
+blush under the eyes (just a light touch on the cheekbones); high cheekbones, a clean V-line jaw
+into a small, softly rounded chin; a slim, straight nose; fuller, coloured lips, set a little
+less forward. Her eyes sit flush in the face, are almond-shaped (a soft lower lid, a smaller iris,
+the upper lid resting at the top of the iris, so no white shows all round), under fuller, lower,
+gently arched brows. Her hair comes a little lower and closer round the face, and the beauty
+mark is gone.
+
 ## Update 40 — Deadlifts and overhead press, a 🏋️ Gym button, a neater look, her neck
 
 - **Two new lifts with a loaded barbell:** **Deadlifts** (hinge down with a flat back, bar from the

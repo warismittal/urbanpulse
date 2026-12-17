@@ -1425,6 +1425,7 @@ function Wardrobe({ ride, onClose }: { ride: Ride; onClose: () => void }) {
             {tog("Face-framing", p.framing !== false, { framing: p.framing === false })}
             {tog("Nose pin", p.nosePin !== false, { nosePin: p.nosePin === false })}
             {tog("🎀 Ponytail", p.herHair === "ponytail", { herHair: "ponytail" })}
+            {tog("🎨 Her portrait face", p.herFace !== "sculpt", { herFace: p.herFace === "sculpt" ? "art" : "sculpt" })}
             {tog("✨ Curtain bangs", p.herBangs !== false, { herBangs: p.herBangs === false })}
             {tog("🪷 Jhumkas", p.herEarrings === "jhumka", { herEarrings: p.herEarrings === "jhumka" ? "hoops" : "jhumka" })}
             {tog("🔴 Bindi", !!p.bindi, { bindi: !p.bindi })}

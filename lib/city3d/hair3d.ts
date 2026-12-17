@@ -245,7 +245,7 @@ const norm = (v: V3): V3 => {
  * Offsets grow with the square of the way down a strand, so the roots stay put and the ends move most.
  */
 export function wavesMaterial() {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.46, metalness: 0, side: THREE.DoubleSide });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0, side: THREE.DoubleSide });
   const U = { value: new THREE.Vector4(0, 0, 0, 0) };
   m.userData.uHair = U;
   m.onBeforeCompile = (sh) => {
@@ -271,12 +271,12 @@ export function wavesMaterial() {
         `#include <clipping_planes_fragment>
 // Each ribbon is a lock of separate fibres: thin strands with gaps between them, thinning and
 // fraying towards the tips (some strands end early), so it never reads as a flat card.
-float fibres = 9.0;
+float fibres = 6.0;
 float u = (vAcross * 0.5 + 0.5) * fibres;
 float id = floor(u);
 float seedS = hh(id + vColor.r * 311.0 + vColor.g * 97.0);
-float ends = 0.55 + 0.45 * seedS;
-float w = mix(0.62, 0.22, smoothstep(0.0, ends, vStr));
+float ends = 0.75 + 0.25 * seedS;
+float w = mix(0.9, 0.45, smoothstep(0.0, ends, vStr)); // locks that hold together, fraying only at the ends
 if (vStr > ends || abs(fract(u) - 0.5) > w * 0.5) discard;`,
       )
       .replace(

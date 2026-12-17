@@ -619,6 +619,9 @@ export type WardrobePick = {
   v38?: boolean;
   /** …and to update 39's swept-back hair (suits the portrait face). */
   v39?: boolean;
+  /** Her face: the painted portrait (from her ranger concept art; default) or the sculpted face. */
+  herFace?: "art" | "sculpt";
+  v42?: boolean;
   /** Her face-framing lengths (with the waist-length waves). */
   framing?: boolean;
   /** Her nose pin. */
@@ -658,6 +661,8 @@ const DEFAULT_PICK: WardrobePick = {
   face: "art",
   v38: true,
   v39: true,
+  herFace: "art",
+  v42: true,
   framing: true,
   nosePin: true,
   v32: true,
@@ -1322,6 +1327,7 @@ export class Ride {
           ...(v.v38 ? {} : { face: "art", hisHairColor: "brown", hisHair: v.hisHair === "curly" || v.hisHair === "quiff" ? "flow" : v.hisHair, v38: true }),
           ...(v.v32 ? {} : { hisHair: "flow", framing: true, nosePin: true, herTop: "kurta-rose", herEarrings: "jhumka", bow: false, glasses: false, ...(v.top === "hoodie-red" || !v.top ? { top: "shirt-crisp" } : {}), v32: true }),
           ...(v.v39 ? {} : { hisHair: "swept", v39: true }),
+          ...(v.v42 ? {} : { herFace: "art", v42: true }),
         };
     } catch {
       /* storage unavailable */
@@ -1352,8 +1358,10 @@ export class Ride {
         ...(hDress ? {} : (hBottom.look as Partial<AvatarLook>)),
         ...(hShoes.look as Partial<AvatarLook>),
         ...HER,
+        // Her face from the ranger concept art: its skin tone, no fringe over the painted brows.
+        ...(p.herFace !== "sculpt" ? { portrait: "/faces/her-face.png", skin: "#af7a6d" } : {}),
         earrings: p.herEarrings ?? "hoops",
-        bangs: p.herBangs !== false,
+        bangs: p.herFace !== "sculpt" ? false : p.herBangs !== false,
         bindi: !!p.bindi,
         clip: !!p.clip,
         chain: p.chain ? "gold" : undefined,
@@ -1380,7 +1388,7 @@ export class Ride {
       hairStyle: hair,
       hair: { dark: "#1b120d", brown: "#43281a", caramel: "#7a4a24" }[p.hisHairColor ?? "dark"],
       tips: { dark: "#2a1b12", brown: "#80532e", caramel: "#a0703c" }[p.hisHairColor ?? "dark"],
-      ...(art ? { portrait: "/faces/waris-face.png", skin: "#b0765c" } : {}),
+      ...(art ? { portrait: "/faces/waris-face.png", skin: "#b37966" } : {}),
       beardOn: p.beard,
       stubble: !!p.stubble || p.face !== "sculpt", // the portrait wears real stubble strands
       chain: p.chain !== false && (gym || (top.look as Partial<AvatarLook>).outfit === "shirt") ? "silver" : undefined,
