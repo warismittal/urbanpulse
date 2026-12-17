@@ -735,6 +735,10 @@ export class Ride {
   /** The visitor's character (walks, sits in the car, rides the bike). */
   avatar: Avatar | null = null;
   private emote: AvatarState | null = null;
+  /** What he's doing on the spot right now (a dance, a wave…), for the UI. */
+  get currentEmote() {
+    return this.emote;
+  }
   private air = false;
   private camYaw = 0;
   /** First-person eye height (smoothed) and head-bob phase. */
@@ -1110,7 +1114,8 @@ export class Ride {
       if (k === "p" && this.mode === "car") return this.repaint();
       if (k === "r" && this.mode === "walk") return this.toggleRun();
       if (k === "g" && this.mode === "walk" && this.pet) return this.pet.trick();
-      if (this.mode === "walk" && ["1", "2", "3", "4", "5"].includes(k)) return this.act(({ "1": "wave", "2": "dance", "3": "sit", "4": "phone", "5": "flex" } as const)[k as "1"]);
+      if (this.mode === "walk" && ["1", "2", "3", "4", "5", "6", "7", "8"].includes(k))
+        return this.act(({ "1": "wave", "2": "dance", "3": "sit", "4": "phone", "5": "flex", "6": "bhangra", "7": "salsa", "8": "moonwalk" } as const)[k as "1"]);
       if (this.mode === "horse" && (k === "=" || k === "+" || k === "-" || k === "_")) return void (this.horseZoom = THREE.MathUtils.clamp(this.horseZoom * (k === "-" || k === "_" ? 1.2 : 1 / 1.2), 0.5, 2.6));
       if (this.mode === "walk" && (k === "=" || k === "+")) return this.zoom(1 / 1.25);
       if (this.mode === "walk" && (k === "-" || k === "_")) return this.zoom(1.25);

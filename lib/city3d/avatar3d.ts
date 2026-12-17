@@ -22,7 +22,7 @@ import { BIND_POSE, BODY_BONES, bindTransforms, faceMorphs, sculptHero, type Joi
 import { buildDupatta, buildWaves, dupattaMaterial, wavesMaterial } from "./hair3d";
 import { mergeParts } from "./vehicles";
 
-export type AvatarState = "idle" | "walk" | "run" | "jump" | "wave" | "dance" | "sit" | "drive" | "bike" | "pockets" | "phone" | "shoot" | "swing" | "kick" | "golfaddr" | "golfhit" | "cook" | "eat" | "sleep" | "shower" | "read" | "sitphone" | "type" | "ride" | "flex" | "call" | "selfie" | "racing" | "chess" | "readbook" | "readstand" | "carry" | Workout;
+export type AvatarState = "idle" | "walk" | "run" | "jump" | "wave" | "dance" | "bhangra" | "salsa" | "moonwalk" | "sit" | "drive" | "bike" | "pockets" | "phone" | "shoot" | "swing" | "kick" | "golfaddr" | "golfhit" | "cook" | "eat" | "sleep" | "shower" | "read" | "sitphone" | "type" | "ride" | "flex" | "call" | "selfie" | "racing" | "chess" | "readbook" | "readstand" | "carry" | Workout;
 
 /** Gym exercises: each one a repeating movement (see Avatar.rep). */
 export type Workout = "pushup" | "bench" | "muscleup" | "squat" | "curl" | "deadlift" | "press";
@@ -1475,7 +1475,7 @@ export class Avatar {
     }
     this.flowStep(dt);
     this.look += (THREE.MathUtils.clamp(this.lookYaw, -1, 1) - this.look) * Math.min(1, dt * 8);
-    this.apply(this.target(state), 1 - Math.exp(-dt * (state === "golfhit" ? 30 : state === "golfaddr" ? 16 : state === "walk" || state === "run" ? 11 : 7)));
+    this.apply(this.target(state), 1 - Math.exp(-dt * (state === "golfhit" ? 30 : state === "moonwalk" ? 22 : state === "golfaddr" || state === "bhangra" || state === "salsa" ? 16 : state === "walk" || state === "run" ? 11 : 7)));
   }
 
   private apply(p: Pose, k: number) {
@@ -1703,6 +1703,108 @@ export class Avatar {
         p.shinR = [0.5 + Math.max(0, -b) * 0.8, 0, 0];
         p.head = [Math.abs(b) * 0.15, b2 * 0.2, 0];
         p.__hip = [0, this.hipY - 0.1 + Math.abs(b) * 0.05, 0];
+        break;
+      }
+      case "bhangra": {
+        // Bhangra: arms thrown up in a V with the shoulders shimmying, hopping on one foot while the
+        // other knee kicks up high — left, right — the chest bouncing to the dhol.
+        const beat = t * Math.PI * 2 * 1.1;
+        const side = Math.sin(beat), up = Math.max(0, side), dn = Math.max(0, -side);
+        const hop = Math.abs(Math.sin(beat * 2));
+        const shim = Math.sin(t * 26) * 0.12;
+        const bigArms = Math.floor(t / 4) % 2 === 0; // every few bars: one arm up, one out ("light bulb")
+        p.armL = bigArms ? [0, 0, -2.45 - shim] : [-1.4, 0, -1.2 - shim];
+        p.armR = bigArms ? [0, 0, 2.45 - shim] : [0, 0, 2.7 + shim];
+        p.foreL = [-0.35, 0, 0];
+        p.foreR = [-0.35, 0, 0];
+        p.handL = [0, Math.sin(t * 13) * 0.5, 0];
+        p.handR = [0, -Math.sin(t * 13) * 0.5, 0];
+        p.thighL = [-1.35 * up, 0, 0.12];
+        p.thighR = [-1.35 * dn, 0, -0.12];
+        p.shinL = [1.6 * up, 0, 0];
+        p.shinR = [1.6 * dn, 0, 0];
+        p.footL = [0.4 * up, 0, 0];
+        p.footR = [0.4 * dn, 0, 0];
+        p.chest = [-0.08 + hop * 0.06, side * 0.18, 0];
+        p.spine = [0, side * 0.08, 0];
+        p.head = [-0.12, side * 0.22, side * 0.08];
+        p.__hip = [0, this.hipY + hop * 0.045 - 0.02, 0];
+        break;
+      }
+      case "salsa": {
+        // Salsa: the basic — forward on the left, back on the right — with Cuban hip motion,
+        // arms in a loose frame, and every few bars an arm sweeping up and round for styling.
+        const beat = t * Math.PI * 2 * 0.8;
+        const f = Math.sin(beat), fw = Math.max(0, f), bk = Math.max(0, -f);
+        const style = Math.floor(t / 5) % 2 === 1;
+        p.thighL = [-0.42 * fw + 0.12 * bk, 0, 0.1];
+        p.thighR = [0.3 * bk - 0.1 * fw, 0, -0.1];
+        p.shinL = [0.3 * fw + 0.15, 0, 0];
+        p.shinR = [0.35 * bk + 0.15, 0, 0];
+        p.footL = [-0.1 * fw, 0, 0];
+        p.footR = [0.35 * bk, 0, 0];
+        p.hips = [0, f * 0.28, -f * 0.13];
+        p.chest = [0.02, -f * 0.22, f * 0.07];
+        p.armL = [-0.6, 0.1, -0.55];
+        p.foreL = [-1.45 + f * 0.15, 0, 0];
+        p.armR = style ? [-0.4 + Math.sin(t * 2.6) * 0.3, 0, 2.6 + Math.cos(t * 2.6) * 0.25] : [-0.6, -0.1, 0.55];
+        p.foreR = style ? [-0.5, 0, 0] : [-1.45 - f * 0.15, 0, 0];
+        p.handL = [0, 0, f * 0.3];
+        p.handR = [0, 0, -f * 0.3];
+        p.head = [0, -f * 0.15, 0];
+        p.__hip = [0, this.hipY - 0.03 + Math.abs(f) * 0.01, f * 0.04];
+        break;
+      }
+      case "moonwalk": {
+        // The pop routine (an 8-second loop): the moonwalk — one heel up, the other foot flat and
+        // sliding back, swapping — then a freeze up on the toes, then robot-style pops: each move
+        // snapping into place on the beat.
+        const k = t % 8;
+        if (k < 4.5) {
+          const w = Math.sin(t * Math.PI * 2 * 0.9), l = Math.max(0, w), r = Math.max(0, -w);
+          p.thighL = [-0.15 - 0.18 * l, 0, 0.08];
+          p.thighR = [-0.15 - 0.18 * r, 0, -0.08];
+          p.shinL = [0.5 * l + 0.05, 0, 0];
+          p.shinR = [0.5 * r + 0.05, 0, 0];
+          p.footL = [0.75 * l, 0, 0]; // heel up on the bent leg
+          p.footR = [0.75 * r, 0, 0];
+          p.chest = [0.12, 0, 0];
+          p.head = [0.12, 0, 0];
+          p.armL = [0.15 * w, 0, -0.18];
+          p.armR = [-0.15 * w, 0, 0.18];
+          p.foreL = [-0.5, 0, 0];
+          p.foreR = [-0.5, 0, 0];
+          p.__hip = [0, this.hipY - 0.03, 0];
+        } else if (k < 6) {
+          // Up on the toes, knees together, arms down and slightly back: a freeze.
+          p.footL = [0.95, 0, 0];
+          p.footR = [0.95, 0, 0];
+          p.thighL = [0.05, 0, -0.04];
+          p.thighR = [0.05, 0, 0.04];
+          p.chest = [-0.06, 0, 0];
+          p.head = [-0.18, 0.25, 0];
+          p.armL = [0.25, 0, -0.25];
+          p.armR = [0.25, 0, 0.25];
+          p.handL = [0.4, 0, 0];
+          p.handR = [0.4, 0, 0];
+          p.__hip = [0, this.hipY + 0.065, 0];
+        } else {
+          // Robot pops: a new pose snaps in on every half beat.
+          const n = Math.floor(t * 2.4) % 4;
+          const P4: [number, number, number, number][] = [[-1.55, -1.55, -1.55, 0], [-1.55, 0, 0, -1.55], [0, -1.55, -1.55, 0], [-1.2, -1.9, 0.4, -0.3]];
+          const [aL, fL, aR, fR] = P4[n];
+          p.armL = [aL, 0, -0.25];
+          p.foreL = [fL, 0, 0];
+          p.armR = [aR, 0, 0.25];
+          p.foreR = [fR, 0, 0];
+          p.head = [0, [0.5, -0.5, 0, 0.3][n], 0];
+          p.chest = [0, [0.2, -0.2, 0, 0.1][n], 0];
+          p.thighL = [-0.1, 0, 0.1];
+          p.thighR = [-0.1, 0, -0.1];
+          p.shinL = [0.15, 0, 0];
+          p.shinR = [0.15, 0, 0];
+          p.__hip = [0, this.hipY - 0.02, 0];
+        }
         break;
       }
       case "sit":

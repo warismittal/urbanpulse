@@ -49,7 +49,7 @@ Press **🎮 Ride the city** and choose how to travel: walk, car, bike, plane, b
 | Next vehicle in reach · siren · respray | **Tab** · **L** · **P** |
 | Switch vehicle | **B** |
 | Plane: throttle / climb / dive / bank | **W S** / **↑ Space** / **↓ X** / **A D** |
-| Emotes: wave, dance, sit, phone | **1 2 3 4** |
+| Emotes: wave, dance, sit, phone, flex · dances: bhangra, salsa, moonwalk & pop (or the 💃 menu) | **1 2 3 4 5 · 6 7 8** |
 | Pet trick · shoot hoops / play golf | **G** · **Q** |
 | Mute | **M** |
 | Leave the ride | **Esc** |

@@ -499,7 +499,7 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
           {isTrain
             ? "Drag to look around · C to switch window seat / outside / driver's cab · Esc to get off"
             : isWalk
-              ? "Drag to orbit (drag down = bird's-eye) · scroll / pinch / + − to zoom · Start: your palace front door · 📍 Go to: museum, Dinosaur Hall · 🏠 Home: CCTV, gate, car, food, helicopter, lights, AC · W/A/S/D move · R run mode · Shift sprint · Space jump · G pet trick · drag to turn the camera · E get in a car or bike · Q shoot hoops on the court · run into the football to kick · 1 wave · 2 dance · 3 sit · 4 phone · C first person · Esc exit"
+              ? "Drag to orbit (drag down = bird's-eye) · scroll / pinch / + − to zoom · Start: your palace front door · 📍 Go to: museum, Dinosaur Hall · 🏠 Home: CCTV, gate, car, food, helicopter, lights, AC · W/A/S/D move · R run mode · Shift sprint · Space jump · G pet trick · drag to turn the camera · E get in a car or bike · Q shoot hoops on the court · run into the football to kick · 1 wave · 2 dance · 6 bhangra · 7 salsa · 8 moonwalk · 3 sit · 4 phone · C first person · Esc exit"
             : isPlane
               ? "Hold W for power — she lifts off at 95 km/h and climbs to 70 m by herself · ↑ or Space climb · ↓ or X dive · A/D or ←/→ bank · S slow down · C view · Esc exit"
               : road
@@ -529,11 +529,12 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
       {/* Touch controls (phones and tablets). */}
       {isWalk && !ride.golfInfo ? (
         <div className="absolute bottom-40 left-1/2 flex -translate-x-1/2 gap-2 md:bottom-36">
-          {([["wave", "👋"], ["dance", "💃"], ["sit", "🪑"], ["phone", "📱"], ["flex", "💪"]] as const).map(([e, icon]) => (
+          {([["wave", "👋"], ["sit", "🪑"], ["phone", "📱"], ["flex", "💪"]] as const).map(([e, icon]) => (
             <button key={e} aria-label={e} className={cn(dark, "grid h-11 w-11 place-items-center text-[20px] active:scale-95")} onClick={() => ride.act(e)}>
               {icon}
             </button>
           ))}
+          <DanceButton ride={ride} />
           <button aria-label="Phone" title="Your phone (P)" className={cn(dark, "grid h-11 w-11 place-items-center text-[20px] active:scale-95", ride.phoneOpen ? "ring-2 ring-white/70" : "")} onClick={() => ride.togglePhone()}>
             📱
           </button>
@@ -580,6 +581,44 @@ const WORKOUTS = [
 ] as const;
 
 /** While you work out: the rep count, other exercises, done. */
+/** 💃 opens a little menu of dances: freestyle, bhangra, salsa and the moonwalk / pop routine. */
+const DANCES = [
+  ["dance", "🕺", "Freestyle", "2"],
+  ["bhangra", "🥁", "Bhangra", "6"],
+  ["salsa", "💃", "Salsa", "7"],
+  ["moonwalk", "🌙", "Moonwalk & pop", "8"],
+] as const;
+function DanceButton({ ride }: { ride: Ride }) {
+  const [open, setOpen] = useState(false);
+  const cur = ride.currentEmote;
+  const on = DANCES.some(([e]) => cur === e);
+  return (
+    <div className="relative">
+      <button aria-label="Dance" title="Dance (2 freestyle · 6 bhangra · 7 salsa · 8 moonwalk)" className={cn(dark, "grid h-11 w-11 place-items-center text-[20px] active:scale-95", on ? "ring-2 ring-white/70" : "")} onClick={() => (on && !open && cur ? ride.act(cur) : setOpen((o) => !o))}>
+        💃
+      </button>
+      {open ? (
+        <div className="absolute bottom-12 left-1/2 flex -translate-x-1/2 flex-col gap-1 rounded-2xl bg-black/70 p-1.5 backdrop-blur">
+          {DANCES.map(([e, icon, label, key]) => (
+            <button
+              key={e}
+              className={cn("flex items-center gap-2 whitespace-nowrap rounded-xl px-3 py-1.5 text-left text-[13px] text-white hover:bg-white/15", cur === e ? "bg-white/20" : "")}
+              onClick={() => {
+                ride.act(e);
+                setOpen(false);
+              }}
+            >
+              <span className="text-[16px]">{icon}</span>
+              {label}
+              <span className="ml-auto pl-3 font-mono text-[10px] text-white/50">{key}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function WorkoutPanel({ ride }: { ride: Ride }) {
   const doing = ride.doing;
   // Tick twice a second for the timers and meters.

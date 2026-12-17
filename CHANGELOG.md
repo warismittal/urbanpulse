@@ -2,6 +2,19 @@
 
 What changed in each update. Newest first.
 
+## Update 47 — Dances: bhangra, salsa, moonwalk & pop
+
+💃 in the action bar now opens a dance menu (keys in brackets):
+- **Freestyle** (2) — the old dance.
+- **Bhangra** (6) — arms thrown up in a V with the shoulders shimmying (every few bars one arm up,
+  one out), hopping on one foot while the other knee kicks up high, the chest bouncing.
+- **Salsa** (7) — the basic step forward and back with Cuban hip motion, arms in a loose frame,
+  and every few bars an arm sweeping up and round.
+- **Moonwalk & pop** (8) — an 8-second routine: the moonwalk (one heel up, the other foot sliding,
+  swapping), a freeze up on the toes, then robot-style pops snapping into place on the beat.
+Dances blend faster between poses than other moves, so they look crisp, not floaty. Press the
+same key (or tap 💃 again) to stop.
+
 ## Update 46 — Her face: clear skin and a warm tone
 
 No scars or marks on her face any more (filled in from the skin around them), smooth, even skin
