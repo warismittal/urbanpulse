@@ -613,6 +613,10 @@ export type WardrobePick = {
   hisHair?: "wavy" | "curly" | "quiff" | "swept" | "flow";
   /** His hair colour: near-black, dark brown or caramel. */
   hisHairColor?: "dark" | "brown" | "caramel";
+  /** His face: the painted portrait (from his reference art; default) or the sculpted face. */
+  face?: "art" | "sculpt";
+  /** Set once the saved look has been moved to the update-38 portrait face. */
+  v38?: boolean;
   /** Her face-framing lengths (with the waist-length waves). */
   framing?: boolean;
   /** Her nose pin. */
@@ -648,7 +652,9 @@ const DEFAULT_PICK: WardrobePick = {
   herBottom: "jeans-blue",
   herShoes: "flats-blush",
   hisHair: "flow",
-  hisHairColor: "dark",
+  hisHairColor: "brown",
+  face: "art",
+  v38: true,
   framing: true,
   nosePin: true,
   v32: true,
@@ -1310,6 +1316,7 @@ export class Ride {
           ...DEFAULT_PICK,
           ...v,
           ...(v.v31 ? {} : { herHair: "waves", bow: true, chestHair: true, v31: true }),
+          ...(v.v38 ? {} : { face: "art", hisHairColor: "brown", hisHair: v.hisHair === "curly" || v.hisHair === "quiff" ? "flow" : v.hisHair, v38: true }),
           ...(v.v32 ? {} : { hisHair: "flow", framing: true, nosePin: true, herTop: "kurta-rose", herEarrings: "jhumka", bow: false, glasses: false, ...(v.top === "hoodie-red" || !v.top ? { top: "shirt-crisp" } : {}), v32: true }),
         };
     } catch {
@@ -1358,6 +1365,8 @@ export class Ride {
       } as AvatarLook;
     }
     const hair = p.hisHair ?? (p.curly ? "curly" : "quiff");
+    // His face from the reference art: warm tan skin, brown hair with sun-lit ends.
+    const art = p.face !== "sculpt";
     return {
       ...(gym ? WARIS_GYM : WARIS_HOODIE),
       ...(top.look as Partial<AvatarLook>),
@@ -1365,10 +1374,11 @@ export class Ride {
       ...(shoes.look as Partial<AvatarLook>),
       glasses: gym ? false : p.glasses,
       hairStyle: hair,
-      hair: { dark: "#1b120d", brown: "#3b2516", caramel: "#7a4a24" }[p.hisHairColor ?? "dark"],
-      tips: { dark: "#2a1b12", brown: "#5a3a22", caramel: "#a0703c" }[p.hisHairColor ?? "dark"],
+      hair: { dark: "#1b120d", brown: "#43281a", caramel: "#7a4a24" }[p.hisHairColor ?? "dark"],
+      tips: { dark: "#2a1b12", brown: "#80532e", caramel: "#a0703c" }[p.hisHairColor ?? "dark"],
+      ...(art ? { portrait: "/faces/waris-face.png", skin: "#b0765c" } : {}),
       beardOn: p.beard,
-      stubble: !!p.stubble,
+      stubble: !!p.stubble || p.face !== "sculpt", // the portrait wears real stubble strands
       chain: p.chain !== false && (gym || (top.look as Partial<AvatarLook>).outfit === "shirt") ? "silver" : undefined,
       hoop: !!p.hoop,
       chestHair: p.chestHair !== false,
@@ -2910,6 +2920,24 @@ export class Ride {
   }
 
   /** Each frame of a set: move the body with the rep, carry the bar, count the reps. */
+  /** Sweat builds over a workout (glossy skin, beads) and dries off slowly after. */
+  private sweatV = 0;
+  /** The pump: worked muscles fill up over a set, and the rep's squeeze shows on top. */
+  private pumpV = [0, 0, 0, 0];
+  private bodyHeat(a: Avatar, dt: number, kind: Workout | null) {
+    this.sweatV = kind ? Math.min(1, this.sweatV + dt * 0.014) : Math.max(0, this.sweatV - dt * 0.004);
+    a.sweat = this.sweatV;
+    // Which groups each lift works: arms, chest, shoulders/back, legs.
+    const T: Record<Workout, number[]> = { pushup: [0.6, 1, 0.5, 0], bench: [0.6, 1, 0.5, 0], muscleup: [1, 0.5, 1, 0], squat: [0.1, 0, 0.35, 1], curl: [1, 0, 0.2, 0] };
+    const tgt = kind ? T[kind] : [0, 0, 0, 0];
+    const squeeze = kind ? 0.35 + 0.65 * a.rep.depth : 0;
+    const out = this.pumpV.map((v, i) => {
+      const nv = tgt[i] > v ? Math.min(tgt[i], v + dt * 0.03) : Math.max(tgt[i], v - dt * 0.006);
+      this.pumpV[i] = nv;
+      return Math.min(1, nv * 0.7 + tgt[i] * squeeze * 0.45);
+    });
+    a.pump(out[0], out[1], out[2], out[3]);
+  }
   private workoutStep(a: Avatar, kind: Workout, prone: boolean) {
     const r = a.rep;
     if (prone) {
@@ -3345,6 +3373,7 @@ export class Ride {
     this.netState = this.homeSeat ? (this.homeSeat.state === "pushup" || this.homeSeat.state === "bench" || this.homeSeat.state === "muscleup" ? "flex" : this.homeSeat.state) : state;
     a.root.position.copy(this.pos);
     a.root.rotation.order = "YXZ"; // (pitch about the body's own axis, then turn)
+    this.bodyHeat(a, dt, this.homeSeat && isWorkout(this.homeSeat.state) ? this.homeSeat.state : null);
     a.root.rotation.x = 0;
     a.root.rotation.y = this.yaw;
     if (this.homeSeat) {

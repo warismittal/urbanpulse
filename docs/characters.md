@@ -129,6 +129,22 @@ it reads as shadow). A silver chain and a hoop earring are optional.
 - **Props:** `Avatar.prop("phone" | "book" | "box", on)` (the phone's screen colour and torch
   too); `Avatar.arms` keeps the arms busy (carry, call, look at the phone) over a walk or idle.
 
+## Portrait face, sweat and pump
+
+- **Portrait face:** `AvatarLook.portrait` is the URL of an aligned face texture. The head is
+  sculpted smooth (`HeroOpts.portrait`: no carved eyes, lids, brows or mole) and the figure shader
+  projects the art from head space: `uFaceRect` = (x0, y0, w, h) = (−0.09, −0.05, 0.18, 0.24),
+  eyes at (±0.036, 0.0985), mouth at y 0.0305 (below the mouth the art is stretched to the 3D
+  chin). A per-vertex `photo` weight limits it to the forward-facing skin. Blinks and expression
+  lids are painted (`uLids`, 0 open → 1 shut). Stubble shells (sparse, fine) grow over it.
+  To make a new texture: mark both eye centres and the mouth centre in the reference, solve the
+  affine map head → image, resample into the rect (512×683), partly de-light it and feather an
+  oval alpha.
+- **Sweat:** `Avatar.sweat = 0…1` — glossier skin, cell-noise beads (roughness + bumped normal).
+- **Pump:** `Avatar.pump(arms, chest, back, legs)` swells the matching vertices (the body's
+  `musc` attribute; legs stored as 1 − amount) along their normals and brings up the veins.
+  `Ride` drives both from the workout.
+
 ## Poses
 
 `Avatar.target(state)` returns joint rotations for each `AvatarState` (`idle`, `walk`, `run`,

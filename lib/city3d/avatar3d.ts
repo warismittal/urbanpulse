@@ -98,6 +98,11 @@ export interface AvatarLook {
   eyewear?: "aviator" | "round" | "rect";
   /** Colour of the zip / placket line down a jacket (defaults to dark brown). */
   zip?: string;
+  /**
+   * A painted portrait for the face (URL of an aligned face texture, see public/faces/README):
+   * projected onto the head with its own eyes, brows and stubble, blinking and taking expressions.
+   */
+  portrait?: string;
 }
 
 /** Waris, from his photos. */
@@ -208,6 +213,12 @@ export function mergeSurf(parts: THREE.BufferGeometry[]) {
   return out;
 }
 
+/** Chain links (his curb link, her fine link): one shape shared by every link. */
+const LINKS = [new THREE.TorusGeometry(0.0031, 0.0011, 5, 10), new THREE.TorusGeometry(0.0021, 0.0006, 4, 8)];
+/** Portrait face textures, loaded once per URL. */
+const FACES = new Map<string, THREE.Texture>();
+const BLANK = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
+BLANK.needsUpdate = true;
 let SHARED: THREE.MeshStandardMaterial | null = null;
 /** One material for every figure: per-vertex roughness/metal, procedural weave, denim twill and skin warmth. */
 export function figureMaterial() {
@@ -226,11 +237,23 @@ function makeFigureMaterial() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0 });
   const uFlow = { value: new THREE.Vector4(0, 0, 0, 0) };
   m.userData.uFlow = uFlow;
+  // Portrait face: the art, where it sits on the head (x0, y0, w, h in head space), its lids
+  // (0 open → 1 shut, per eye); and sweat (0 dry → 1 dripping).
+  const U = {
+    uFace: { value: BLANK as THREE.Texture },
+    uFaceOn: { value: 0 },
+    uFaceRect: { value: new THREE.Vector4(-0.09, -0.05, 0.18, 0.24) },
+    uLids: { value: new THREE.Vector2(0, 0) },
+    uSweat: { value: 0 },
+    uPump: { value: new THREE.Vector4(0, 0, 0, 0) },
+  };
+  m.userData.face = U;
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uFlow = uFlow;
+    Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute vec3 surf;\nattribute vec4 feat;\nattribute float flow;\nuniform vec4 uFlow;\nvarying vec3 vSurf;\nvarying vec3 vLoc;\nvarying vec4 vFeat;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSurf = surf;\nvLoc = position;\nvFeat = feat;")
+      .replace("#include <common>", "#include <common>\nattribute vec3 surf;\nattribute vec4 feat;\nattribute float flow;\nattribute float photo;\nattribute vec4 musc;\nuniform vec4 uPump;\nvarying float vPump;\nuniform vec4 uFlow;\nvarying vec3 vSurf;\nvarying vec3 vLoc;\nvarying vec4 vFeat;\nvarying float vPhoto;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSurf = surf;\nvLoc = position;\nvFeat = feat;\nvPhoto = photo;\nvPump = dot(musc.xyz, uPump.xyz) + (1.0 - musc.w) * uPump.w;\ntransformed += objectNormal * vPump * 0.0055; // the pump: worked muscles swell")
       .replace(
         "#include <skinning_vertex>",
         `#include <skinning_vertex>
@@ -253,7 +276,24 @@ if (flow > 0.0) {
 varying vec3 vSurf;
 varying vec3 vLoc;
 varying vec4 vFeat;
+varying float vPhoto;
+varying float vPump;
+uniform sampler2D uFace;
+uniform float uFaceOn;
+uniform vec4 uFaceRect;
+uniform vec2 uLids;
+uniform float uSweat;
 float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+// Sweat: beads on the skin, more of them the more you sweat (a dome height 0..1).
+float sweatBead(vec3 p) {
+  vec3 q = p * 190.0, c = floor(q);
+  float h = h3(c + 11.7);
+  if (h > uSweat * 0.5) return 0.0;
+  vec3 o = vec3(h3(c + 1.3), h3(c + 2.9), h3(c + 4.1)) * 0.6 + 0.2;
+  float r = 0.16 + 0.22 * h3(c + 8.8);
+  float d = length((q - c - o) * vec3(1.0, 0.8, 1.0)); // a little elongated as they run
+  return smoothstep(r, 0.0, d);
+}
 float n3(vec3 x) {
   vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
@@ -280,7 +320,7 @@ float n3(vec3 x) {
       vec3 q = vLoc * vec3(22.0, 7.0, 22.0);
       float r1 = abs(n3(q) - 0.5), r2 = abs(n3(q * 1.7 + 9.1) - 0.5);
       float line = smoothstep(0.03, 0.0, r1) * 0.8 + smoothstep(0.022, 0.0, r2) * 0.5;
-      line *= vFeat.y * smoothstep(0.35, 0.6, n3(vLoc * 9.0 + 3.0));
+      line *= vFeat.y * smoothstep(0.35 - vPump * 0.12, 0.6, n3(vLoc * 9.0 + 3.0)) * (1.0 + vPump * 0.8); // pumped: more, fuller veins
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.72, 0.8, 0.86), clamp(line, 0.0, 0.7));
     }
     // Moles: a few small dark-brown dots scattered over the skin.
@@ -293,6 +333,7 @@ float n3(vec3 x) {
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.09, 0.06), smoothstep(0.1, 0.05, d) * 0.9);
       }
     }
+    if (uSweat > 0.0) diffuseColor.rgb *= 1.0 - 0.07 * uSweat; // wet skin reads a touch darker
     // Chest hair: fine dark strands, densest at the sternum, a line down the stomach.
     if (vFeat.x > 0.01) {
       vec3 hq = vLoc * vec3(700.0, 260.0, 700.0);
@@ -302,9 +343,55 @@ float n3(vec3 x) {
       diffuseColor.rgb *= 1.0 - vFeat.x * 0.12; // a soft shadow under it
     }
   }
+  // Portrait: the art on the face, with the upper lids drawn down over the painted eyes for
+  // blinks, winks and a smoulder (the skin just above each eye stands in for the lid).
+  if (uFaceOn > 0.5 && vPhoto > 0.0) {
+    vec2 uv = (vLoc.xy - uFaceRect.xy) / uFaceRect.zw;
+    vec4 t = texture2D(uFace, uv);
+    for (int i = 0; i < 2; i++) {
+      float side = i == 0 ? -1.0 : 1.0;
+      float cl = i == 0 ? uLids.x : uLids.y;
+      if (cl < 0.01) continue;
+      vec2 d = vec2(vLoc.x - side * 0.036, vLoc.y - 0.0992);
+      float e = (d.x * d.x) / (0.0168 * 0.0168) + (d.y * d.y) / (0.0066 * 0.0066);
+      if (e > 1.0) continue;
+      // The lid's edge comes down from the top of the eye (curved, lowest in the middle).
+      float edge = 0.0066 - cl * 0.0134 + d.x * d.x * 14.0;
+      float cover = smoothstep(edge - 0.0006, edge + 0.0006, d.y) * smoothstep(1.0, 0.75, e);
+      // Lid skin: the art has almost no visible lid (the brow sits low), so borrow the skin
+      // just under the eye, a touch darker towards the crease.
+      vec4 lid = texture2D(uFace, (vec2(vLoc.x, 0.0992 - 0.0115 - d.y * 0.3) - uFaceRect.xy) / uFaceRect.zw);
+      lid.rgb *= 0.97 - 0.12 * smoothstep(0.0, 0.0066, d.y);
+      // Lashes along the closing edge.
+      lid.rgb *= 1.0 - 0.75 * smoothstep(0.0012, 0.0, abs(d.y - edge)) * smoothstep(0.1, 0.4, cl);
+      t.rgb = mix(t.rgb, lid.rgb, cover);
+    }
+    vec3 art = pow(t.rgb, vec3(2.2));
+    float wA = t.a * vPhoto;
+    diffuseColor.rgb = mix(diffuseColor.rgb, art, wA);
+  }
 }`,
       )
-      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = vSurf.x;")
+      .replace(
+        "#include <roughnessmap_fragment>",
+        `#include <roughnessmap_fragment>
+roughnessFactor = vSurf.x;
+// Sweat: skin goes glossy, the beads glossier still.
+if (vSurf.z < 0.0 && uSweat > 0.0) roughnessFactor = mix(roughnessFactor, 0.32, uSweat * 0.75) * (1.0 - sweatBead(vLoc) * 0.6);`,
+      )
+      .replace(
+        "#include <normal_fragment_maps>",
+        `#include <normal_fragment_maps>
+if (vSurf.z < 0.0 && uSweat > 0.02) {
+  // Beads stand up off the skin: bump the normal with their height.
+  float hgt = sweatBead(vLoc) * 0.00045;
+  vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
+  vec2 dh = vec2(dFdx(hgt), dFdy(hgt));
+  vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
+  float det = dot(sx, r1) * faceDirection;
+  normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2));
+}`,
+      )
       .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor = vSurf.y;")
       .replace(
         "#include <emissivemap_fragment>",
@@ -316,7 +403,7 @@ if (vSurf.z < 0.0) {
 }`,
       );
   };
-  m.customProgramCacheKey = () => "urbanpulse-figure-2";
+  m.customProgramCacheKey = () => "urbanpulse-figure-3";
   return m;
 }
 
@@ -348,6 +435,7 @@ function heroSculpt(L: AvatarLook, defs: Record<string, JointDef>) {
       veins: !female,
       beard: L.beardOn && !female,
       stubble: !!L.stubble,
+      portrait: !!L.portrait && !female,
       female,
       long: L.hairStyle === "long" || L.hairStyle === "ponytail" ? L.hairStyle : L.hairStyle === "waves" ? "long" : undefined,
       bangs: female && !!L.bangs,
@@ -642,11 +730,11 @@ export class Avatar {
       const fem = L.body === "female";
       const col = L.chain === "gold" ? "#d8b24a" : "#d3d6da";
       // His: a curb chain of interlocking links lying on the chest (closer links read as a chain, not beads).
-      const n = fem ? 60 : 84, rx = fem ? 0.066 : 0.086, y0 = fem ? 0.292 : 0.298, drop = fem ? 0.06 : 0.088, zf = fem ? 0.086 : 0.13, zb = fem ? -0.058 : -0.084;
+      const n = fem ? 76 : 124, rx = fem ? 0.066 : 0.086, y0 = fem ? 0.292 : 0.298, drop = fem ? 0.06 : 0.088, zf = fem ? 0.086 : 0.13, zb = fem ? -0.058 : -0.084;
       for (let k = 0; k < n; k++) {
         const t = (k / n) * Math.PI * 2, c = Math.cos(t);
         const x = Math.sin(t) * rx, y = y0 - drop * Math.max(0, c) ** 1.6, z = c > 0 ? 0.012 + (zf - 0.012) * c : 0.012 + (0.012 - zb) * c;
-        add("chest", new THREE.TorusGeometry(fem ? 0.0024 : 0.0034, fem ? 0.0007 : 0.0012, 4, q(8)), col, STEEL, x, y, z, 1, 1.5, 1, k % 2 ? Math.PI / 2 : 0.25, 0, t);
+        add("chest", LINKS[fem ? 1 : 0].clone(), col, STEEL, x, y, z, 1, 1.5, 1, k % 2 ? Math.PI / 2 : 0.25, 0, t);
       }
       if (fem) add("chest", new THREE.OctahedronGeometry(0.007), col, STEEL, 0, y0 - drop - 0.01, zf + 0.002, 1, 1.2, 0.5);
     }
@@ -742,8 +830,9 @@ export class Avatar {
         add("head", new THREE.TorusGeometry(0.03, 0.0022, 6, q(24)), "#cfd2d6", STEEL, s * 0.037, 0.096, 0.11, 1.12, 0.94, 1, 0, s * 0.18);
         add("head", new THREE.BoxGeometry(0.003, 0.003, 0.115), "#cfd2d6", STEEL, s * 0.09, 0.101, 0.05);
         add("head", sph(0.005, 6, 4), "#cfd2d6", STEEL, s * 0.016, 0.086, 0.118); // nose pads
-      } else {
+      } else if (!(sculpt && L.portrait && L.body !== "female")) {
         // Real eyes: glossy whites, a brown iris, pupil and catchlight, and lids that blink.
+        // (A portrait face paints its own eyes.)
         const her = L.body === "female";
         const ex = s * 0.036, ey = 0.098, ez = her && sculpt ? 0.088 : 0.094;
         add("head", sph(0.0128, 16, 12), "#efe9e1", EYEBALL, ex, ey, ez);
@@ -892,6 +981,7 @@ export class Avatar {
 
   /** The seamless body (skinned to the rig), the sculpted head with real hair and beard, and hands. */
   private sculpt(L: AvatarLook, defs: Record<string, JointDef>, mat: THREE.Material) {
+    this.heroMat = mat;
     const H = heroSculpt(L, defs);
     const geo = (p: Part) => {
       const g = new THREE.BufferGeometry();
@@ -901,6 +991,7 @@ export class Avatar {
       g.setAttribute("surf", new THREE.BufferAttribute(p.surf, 3));
       if (p.feat) g.setAttribute("feat", new THREE.BufferAttribute(p.feat, 4));
       if (p.flow) g.setAttribute("flow", new THREE.BufferAttribute(p.flow, 1));
+      if (p.musc) g.setAttribute("musc", new THREE.BufferAttribute(p.musc, 4));
       if (p.skinIndex && p.skinWeight) {
         g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(p.skinIndex, 4));
         g.setAttribute("skinWeight", new THREE.BufferAttribute(p.skinWeight, 4));
@@ -968,6 +1059,7 @@ export class Avatar {
     this.root.updateMatrixWorld(true);
     // Head and hands ride on their bones.
     const hg = geo(H.head);
+    if (L.portrait && L.body !== "female") this.portrait(L.portrait, hg, H.head, mat);
     // Expression shapes, shared with the hair, brow and beard shells (same vertices).
     const morphs = faceMorphs(H.head.pos, L.body === "female");
     const morphAttrs = EXPR_SHAPES.map((k) => new THREE.BufferAttribute(morphs[k], 3));
@@ -1008,7 +1100,9 @@ export class Avatar {
         g.morphTargetsRelative = true;
       }
       const long = L.hairStyle === "long" || L.hairStyle === "ponytail" || L.hairStyle === "waves";
-      const o: FurOpts = kind === 1 ? { shells: 14, density: long ? 1900 : 1500, gravity: long ? 0.35 : 0.1, thickness: long ? 0.36 : 0.42, curl: L.hairStyle === "curly" ? 0.9 : long ? 0.04 : 0.1 } : { shells: 10, density: 2100, gravity: 0.25, thickness: 0.38, curl: 0.3 };
+      const o: FurOpts = kind === 1 ? { shells: 14, density: long ? 1900 : 1500, gravity: long ? 0.35 : 0.1, thickness: long ? 0.36 : 0.42, curl: L.hairStyle === "curly" ? 0.9 : long ? 0.04 : 0.1 } : L.portrait
+            ? { shells: 5, density: 2600, gravity: 0.05, thickness: 0.14, curl: 0.25 } // fine, sparse stubble over the art's skin
+            : { shells: 10, density: 2100, gravity: 0.25, thickness: 0.38, curl: 0.3 };
       const shells = furShells(g, o);
       // The shells share the face's expression shapes: give every instance its weights now
       // (an instanced mesh with morph targets needs its morph texture before the first draw).
@@ -1021,6 +1115,49 @@ export class Avatar {
       this.j.head.add(shells);
     }
   }
+
+  /** Portrait face: where the art goes on the head (skin facing forward), and the art itself. */
+  private faceU: { uFaceOn: { value: number }; uLids: { value: THREE.Vector2 }; uSweat: { value: number }; uFace: { value: THREE.Texture } } | null = null;
+  private portrait(url: string, g: THREE.BufferGeometry, h: Part, mat: THREE.Material) {
+    const n = h.pos.length / 3, w = new Float32Array(n);
+    for (let v = 0; v < n; v++) {
+      if (h.furKind && h.furKind[v] === 1) continue; // (the stubble's base shows the art; strands grow over it)
+      const nz = h.nrm[v * 3 + 2], z = h.pos[v * 3 + 2];
+      w[v] = THREE.MathUtils.smoothstep(nz, 0.05, 0.45) * THREE.MathUtils.smoothstep(z, 0.0, 0.03);
+    }
+    g.setAttribute("photo", new THREE.BufferAttribute(w, 1));
+    const U = (mat as THREE.MeshStandardMaterial).userData?.face;
+    if (!U) return;
+    this.faceU = U;
+    if (typeof window === "undefined") return;
+    let tex = FACES.get(url);
+    if (!tex) {
+      tex = new THREE.TextureLoader().load(url, (t) => {
+        t.userData.ready = true;
+        for (const f of t.userData.waiting ?? []) f();
+      });
+      tex.anisotropy = 4;
+      tex.userData.waiting = [];
+      FACES.set(url, tex);
+    }
+    const on = () => {
+      U.uFace.value = tex!;
+      U.uFaceOn.value = 1;
+    };
+    if (tex.userData.ready) on();
+    else tex.userData.waiting.push(on);
+  }
+  /** The gym pump per muscle group (arms, chest, shoulders/back, legs), 0 → 1 (hero figures). */
+  pump(arms: number, chest: number, back: number, legs: number) {
+    const U = this.faceU ?? (this.heroMat?.userData?.face as typeof this.faceU & { uPump: { value: THREE.Vector4 } });
+    (U as unknown as { uPump?: { value: THREE.Vector4 } })?.uPump?.value.set(arms, chest, back, legs);
+  }
+  /** Sweat on the skin, 0 (dry) → 1 (dripping): glossy skin and beads (hero figures). */
+  set sweat(v: number) {
+    const U = this.faceU ?? (this.heroMat?.userData?.face as typeof this.faceU);
+    if (U) U.uSweat.value = THREE.MathUtils.clamp(v, 0, 1);
+  }
+  private heroMat: THREE.Material | null = null;
 
   /** Ease the face towards the current expression (morph weights, lids, head tilt). */
   private faceStep(dt: number) {
@@ -1217,6 +1354,12 @@ export class Avatar {
     }
     this.blinkV = Math.max(0, this.blinkV - dt * 6.5);
     this.faceStep(dt);
+    if (this.faceU) {
+      // The painted face's lids: blinks, and the expression's lids (a smoulder half-closes, a wink shuts one).
+      const b = Math.sin(Math.min(1, this.blinkV) * Math.PI);
+      const cl = (x: number) => THREE.MathUtils.clamp((x - 1.45) / 0.85, 0, 1);
+      this.faceU.uLids.value.set(Math.max(b, cl(this.lidBase[0])), Math.max(b, cl(this.lidBase[1])));
+    }
     this.flowStep(dt);
     this.look += (THREE.MathUtils.clamp(this.lookYaw, -1, 1) - this.look) * Math.min(1, dt * 8);
     this.apply(this.target(state), 1 - Math.exp(-dt * (state === "golfhit" ? 30 : state === "golfaddr" ? 16 : state === "walk" || state === "run" ? 11 : 7)));

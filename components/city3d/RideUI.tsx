@@ -1401,6 +1401,7 @@ function Wardrobe({ ride, onClose }: { ride: Ride; onClose: () => void }) {
           </>
         ) : (
           <>
+            {tog("🎨 Portrait face", p.face !== "sculpt", { face: p.face === "sculpt" ? "art" : "sculpt" })}
             {tog("🌊 Medium waves", (p.hisHair ?? "") === "flow", { hisHair: "flow" })}
             {tog("💈 Swept back", (p.hisHair ?? "") === "swept", { hisHair: "swept" })}
             {tog("Dark", (p.hisHairColor ?? "dark") === "dark", { hisHairColor: "dark" })}

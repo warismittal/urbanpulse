@@ -399,6 +399,11 @@ export interface HeroOpts {
   wavy?: boolean;
   /** His beard: a short, even stubble instead of the full beard. */
   stubble?: boolean;
+  /**
+   * A painted portrait face (the art is projected onto the head by the figure shader): the face
+   * is left smooth — no sculpted brows, beard, eye sockets or lids, no mole — for the art to sit on.
+   */
+  portrait?: boolean;
   /** Her hair: curtain bangs parted in the middle, sweeping to the cheekbones. */
   bangs?: boolean;
   /** His hair: thick, swept back and to the side with soft waves, shorter at the sides. */
@@ -425,6 +430,8 @@ export interface Part extends Surface {
   furKind?: Uint8Array; // 1 hair, 2 beard
   skinIndex?: Uint16Array;
   skinWeight?: Float32Array;
+  /** Muscle groups for the gym pump: x arms, y chest, z shoulders/back, w legs. */
+  musc?: Float32Array;
 }
 
 /** Bones the body skin is weighted to, in this order. */
@@ -540,12 +547,14 @@ export function sculptHero(joints: Record<string, JointDef>, o: HeroOpts, res = 
   } else {
     // His chest: broad pecs with a clear lower edge.
     // Bare, they're fuller and squarer, with a sharp lower edge (the references: heavy, rounded pecs).
-    for (const s of [-1, 1]) defs.push(E("chest", [s * 0.062, 0.163, bare || o.muscle ? 0.062 : 0.058], bare || o.muscle ? [0.088, 0.066, 0.064] : [0.082, 0.062, 0.058], "chest", "torso"));
+    // (The references: heavy, rounded pecs with a hard lower line, full at the outer edge.)
+    for (const s of [-1, 1]) defs.push(E("chest", [s * 0.063, 0.162, bare || o.muscle ? 0.065 : 0.058], bare || o.muscle ? [0.09, 0.068, 0.066] : [0.082, 0.062, 0.058], "chest", "torso"));
+    if (bare || o.muscle) for (const s of [-1, 1]) defs.push(E("chest", [s * 0.075, 0.138, 0.078], [0.062, 0.038, 0.05], "chest", "torso")); // the full lower pec
     if (bare) {
       // A six-pack in three rows, the lowest a touch smaller; obliques and the V at the hips;
       // serratus along the ribs; traps sloping into the neck; collarbones.
       for (const [y, rx, ry] of [[0.205, 0.022, 0.028], [0.14, 0.023, 0.03], [0.075, 0.022, 0.03], [0.012, 0.02, 0.024]])
-        for (const x of [-0.026, 0.026]) defs.push(E("spine", [x, y, 0.104 - (y < 0.03 ? 0.004 : 0)], [rx, ry, 0.016], y > 0.15 ? [["spine", 0.6], ["chest", 0.4]] : "spine", "torso"));
+        for (const x of [-0.026, 0.026]) defs.push(E("spine", [x, y, 0.1 - (y < 0.03 ? 0.004 : 0)], [rx * 1.08, ry, 0.0125], y > 0.15 ? [["spine", 0.6], ["chest", 0.4]] : "spine", "torso"));
       for (const s of [-1, 1]) {
         defs.push(E("spine", [s * 0.1, 0.06, 0.06], [0.034, 0.09, 0.04], "spine", "torso")); // obliques
         defs.push(K("hips", [s * 0.1, 0.06, 0.1], [s * 0.035, -0.06, 0.125], 0.012, 0.006, "hips", "torso")); // the V (Adonis belt)
@@ -569,14 +578,19 @@ export function sculptHero(joints: Record<string, JointDef>, o: HeroOpts, res = 
   const pocket = o.hoodie && !fem ? E("spine", [0, 0.07, 0.1], [0.13, 0.07, 0.046], "spine", "pocket") : null;
   const neck = new Union(
     [
-      K("neck", [0, -0.07, fem ? -0.012 : -0.006], [0, 0.085, fem ? -0.006 : 0.012], fem ? 0.047 : 0.072, fem ? 0.032 : 0.062, [["neck", 0.8], ["chest", 0.2]], "skin"),
-      E("neck", [0, 0.085, fem ? -0.006 : 0.012], fem ? [0.033, 0.027, 0.037] : [0.058, 0.035, 0.058], [["neck", 0.45], ["head", 0.55]], "skin"),
+      // His neck: strong at the base (traps and the sternomastoids), slimming into the jaw — not a pillar.
+      K("neck", [0, -0.07, fem ? -0.012 : -0.006], [0, 0.085, fem ? -0.006 : 0.006], fem ? 0.047 : 0.066, fem ? 0.032 : 0.05, [["neck", 0.8], ["chest", 0.2]], "skin"),
+      E("neck", [0, 0.085, fem ? -0.006 : 0.004], fem ? [0.033, 0.027, 0.037] : [0.049, 0.032, 0.05], [["neck", 0.45], ["head", 0.55]], "skin"),
+      ...(fem ? [] : [-1, 1].map((s) => K("neck", [s * 0.03, 0.07, 0.03], [s * 0.012, -0.045, 0.05], 0.011, 0.013, [["neck", 0.7], ["chest", 0.3]], "skin"))), // sternomastoids
     ],
     0.02,
   );
   let trunk: Field = new Union([new Union([...torso, ...(hem ? [hem] : []), ...(pocket ? [pocket] : [])], 0.05), ...defs], bare ? 0.012 : fem ? 0.022 : 0.03);
   if (bare && !fem) {
     trunk = new Sub(trunk, new Cone(pt("spine", [0, -0.02, 0.122]), pt("spine", [0, 0.25, 0.118]), 0.0028, 0.0028), 0.007); // linea alba
+    // The tendinous lines between the rows of the six-pack (deep cut, like the references).
+    for (const y of [0.173, 0.108, 0.044]) trunk = new Sub(trunk, new Cone(pt("spine", [-0.05, y - 0.004, 0.116]), pt("spine", [0.05, y + 0.004, 0.116]), 0.0026, 0.0026), 0.006);
+
     trunk = new Sub(trunk, new Cone(pt("chest", [-0.02, 0.118, 0.118]), pt("chest", [0.02, 0.118, 0.118]), 0.003, 0.003), 0.006); // the line under the pecs, mid-chest
   }
   if (fem && dress) trunk = new Sub(trunk, new Ell(pt("chest", [0, 0.118, 0.13]), [0.01, 0.028, 0.018], inv("chest")), 0.012); // the soft valley between
@@ -679,7 +693,7 @@ export function sculptHero(joints: Record<string, JointDef>, o: HeroOpts, res = 
   }
 
   const bodySurf = polygonize(body, res.body);
-  const bodyPart = paintBody(bodySurf, prims, o, W);
+  const bodyPart = paintBody(bodySurf, prims, o, W, body);
 
   /* Head (head-local) and hands (hand-local). */
   const headPart = sculptHead(o, res.head);
@@ -687,8 +701,9 @@ export function sculptHero(joints: Record<string, JointDef>, o: HeroOpts, res = 
   return { body: bodyPart, head: headPart, hands };
 }
 
-function paintBody(S: Surface, prims: Prim[], o: HeroOpts, W: Record<string, Mat>): Part {
+function paintBody(S: Surface, prims: Prim[], o: HeroOpts, W: Record<string, Mat>, field: Field): Part {
   const n = S.pos.length / 3;
+  const musc = new Float32Array(n * 4);
   const col = new Float32Array(n * 3), surf = new Float32Array(n * 3);
   const feat = new Float32Array(n * 4), flow = new Float32Array(n);
   const skinIndex = new Uint16Array(n * 4), skinWeight = new Float32Array(n * 4);
@@ -724,6 +739,19 @@ function paintBody(S: Surface, prims: Prim[], o: HeroOpts, W: Record<string, Mat
     }
     const top4 = [...w.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
     const sum = top4.reduce((s, e) => s + e[1], 0) || 1;
+    {
+      // Which muscles this vertex belongs to, for the gym pump: x arms, y chest, z shoulders/back, w legs.
+      let tw = 0;
+      for (const [, bw] of w) tw += bw;
+      const g = (b: string) => (w.get(b) ?? 0) / (tw || 1);
+      const nx = S.nrm[v * 3 + 2];
+      const front = Math.min(1, Math.max(0, (z - hz - 0.02) / 0.04));
+      musc[v * 4] = Math.min(1, g("armL") + g("armR") + (g("foreL") + g("foreR")) * 0.7);
+      musc[v * 4 + 1] = Math.min(1, g("chest") * front * Math.max(0, nx) * Math.exp(-(((y - chestY - 0.155) / 0.07) ** 2)) * 1.4);
+      musc[v * 4 + 2] = Math.min(1, g("shoulderL") + g("shoulderR") + g("chest") * (1 - front) * 0.7);
+      // (Legs are stored as 1 − amount: a mesh without this attribute reads (0, 0, 0, 1) = no pump.)
+      musc[v * 4 + 3] = 1 - Math.min(1, g("thighL") + g("thighR") + (g("shinL") + g("shinR")) * 0.6);
+    }
     top4.forEach(([b, bw], i) => {
       skinIndex[v * 4 + i] = Math.max(0, BODY_BONES.indexOf(b));
       skinWeight[v * 4 + i] = bw / sum;
@@ -824,9 +852,17 @@ function paintBody(S: Surface, prims: Prim[], o: HeroOpts, W: Record<string, Mat
       // A little darker in the areolae and where muscles meet.
       for (const q of [-1, 1]) if (Math.hypot(x - q * 0.07, y - (chestY + 0.155), z > 0.05 ? 0 : 1) < 0.011) shade = 0.72;
     }
-    col[v * 3] = p.c[0] * shade;
-    col[v * 3 + 1] = p.c[1] * shade;
-    col[v * 3 + 2] = p.c[2] * shade;
+    // Baked occlusion: creases, armpits, under the pecs, where cloth meets skin get a soft,
+    // warm shadow (skin darkens towards a deeper, redder brown rather than grey).
+    const nx0 = S.nrm[v * 3], ny0 = S.nrm[v * 3 + 1], nz0 = S.nrm[v * 3 + 2];
+    let ao = 0;
+    for (const r of [0.012, 0.03]) ao += Math.min(1, Math.max(0, field.d(x + nx0 * r, y + ny0 * r, z + nz0 * r) / r));
+    ao = ao / 2;
+    const occ = 0.7 + 0.3 * ao;
+    const warm = key === "skin" ? 1 - occ : 0;
+    col[v * 3] = p.c[0] * shade * occ * (1 + warm * 0.25);
+    col[v * 3 + 1] = p.c[1] * shade * occ * (1 - warm * 0.05);
+    col[v * 3 + 2] = p.c[2] * shade * occ * (1 - warm * 0.1);
     surf.set(p.s, v * 3);
     // Detail masks for the shader: chest hair, veins, moles (skin only).
     if (key === "skin") {
@@ -843,7 +879,7 @@ function paintBody(S: Surface, prims: Prim[], o: HeroOpts, W: Record<string, Mat
     }
     if (tag === "skirt" && o.dress) flow[v] = Math.min(1, Math.max(0, (hipsY + 0.04 - y) / Math.max(0.2, o.dress.hem + 0.04)));
   }
-  return { ...S, col, surf, skinIndex, skinWeight, feat, flow };
+  return { ...S, col, surf, skinIndex, skinWeight, feat, flow, musc };
 }
 
 /* ------------------------------------------------------------------ head */
@@ -858,7 +894,21 @@ export function sculptHead(o: HeroOpts, h: number): Part {
   const skull = new Union(
     [
       // Hers: a smooth oval — soft brow, high rounded cheeks, a gently tapered jaw and a small rounded chin.
-      ...(fem
+      ...(o.portrait && !fem
+        ? [
+            // A portrait: one smooth, lean face (the art brings its own features and shading) —
+            // a long oval, gently defined cheekbones, a clean jawline into a firm chin.
+            e([0, 0.108, -0.014], [0.076, 0.094, 0.1]),
+            e([0, 0.126, 0.03], [0.065, 0.052, 0.062]),
+            e([0, 0.072, 0.044], [0.055, 0.058, 0.058]),
+            e([0, 0.03, 0.04], [0.045, 0.046, 0.058]),
+            e([0, -0.014, 0.06], [0.025, 0.022, 0.025]), // chin
+            ...mirror((s) => k([s * 0.054, 0.045, -0.004], [s * 0.018, -0.014, 0.056], 0.013, 0.012)), // jawline
+            ...mirror((s) => e([s * 0.05, 0.087, 0.058], [0.02, 0.014, 0.022])), // cheekbones
+            ...mirror((s) => k([s * 0.05, 0.114, 0.072], [s * 0.012, 0.119, 0.09], 0.01, 0.0095)), // brow
+            k([0, -0.075, -0.014], [0, 0.02, -0.01], 0.045, 0.045), // neck stub
+          ]
+        : fem
         ? [
             // Hers: a soft heart-shaped face — rounded forehead, full apple cheeks set high under
             // the eyes, a short lower face tapering to a small rounded chin. Eyes sit in the face.
@@ -892,7 +942,7 @@ export function sculptHead(o: HeroOpts, h: number): Part {
             k([0, -0.075, -0.012], [0, 0.03, -0.004], 0.05, 0.054), // neck stub
           ]),
     ],
-    fem ? 0.017 : 0.022,
+    fem ? 0.017 : o.portrait ? 0.026 : 0.022,
   );
   const nose = fem
     ? new Union(
@@ -923,7 +973,9 @@ export function sculptHead(o: HeroOpts, h: number): Part {
         ],
         0.004,
       )
-    : new Union([e([0, 0.0385, 0.0985], [0.0195, 0.0058, 0.0088]), e([0, 0.027, 0.0975], [0.0178, 0.0068, 0.009])], 0.004);
+    : o.portrait
+      ? new Union([e([0, 0.0385, 0.0955], [0.019, 0.0055, 0.0075]), e([0, 0.027, 0.0945], [0.0172, 0.0064, 0.0078])], 0.004)
+      : new Union([e([0, 0.0385, 0.0985], [0.0195, 0.0058, 0.0088]), e([0, 0.027, 0.0975], [0.0178, 0.0068, 0.009])], 0.004);
   // Ears: rim, a hollow bowl and a lobe (hers smaller and finer).
   const ears = mirror((s) => {
     const k0 = fem ? 0.86 : 1;
@@ -931,8 +983,13 @@ export function sculptHead(o: HeroOpts, h: number): Part {
     return new Sub(outer, e([s * 0.087, 0.086, -0.006], [0.0065 * k0, 0.016 * k0, 0.011 * k0]), 0.004);
   });
   let face: Field = new Union([skull, nose, lips, ...ears], 0.006);
-  // Carve eye sockets, nostrils and the line of the mouth.
+  // Carve eye sockets, nostrils and the line of the mouth (a portrait keeps the eyes smooth).
   for (const s of [-1, 1]) {
+    if (o.portrait) {
+      // Just the soft hollow the eyes sit in, so the painted eyes catch a little shadow.
+      face = new Sub(face, e([s * 0.036, 0.099, 0.108], [0.016, 0.009, 0.006]), 0.008);
+      continue;
+    }
     face = new Sub(face, fem ? e([s * 0.036, 0.099, 0.097], [0.0145, 0.0105, 0.01]) : e([s * 0.036, 0.1, 0.1], [0.0165, 0.012, 0.012]), fem ? 0.006 : 0.007);
     if (!fem) face = new Sub(face, e([s * 0.0085, 0.0505, 0.111], [0.0042, 0.003, 0.0055]), 0.002);
   }
@@ -946,7 +1003,7 @@ export function sculptHead(o: HeroOpts, h: number): Part {
     // so only the lid margins show round the eye.
     return new Sub(e([c[0], c[1] + 0.0004, c[2] - 0.001], [0.0152, 0.0146, 0.0142]), e([c[0] + s * 0.001, c[1] - 0.0006, c[2] + 0.0145], [0.0118, 0.0049, 0.0125]), 0.002);
   });
-  face = new Union([face, ...lids], 0.01);
+  if (!o.portrait) face = new Union([face, ...lids], 0.01);
   const skin = face;
 
   // Hair: a shell above the hairline, swept up (quiff) or a mop of tight curls; or hers —
@@ -1066,7 +1123,7 @@ export function sculptHead(o: HeroOpts, h: number): Part {
     ? new Bumpy(new Union(mirror((s) => new Union([k([s * 0.015, 0.1222, 0.0955], [s * 0.037, 0.1268, 0.093], 0.0019, 0.0018), k([s * 0.037, 0.1268, 0.093], [s * 0.055, 0.1215, 0.082], 0.0018, 0.001)], 0.002)), 0.002), 0, 0.0005, [400, 400, 400], 0, 1)
     : // His: thick, straight, low over the eyes, with a slight lift at the arch.
       new Bumpy(new Union(mirror((s) => new Union([k([s * 0.016, 0.1205, 0.1005], [s * 0.038, 0.1225, 0.0975], 0.0054, 0.0048), k([s * 0.038, 0.1225, 0.0975], [s * 0.056, 0.1185, 0.086], 0.0048, 0.003)], 0.002)), 0.002), 0, 0.0009, [400, 400, 400], 0, 1);
-  const parts: [Field, string][] = [[skin, "skin"], [hair, "hair"], [brows, "brow"], ...(beard ? [[beard, "beard"] as [Field, string]] : [])];
+  const parts: [Field, string][] = o.portrait ? [[skin, "skin"], [hair, "hair"], ...(beard ? [[beard, "beard"] as [Field, string]] : [])] : [[skin, "skin"], [hair, "hair"], [brows, "brow"], ...(beard ? [[beard, "beard"] as [Field, string]] : [])];
   const all = new Union(parts.map((p) => p[0]), 0.003);
   const S = polygonize(all, h, o.long || o.wavy ? { lo: [-0.11, -0.25, -0.2], hi: [0.11, 0.23, 0.14] } : { lo: [-0.1, -0.09, -0.13], hi: [0.1, 0.23, 0.14] });
   const n = S.pos.length / 3;
@@ -1109,7 +1166,7 @@ export function sculptHead(o: HeroOpts, h: number): Part {
       s = lip > 0.5 ? P.lips.s : P.skin.s;
       // A beauty mark (hers, above the lip) or a small mole on his cheek.
       const mole = fem ? Math.hypot(x + 0.021, y - 0.061) : Math.hypot(x + 0.047, y - 0.066);
-      if (z > 0.05 && mole < (fem ? 0.0019 : 0.0022)) c = [0.12, 0.065, 0.045];
+      if (z > 0.05 && mole < (fem ? 0.0019 : 0.0022) && !o.portrait) c = [0.12, 0.065, 0.045];
     }
     col.set(c, v * 3);
     surf.set(s, v * 3);

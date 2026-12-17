@@ -2,6 +2,29 @@
 
 What changed in each update. Newest first.
 
+## Update 38 — Waris's portrait face, sweat and the gym pump, a sharper build
+
+**His face from the reference art** — Waris now wears the face from his warrior portraits: the
+art (`public/faces/waris-face.png`, aligned to the head and partly de-lit) is projected onto a new,
+smoother, leaner head shape — oval-oblong, defined cheekbones, clean jaw into a firm chin — with
+the scar, hazel eyes and brows from the art. It still blinks, winks and smoulders (the lids are
+drawn down over the painted eyes) and takes the smile/grin/pout shapes. Real stubble strands grow
+over it (short, sparse shells instead of a painted-on beard). Warm tan skin and brown hair with
+sun-lit ends to match. 🎨 Portrait face in the wardrobe switches back to the sculpted face.
+
+**Sweat while you train** — the longer a workout runs, the more the skin glistens: a satin wet
+sheen (not plastic) and small beads that catch the light, drying off slowly afterwards.
+
+**The pump** — the muscles a lift works fill out over the set and swell further on each rep's
+squeeze: chest and triceps on push-ups and bench, lats/shoulders and arms on muscle-ups, legs on
+squats, biceps on curls. Veins on the arms come up as they pump.
+
+**A sharper build (from the new body references)** — heavier, rounder pecs with a full lower
+line; a deeper-cut six-pack (tendinous lines between the rows, flatter blocks); a slimmer neck
+that tapers into the jaw with the sternomastoids showing, instead of a thick pillar; baked
+occlusion so creases, armpits, the underside of the pecs and where clothes meet skin get a soft,
+warm shadow. His chain is now 124 separate interlocking links.
+
 ## Update 37 — Home gym workouts; Pulsegram clips and Reels
 
 **Work out at the home gym** — walk up to the kit and press **E**, or pick from the 🏠 Home panel:
