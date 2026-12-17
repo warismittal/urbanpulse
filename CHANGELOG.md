@@ -2,6 +2,18 @@
 
 What changed in each update. Newest first.
 
+## Update 40 — Deadlifts and overhead press, a 🏋️ Gym button, a neater look, her neck
+
+- **Two new lifts with a loaded barbell:** **Deadlifts** (hinge down with a flat back, bar from the
+  floor to the hips and back) and the **Overhead press** (from the shoulders to arms locked out
+  overhead). Both in the gym (E at their spots in front of the mirror), the 🏠 Home panel and the
+  workout bar — seven lifts in all, each with its own pump, sweat and kcal.
+- **🏋️ Gym button** in the top bar: straight to the home gym with the gym kit on.
+- **His hair:** swept back with short sides — a neater, sharper look that suits the face (same
+  strands/texture). The other styles are still in the wardrobe.
+- **Her neck:** her head sits lower on a fuller neck, so it reads as one with the face and
+  shoulders instead of a long stalk.
+
 ## Update 39 — Cleaner forehead, real hair strands, chain round the neck, gym kit
 
 - **Forehead:** the loose painted hairs on his forehead are gone, and the face art now runs up to

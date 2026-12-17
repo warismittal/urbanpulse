@@ -1188,6 +1188,8 @@ export class Home {
     this.actSpots.bench = { x: X(2.6), y: Y(0.62), z: Z(7.75), yaw: -Math.PI / 2, state: "bench", lie: true, prop: "barbell", stand: { x: X(4.0), z: Z(7.05) }, label: "Bench press" };
     this.actSpots.muscleup = { x: X(5.35), y: Y(0.15), z: Z(9.55), yaw: 0, state: "muscleup", stand: { x: X(5.35), z: Z(8.35) }, label: "Muscle-ups on the rack's pull-up bar" };
     this.actSpots.squat = { x: X(4.9), y: Y(0.02), z: Z(6.0), yaw: Math.PI, state: "squat", prop: "barbell", stand: { x: X(4.9), z: Z(6.0) }, label: "Back squats (watch your form in the mirror)" };
+    this.actSpots.deadlift = { x: X(3.4), y: Y(0.02), z: Z(6.1), yaw: Math.PI, state: "deadlift", prop: "barbell", stand: { x: X(3.4), z: Z(6.1) }, label: "Deadlifts (bar from the floor)" };
+    this.actSpots.press = { x: X(3.4), y: Y(0.02), z: Z(4.95), yaw: Math.PI, state: "press", prop: "barbell", stand: { x: X(3.4), z: Z(4.95) }, label: "Overhead press (in front of the mirror)" };
     this.actSpots.curl = { x: X(1.9), y: Y(0.02), z: Z(6.9), yaw: Math.PI, state: "curl", prop: "dumbbells", stand: { x: X(1.9), z: Z(6.9) }, label: "Dumbbell curls" };
     const steel = "#3a3d42", chrome = "#c9ccd0", black = "#16171a", red = "#c3262d", yellow = "#f2c230";
     const cylX = (mat: "metal" | "dark" | "fabric", r: number, len: number, a: number, h: number, b: number, c: string, seg = 20) => this.add(L1, mat, tint(at(new THREE.CylinderGeometry(r, r, len, seg).rotateZ(Math.PI / 2), X(a), Y(h), Z(b)), c));

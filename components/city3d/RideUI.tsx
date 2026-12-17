@@ -270,6 +270,9 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
               <button className={cn(dark, "px-3 py-2.5 text-[13px] font-semibold active:scale-95", homeOpen && "bg-white/25")} onClick={() => setHomeOpen((o) => !o)} aria-expanded={homeOpen}>
                 🏠 Home
               </button>
+              <button className={cn(dark, "px-3 py-2.5 text-[13px] font-semibold active:scale-95")} onClick={() => ride.goTo("gym")} title="Go to the home gym with your gym kit on">
+                🏋️ Gym
+              </button>
               <span className={cn(dark, "flex items-center overflow-hidden p-0 text-[15px] font-semibold")}>
                 <button className="px-3 py-2 hover:bg-white/10 active:scale-95" onClick={() => ride.zoom(1 / 1.35)} aria-label="Zoom in" title="Zoom in (+ / scroll / pinch)">
                   ＋
@@ -571,6 +574,8 @@ const WORKOUTS = [
   ["bench", "🏋️", "Bench"],
   ["muscleup", "🧗", "Muscle-ups"],
   ["squat", "🦵", "Squats"],
+  ["deadlift", "🏋️‍♂️", "Deadlift"],
+  ["press", "🙌", "OH press"],
   ["curl", "💪", "Curls"],
 ] as const;
 

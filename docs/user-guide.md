@@ -113,7 +113,7 @@ the kit — **E** starts the exercise you're next to — or pick one from the pa
 - **Push-ups** on the floor facing the mirror wall, **Bench press** on the bench (with a loaded
   barbell), **Muscle-ups** on the power rack's pull-up bar (dead hang → pull → over the bar →
   press out), **Back squats** with the bar on your back in front of the mirror, and alternating
-  **Dumbbell curls**.
+  **Dumbbell curls**, **Deadlifts** and the **Overhead press** (🏋️ Gym in the top bar goes straight there).
 - A rep counter shows how many you've done; switch exercise from the bar under it, **✓ Done**
   (or W/A/S/D) to stand up. Waris changes into his gym look for it.
 - Going there from Maps → *Home gym* puts the **gym kit** on: gym look, shaker in hand, earbuds

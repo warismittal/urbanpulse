@@ -579,8 +579,8 @@ export function sculptHero(joints: Record<string, JointDef>, o: HeroOpts, res = 
   const neck = new Union(
     [
       // His neck: strong at the base (traps and the sternomastoids), slimming into the jaw — not a pillar.
-      K("neck", [0, -0.07, fem ? -0.012 : -0.006], [0, 0.085, fem ? -0.006 : 0.006], fem ? 0.047 : 0.066, fem ? 0.032 : 0.05, [["neck", 0.8], ["chest", 0.2]], "skin"),
-      E("neck", [0, 0.085, fem ? -0.006 : 0.004], fem ? [0.033, 0.027, 0.037] : [0.049, 0.032, 0.05], [["neck", 0.45], ["head", 0.55]], "skin"),
+      K("neck", [0, -0.07, fem ? -0.012 : -0.006], [0, 0.085, fem ? -0.006 : 0.006], fem ? 0.052 : 0.066, fem ? 0.039 : 0.05, [["neck", 0.8], ["chest", 0.2]], "skin"),
+      E("neck", [0, 0.085, fem ? -0.006 : 0.004], fem ? [0.039, 0.03, 0.042] : [0.049, 0.032, 0.05], [["neck", 0.45], ["head", 0.55]], "skin"),
       ...(fem ? [] : [-1, 1].map((s) => K("neck", [s * 0.03, 0.07, 0.03], [s * 0.012, -0.045, 0.05], 0.011, 0.013, [["neck", 0.7], ["chest", 0.3]], "skin"))), // sternomastoids
     ],
     0.02,
@@ -922,7 +922,7 @@ export function sculptHead(o: HeroOpts, h: number): Part {
             ...mirror((s) => e([s * 0.053, 0.092, 0.05], [0.019, 0.017, 0.026])), // high cheekbones
             ...mirror((s) => k([s * 0.042, 0.064, 0.012], [s * 0.014, 0.022, 0.046], 0.009, 0.008)), // a clean jawline
             ...mirror((s) => k([s * 0.048, 0.117, 0.072], [s * 0.012, 0.121, 0.088], 0.0085, 0.0085)), // soft brow
-            k([0, -0.075, -0.024], [0, 0.03, -0.018], 0.029, 0.03), // neck stub
+            k([0, -0.075, -0.022], [0, 0.03, -0.016], 0.035, 0.035), // neck stub (a natural neck, not a stalk)
             ...mirror((s) => e([s * 0.036, 0.098, 0.084], [0.017, 0.015, 0.012])), // eye beds (the eyes sit in them)
           ]
         : [

@@ -508,7 +508,7 @@ function rectsOverlap(ax: number, az: number, ay: number, aL: number, aW: number
   return true;
 }
 
-const WORKOUT_NAME: Record<Workout, string> = { pushup: "Push-ups", bench: "Bench press", muscleup: "Muscle-ups", squat: "Back squats", curl: "Dumbbell curls" };
+const WORKOUT_NAME: Record<Workout, string> = { pushup: "Push-ups", bench: "Bench press", muscleup: "Muscle-ups", squat: "Back squats", curl: "Dumbbell curls", deadlift: "Deadlifts", press: "Overhead press" };
 
 const ROAD = {
   car: { wheelbase: 2.6, vmax: 33, boost: 46, accel: 6.5, lock: 0.55, half: 0.8, nose: 2.2, r: 2.2, sound: 55 },
@@ -617,6 +617,8 @@ export type WardrobePick = {
   face?: "art" | "sculpt";
   /** Set once the saved look has been moved to the update-38 portrait face. */
   v38?: boolean;
+  /** …and to update 39's swept-back hair (suits the portrait face). */
+  v39?: boolean;
   /** Her face-framing lengths (with the waist-length waves). */
   framing?: boolean;
   /** Her nose pin. */
@@ -651,10 +653,11 @@ const DEFAULT_PICK: WardrobePick = {
   herTop: "kurta-rose",
   herBottom: "jeans-blue",
   herShoes: "flats-blush",
-  hisHair: "flow",
+  hisHair: "swept",
   hisHairColor: "brown",
   face: "art",
   v38: true,
+  v39: true,
   framing: true,
   nosePin: true,
   v32: true,
@@ -1318,6 +1321,7 @@ export class Ride {
           ...(v.v31 ? {} : { herHair: "waves", bow: true, chestHair: true, v31: true }),
           ...(v.v38 ? {} : { face: "art", hisHairColor: "brown", hisHair: v.hisHair === "curly" || v.hisHair === "quiff" ? "flow" : v.hisHair, v38: true }),
           ...(v.v32 ? {} : { hisHair: "flow", framing: true, nosePin: true, herTop: "kurta-rose", herEarrings: "jhumka", bow: false, glasses: false, ...(v.top === "hoodie-red" || !v.top ? { top: "shirt-crisp" } : {}), v32: true }),
+          ...(v.v39 ? {} : { hisHair: "swept", v39: true }),
         };
     } catch {
       /* storage unavailable */
@@ -2976,10 +2980,10 @@ export class Ride {
   private bodyHeat(a: Avatar, dt: number, kind: Workout | null) {
     this.sweatV = kind ? Math.min(1, this.sweatV + dt * 0.014) : Math.max(0, this.sweatV - dt * 0.004);
     // Rough energy use per second of each lift (a 75 kg man; an estimate, not a tracker).
-    if (kind && this.session) this.session.kcal += dt * ({ pushup: 0.13, bench: 0.1, muscleup: 0.17, squat: 0.15, curl: 0.07 } as Record<Workout, number>)[kind];
+    if (kind && this.session) this.session.kcal += dt * ({ pushup: 0.13, bench: 0.1, muscleup: 0.17, squat: 0.15, curl: 0.07, deadlift: 0.17, press: 0.11 } as Record<Workout, number>)[kind];
     a.sweat = this.sweatV;
     // Which groups each lift works: arms, chest, shoulders/back, legs.
-    const T: Record<Workout, number[]> = { pushup: [0.6, 1, 0.5, 0], bench: [0.6, 1, 0.5, 0], muscleup: [1, 0.5, 1, 0], squat: [0.1, 0, 0.35, 1], curl: [1, 0, 0.2, 0] };
+    const T: Record<Workout, number[]> = { pushup: [0.6, 1, 0.5, 0], bench: [0.6, 1, 0.5, 0], muscleup: [1, 0.5, 1, 0], squat: [0.1, 0, 0.35, 1], curl: [1, 0, 0.2, 0], deadlift: [0.45, 0.1, 1, 0.8], press: [0.8, 0.3, 1, 0] };
     const tgt = kind ? T[kind] : [0, 0, 0, 0];
     const squeeze = kind ? 0.35 + 0.65 * a.rep.depth : 0;
     const out = this.pumpV.map((v, i) => {

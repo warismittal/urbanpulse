@@ -25,9 +25,9 @@ import { mergeParts } from "./vehicles";
 export type AvatarState = "idle" | "walk" | "run" | "jump" | "wave" | "dance" | "sit" | "drive" | "bike" | "pockets" | "phone" | "shoot" | "swing" | "kick" | "golfaddr" | "golfhit" | "cook" | "eat" | "sleep" | "shower" | "read" | "sitphone" | "type" | "ride" | "flex" | "call" | "selfie" | "racing" | "chess" | "readbook" | "readstand" | "carry" | Workout;
 
 /** Gym exercises: each one a repeating movement (see Avatar.rep). */
-export type Workout = "pushup" | "bench" | "muscleup" | "squat" | "curl";
+export type Workout = "pushup" | "bench" | "muscleup" | "squat" | "curl" | "deadlift" | "press";
 /** Seconds per rep. */
-export const WORKOUT_PERIOD: Record<Workout, number> = { pushup: 1.9, bench: 2.5, muscleup: 3.8, squat: 2.8, curl: 2.4 };
+export const WORKOUT_PERIOD: Record<Workout, number> = { pushup: 1.9, bench: 2.5, muscleup: 3.8, squat: 2.8, curl: 2.4, deadlift: 3.2, press: 2.6 };
 export const isWorkout = (s: string): s is Workout => s in WORKOUT_PERIOD;
 
 export interface AvatarLook {
@@ -740,7 +740,8 @@ export class Avatar {
     }
 
     /* Head: sculpted skull, full cheeks, beard and hair with real strands (hero), glasses. */
-    const head = J("head", this.j.neck, 0, 0.1, 0.008);
+    // (Her head sits a little lower on the neck: a natural neck, not a long stalk.)
+    const head = J("head", this.j.neck, 0, this.fem && sculpt ? 0.055 : 0.1, this.fem && sculpt ? 0.014 : 0.008);
     this.headMesh = head;
     const skull = sph(0.105, 36, 28);
     {
@@ -1359,7 +1360,7 @@ export class Avatar {
           stem.position.set(0, -0.015, 0.006);
           stem.rotation.x = 0.35;
           bud.add(head, stem);
-          bud.position.set(sd * 0.081, 0.07, -0.004);
+          bud.position.set(sd * 0.095, 0.067, 0.002);
           o.add(bud);
         }
         this.headMesh?.add(o);
@@ -2098,6 +2099,48 @@ export class Avatar {
         p.footL = [-d * 0.4, -0.15, 0];
         p.footR = [-d * 0.4, 0.15, 0];
         p.__hip = [0, this.hipY - d * 0.5, -d * 0.2];
+        break;
+      }
+      case "deadlift": {
+        // Deadlift: bar from the floor to the hips — hinge at the hips with a flat back, arms
+        // hanging straight, knees bent over the bar; then stand tall, squeeze, and lower it.
+        const d = this.rep.depth;
+        p.spine = [d * 0.95, 0, 0];
+        p.chest = [d * 0.12, 0, 0];
+        p.neck = [-d * 0.35, 0, 0];
+        p.head = [-d * 0.45, 0, 0];
+        // Arms straight down from the shoulders whatever the torso does (hands just outside the knees).
+        p.armL = [-d * 1.05, 0, -0.1];
+        p.armR = [-d * 1.05, 0, 0.1];
+        p.foreL = [-0.05, 0.5, 0];
+        p.foreR = [-0.05, -0.5, 0];
+        p.handL = [0.1, 0, 0];
+        p.handR = [0.1, 0, 0];
+        p.thighL = [-d * 1.0, 0.1, -0.1];
+        p.thighR = [-d * 1.0, -0.1, 0.1];
+        p.shinL = [d * 1.05, 0, 0];
+        p.shinR = [d * 1.05, 0, 0];
+        p.footL = [-d * 0.15, -0.1, 0];
+        p.footR = [-d * 0.15, 0.1, 0];
+        p.__hip = [0, this.hipY - d * 0.3, -d * 0.2];
+        break;
+      }
+      case "press": {
+        // Standing overhead press: the bar from the shoulders to arms locked out overhead and back,
+        // braced core, a slight lean back as it passes the face.
+        const up = 1 - this.rep.depth;
+        const L = (a: number, b: number) => a + (b - a) * up;
+        p.armL = [L(0.15, 0), L(-1.6, -0.25), L(-1.4, -2.85)];
+        p.armR = [L(0.15, 0), L(1.6, 0.25), L(1.4, 2.85)];
+        p.foreL = [L(-2.55, -0.08), L(-0.9, 0), 0];
+        p.foreR = [L(-2.55, -0.08), L(0.9, 0), 0];
+        p.handL = [0.2, 0, 0];
+        p.handR = [0.2, 0, 0];
+        p.spine = [-0.06 * Math.sin(up * Math.PI), 0, 0];
+        p.chest = [-0.04, 0, 0];
+        p.head = [0.08 * Math.sin(up * Math.PI), 0, 0];
+        p.thighL = [-0.02, 0.1, -0.12];
+        p.thighR = [-0.02, -0.1, 0.12];
         break;
       }
       case "curl": {
