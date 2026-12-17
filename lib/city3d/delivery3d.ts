@@ -1,20 +1,23 @@
 /**
  * PulseEats: delivery riders on orange scooters.
  *
- *  - Riders work the city all day: ride the roads (in the left lane) to a door, park, walk the
- *    order to the door, and ride on to the next.
+ *  - Riders work the city all day: ride the roads to a door, park at the kerb, walk the order to
+ *    the door, and ride on to the next. On the road they are proper traffic (Traffic3D guests):
+ *    left lane, stop at red lights, give way at junctions, keep their distance from the car in
+ *    front, never ride through another vehicle.
  *  - Order from your phone and one comes to you: they ride to the nearest road, park, and walk
  *    the last stretch to wherever you are standing, then hand it over. Too far from a road (the
  *    meadow, the pier)? A delivery drone flies it in instead.
  */
 import * as THREE from "three";
 import type { CityEngine } from "./engine";
-import type { Traffic3D } from "./traffic3d";
+import type { Car3, Traffic3D } from "./traffic3d";
+import type { VehicleSpec } from "./vehicles";
 import { Avatar } from "./avatar3d";
 import { canvasTexture } from "./parts";
 
-const LANE = 1.9;
-const SPEED = 9;
+/** A delivery scooter on the road: 40 km/h tops, nippy off the line. */
+const SCOOTER: VehicleSpec = { type: "scooter", length: 1.9, width: 0.8, vmax: 11, accel: 2.8, share: 0, paints: ["#ff6a1a"] };
 
 export interface Order {
   id: number;
@@ -31,9 +34,10 @@ type Job = { kind: "npc" } | { kind: "you"; order: Order; to: () => THREE.Vector
 type Rider = {
   scooter: THREE.Group;
   a: Avatar;
-  path: THREE.Vector3[];
-  i: number;
-  f: number;
+  /** Its place in the traffic while riding. */
+  car: Car3 | null;
+  /** How long it has been held up (not at a red light). */
+  held: number;
   state: "ride" | "park" | "walk" | "back" | "wait";
   timer: number;
   job: Job;
@@ -139,23 +143,46 @@ export class Deliveries {
     helmet.position.set(0, 0.11, -0.005);
     a.attach("head", helmet);
     this.group.add(scooter, a.root);
-    const r: Rider = { scooter, a, path: [], i: 0, f: 0, state: "wait", timer: 0, job: { kind: "npc" }, park: new THREE.Vector3(), walkTo: new THREE.Vector3(), yaw: 0 };
+    const r: Rider = { scooter, a, car: null, held: 0, state: "wait", timer: 0, job: { kind: "npc" }, park: new THREE.Vector3(), walkTo: new THREE.Vector3(), yaw: 0 };
+    scooter.visible = a.root.visible = false;
     this.riders.push(r);
     return r;
   }
 
-  /** Road path between two nodes as points in the left lane, every few metres. */
-  private roadPath(a: number, b: number) {
-    const T = this.traffic;
-    const route = a === b ? [T.edges.find((e) => e.from === a)?.id ?? 0] : T.route(a, b);
-    if (!route || !route.length) return null;
-    const pts: THREE.Vector3[] = [];
-    for (const eid of route) {
-      const e = T.edges[eid];
-      const A = T.nodes[e.from];
-      for (let s = e.s0; s <= e.s1; s += 4) pts.push(new THREE.Vector3(A.x + e.dir.x * s + e.dir.y * LANE, T.heightAt(eid, s) + 0.02, A.y + e.dir.y * s - e.dir.x * LANE));
-    }
-    return pts.length > 1 ? pts : null;
+  /** Put rider r on the road from junction a to junction b (null if there's no room there now). */
+  private launch(r: Rider, a: number, b: number, scatter = false) {
+    const c = this.traffic.addGuest(a, b, SCOOTER, () => this.arrived(r), {
+      scatter,
+      // Towed out of a hopeless jam: try again in a bit.
+      lost: () => {
+        r.car = null;
+        if (r.job.kind === "you") this.routeYou(r);
+        else {
+          r.state = "wait";
+          r.timer = 3;
+        }
+      },
+    });
+    if (!c) return false;
+    r.car = c;
+    r.held = 0;
+    r.state = "ride";
+    r.a.prop("box", false);
+    r.a.arms = null;
+    return true;
+  }
+
+  /** Pulled up at the end of the route: park at the kerb (on the left). */
+  private arrived(r: Rider) {
+    const c = r.car;
+    r.car = null;
+    if (!c) return;
+    r.yaw = c.yaw;
+    const left = new THREE.Vector3(Math.cos(c.yaw), 0, -Math.sin(c.yaw));
+    r.park.set(c.x, c.y, c.z).addScaledVector(left, 1.5);
+    r.scooter.position.copy(r.park);
+    r.state = "park";
+    r.timer = 1.2;
   }
 
   private npcJob(r: Rider, scatter = false) {
@@ -165,18 +192,30 @@ export class Deliveries {
       const a = Math.floor(Math.random() * nodes), b = Math.floor(Math.random() * nodes);
       const d = Math.hypot(T.nodes[a].x - T.nodes[b].x, T.nodes[a].y - T.nodes[b].y);
       if (d < 250 || d > 1100) continue;
-      const p = this.roadPath(a, b);
-      if (!p) continue;
-      r.path = p;
-      r.i = scatter ? Math.floor(Math.random() * (p.length - 2)) : 0;
-      r.f = 0;
-      r.state = "ride";
-      r.job = { kind: "npc" };
-      r.a.prop("box", false);
-      return;
+      if (this.launch(r, a, b, scatter)) {
+        r.job = { kind: "npc" };
+        return;
+      }
     }
     r.state = "wait";
     r.timer = 5;
+  }
+
+  /** Route a rider on your order to the junction nearest you, from a few blocks away. */
+  private routeYou(r: Rider, fresh = false): boolean {
+    if (r.job.kind !== "you") return false;
+    const T = this.traffic, me = r.job.to();
+    const near = T.nearestNode(me.x, me.z);
+    // From where the rider is if it's already out, else from a few blocks away.
+    const here = !fresh && (r.scooter.visible || r.state !== "wait") ? T.nearestNode(r.scooter.position.x, r.scooter.position.z) : -1;
+    const starts: number[] = here >= 0 && here !== near ? [here] : [];
+    for (let k = 0; k < 40 && starts.length < 6; k++) {
+      const c = Math.floor(Math.random() * T.nodes.length);
+      const d = Math.hypot(T.nodes[c].x - T.nodes[near].x, T.nodes[c].y - T.nodes[near].y);
+      if (d > 140 && d < 420) starts.push(c);
+    }
+    for (const a of starts) if (this.launch(r, a, near)) return true;
+    return false;
   }
 
   /** Order something to wherever `to()` is (your position, read as the rider gets close). */
@@ -194,7 +233,7 @@ export class Deliveries {
       onUpdate?.();
     }, 1200);
     const dispatch = () => {
-      if (nd > 90 || !T.nodes.length) {
+      if (nd > 90 || !T.nodes.length || o.by === "drone") {
         // Off the road network: the drone brings it.
         o.by = "drone";
         const g = buildDrone();
@@ -206,25 +245,23 @@ export class Deliveries {
         onUpdate?.();
         return;
       }
-      // A rider from a few blocks away.
-      let start = -1;
-      for (let k = 0; k < 30 && start < 0; k++) {
-        const c = Math.floor(Math.random() * T.nodes.length);
-        const d = Math.hypot(T.nodes[c].x - T.nodes[near].x, T.nodes[c].y - T.nodes[near].y);
-        if (d > 140 && d < 420) start = c;
-      }
-      const path = this.roadPath(start < 0 ? near : start, near);
-      const r = this.riders.find((x) => x.job.kind === "npc") ?? this.makeRider();
-      if (!r || !path) {
+      // A rider from a few blocks away: a free one (waiting, or out of sight), or a new one.
+      const free = this.riders.find((x) => x.job.kind === "npc" && (x.state === "wait" || !x.scooter.visible));
+      const r = free ?? (this.riders.length < 8 ? this.makeRider() : null);
+      if (!r) {
         o.by = "drone";
         return dispatch();
       }
-      r.path = path;
-      r.i = 0;
-      r.f = 0;
-      r.state = "ride";
+      if (r.car) this.traffic.removeGuest(r.car);
+      r.car = null;
+      r.state = "wait";
       r.job = { kind: "you", order: o, to, done };
-      r.a.prop("box", false);
+      if (!this.routeYou(r)) {
+        r.job = { kind: "npc" };
+        r.timer = 2;
+        o.by = "drone";
+        return dispatch();
+      }
       o.status = "on the way";
       onUpdate?.();
     };
@@ -266,45 +303,49 @@ export class Deliveries {
       r.timer -= dt;
       if (r.timer <= 0) this.npcJob(r);
     } else if (r.state === "ride") {
-      // Along the road path at scooter speed.
-      let move = SPEED * dt;
-      while (move > 0 && r.i < r.path.length - 1) {
-        const a = r.path[r.i], b = r.path[r.i + 1];
-        const L = a.distanceTo(b) || 0.01;
-        const left = (1 - r.f) * L;
-        if (move < left) {
-          r.f += move / L;
-          move = 0;
-        } else {
-          move -= left;
-          r.i++;
-          r.f = 0;
+      // The traffic sim drives it; we just sit the scooter where its car is.
+      const c = r.car;
+      if (!c) {
+        r.state = "wait";
+        r.timer = 2;
+      } else {
+        r.scooter.position.set(c.x, c.y, c.z);
+        r.yaw = c.yaw;
+        r.scooter.rotation.set(-c.pitch, c.yaw, 0, "YXZ");
+        if (r.job.kind === "you") {
+          const me = r.job.to();
+          r.job.order.dist = Math.round(r.scooter.position.distanceTo(me));
+          if (r.job.order.dist < 120) r.job.order.status = "arriving";
         }
-      }
-      const a = r.path[Math.min(r.i, r.path.length - 1)], b = r.path[Math.min(r.i + 1, r.path.length - 1)];
-      r.scooter.position.lerpVectors(a, b, r.f);
-      if (b.distanceTo(a) > 0.01) r.yaw = Math.atan2(b.x - a.x, b.z - a.z);
-      r.scooter.rotation.y = r.yaw;
-      if (r.job.kind === "you") {
-        const me = r.job.to();
-        r.job.order.dist = Math.round(r.scooter.position.distanceTo(me));
-        if (r.job.order.dist < 120) r.job.order.status = "arriving";
-      }
-      if (r.i >= r.path.length - 1) {
-        // Park, take the order out of the box.
-        r.state = "park";
-        r.timer = 1.2;
-        r.park.copy(r.scooter.position);
+        // Held up in a jam (a red light doesn't count) for a long time.
+        r.held = c.v < 0.1 && c.reason !== "red" ? r.held + dt : 0;
+        if (r.job.kind === "you" && r.held > 60) {
+          // Your order: park here and walk the rest of the way.
+          this.traffic.removeGuest(c);
+          this.arrived(r);
+        } else if (r.held > 40 && !near) {
+          // Out of sight: start again somewhere that's moving.
+          this.traffic.removeGuest(c);
+          r.car = null;
+          if (r.job.kind === "you") {
+            if (!this.routeYou(r, true)) {
+              r.car = c;
+              this.arrived(r);
+            }
+          } else this.npcJob(r, true);
+        }
       }
     } else if (r.state === "park") {
       r.timer -= dt;
       if (r.timer <= 0) {
         r.state = "walk";
-        r.a.root.position.copy(r.park).add(new THREE.Vector3(Math.cos(r.yaw), 0, -Math.sin(r.yaw)).multiplyScalar(-0.7));
+        // Off on the kerb side (left), and to the door.
+        const left = new THREE.Vector3(Math.cos(r.yaw), 0, -Math.sin(r.yaw));
+        r.scooter.rotation.set(0, r.yaw, 0);
+        r.a.root.position.copy(r.park).addScaledVector(left, 0.7);
         r.a.prop("box", true);
         r.a.arms = "carry";
-        const side = new THREE.Vector3(Math.cos(r.yaw), 0, -Math.sin(r.yaw)).multiplyScalar(-6);
-        r.walkTo.copy(r.job.kind === "you" ? r.job.to() : r.park.clone().add(side));
+        r.walkTo.copy(r.job.kind === "you" ? r.job.to() : r.park.clone().addScaledVector(left, 6));
       }
     } else if (r.state === "walk" || r.state === "back") {
       const goal = r.state === "walk" ? (r.job.kind === "you" ? r.job.to() : r.walkTo) : r.park;
@@ -342,8 +383,8 @@ export class Deliveries {
       r.a.root.position.copy(r.scooter.position);
       r.a.root.rotation.y = r.yaw;
       r.a.root.position.add(new THREE.Vector3(Math.sin(r.yaw) * -0.25, -0.18, Math.cos(r.yaw) * -0.25));
-      if (near) r.a.update(dt, "bike", r.state === "ride" ? SPEED : 0, 0);
+      if (near) r.a.update(dt, "bike", r.state === "ride" && r.car ? r.car.v : 0, 0);
     }
-    r.a.root.visible = r.scooter.visible = near || r.job.kind === "you";
+    r.a.root.visible = r.scooter.visible = r.state !== "wait" && (near || r.job.kind === "you");
   }
 }

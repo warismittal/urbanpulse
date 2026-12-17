@@ -101,6 +101,11 @@ export interface Car3 {
   route?: number[];
   routeIdx?: number;
   unit?: Unit3;
+  /**
+   * A road user that someone else draws (a delivery scooter): it follows its own route and
+   * obeys every rule like the rest, and is handed back on arrival.
+   */
+  guest?: { onArrive: (c: Car3) => void; lost?: (c: Car3) => void };
 }
 
 export interface Unit3 {
@@ -594,7 +599,7 @@ export class Traffic3D {
   clearJams(seconds = 8) {
     let n = 0;
     for (const c of [...this.cars]) {
-      if (!c.unit && c.v < 0.2 && (c.stuck > seconds || c.state === "stop")) {
+      if (!c.unit && !c.guest && c.v < 0.2 && (c.stuck > seconds || c.state === "stop")) {
         this.remove(c);
         n++;
       }
@@ -662,7 +667,7 @@ export class Traffic3D {
     }
     // Re-plan anyone heading into a closed road.
     for (const c of this.cars) {
-      if (c.unit || c.committed) continue;
+      if (c.unit || c.guest || c.committed) continue;
       const rest = c.route?.slice((c.routeIdx ?? 0) + 1) ?? [];
       if (rest.some((id) => this.blocked.has(id))) this.planTrip(c, true);
     }
@@ -700,7 +705,7 @@ export class Traffic3D {
   }
 
   private chooseNext(c: Car3) {
-    if (!c.unit && (!c.route || c.route[c.routeIdx ?? 0] !== c.edge)) {
+    if (!c.unit && !c.guest && (!c.route || c.route[c.routeIdx ?? 0] !== c.edge)) {
       if (this.planTrip(c)) return;
       c.route = undefined;
     }
@@ -770,6 +775,46 @@ export class Traffic3D {
     return best;
   }
 
+  /**
+   * Put a guest road user (drawn by its owner) on the road at junction `from`, routed to junction
+   * `to`. It's placed in a free gap on the first road (anywhere along it with `scatter`), drives
+   * with the same car-following, signals, give-way and junction rules as all traffic, and
+   * `onArrive` is called when it pulls up at the stop line of its last road. Null if there's no
+   * route or no room right now.
+   */
+  addGuest(from: number, to: number, spec: VehicleSpec, onArrive: (c: Car3) => void, opts: { scatter?: boolean; lost?: (c: Car3) => void } = {}): Car3 | null {
+    if (from === to) return null;
+    const path = this.route(from, to);
+    if (!path || !path.length) return null;
+    const e0 = this.edges[path[0]];
+    const lo = e0.s0 + spec.length / 2 + 0.5, hi = e0.s1 - spec.length / 2 - 4;
+    if (hi < lo) return null;
+    const free = (s: number) => {
+      const p = this.lanePoint(e0.id, s);
+      return !this.cars.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < (o.len + spec.length) / 2 + 2.5);
+    };
+    let s = -1;
+    const tries = opts.scatter ? 12 : 6;
+    for (let k = 0; k < tries && s < 0; k++) {
+      const cand = opts.scatter ? lo + Math.random() * (hi - lo) : lo + k * 3;
+      if (cand <= hi && free(cand)) s = cand;
+    }
+    if (s < 0) return null;
+    const c = this.makeCar(e0.id, s, spec);
+    c.route = path;
+    c.routeIdx = 0;
+    c.next = path.length > 1 ? path[1] : -1;
+    c.vmax = spec.vmax;
+    c.guest = { onArrive, lost: opts.lost };
+    this.insert(c);
+    return c;
+  }
+
+  /** Take a guest off the road (its owner is done with it). */
+  removeGuest(c: Car3) {
+    if (this.cars.includes(c)) this.remove(c);
+  }
+
   /** Send an emergency vehicle between two points along the roads. */
   dispatch(kind: Unit3["kind"], label: string, fromX: number, fromZ: number, toX: number, toZ: number, onArrive?: () => void): Unit3 | null {
     const a = this.nearestNode(fromX, fromZ);
@@ -782,7 +827,10 @@ export class Traffic3D {
     const s = e0.s0 + spec.length / 2 + 0.5;
     for (const id of [...this.queues[e0.id]]) {
       const o = this.byId(id);
-      if (o && !o.unit && Math.abs(o.s - s) < (o.len + spec.length) / 2 + 2) this.remove(o);
+      if (o && !o.unit && Math.abs(o.s - s) < (o.len + spec.length) / 2 + 2) {
+        this.remove(o);
+        o.guest?.lost?.(o);
+      }
     }
     const car = this.makeCar(e0.id, s, spec);
     car.priority = this.priorityEnabled;
@@ -1099,15 +1147,18 @@ export class Traffic3D {
       const e = this.edges[c.edge];
       if (c.holds.length) this.releaseHolds(c);
       if (c.next === -1) {
-        const end = c.unit ? e.s1 - c.len / 2 : e.length - 0.5;
+        const end = c.unit || c.guest ? e.s1 - c.len / 2 : e.length - 0.5;
         if (c.s >= end - 0.2) {
           if (c.unit) this.arrive(c);
-          else this.remove(c);
+          else if (c.guest) {
+            this.remove(c);
+            c.guest.onArrive(c);
+          } else this.remove(c);
         }
         continue;
       }
       if (c.committed && c.s >= e.s1) this.transfer(c);
-      else if (c.stuck > 30 && !c.unit) {
+      else if (c.stuck > 30 && !c.unit && !c.guest) {
         this.ai.towed++;
         this.remove(c);
       }
@@ -1116,10 +1167,10 @@ export class Traffic3D {
     for (const c of this.cars) this.updatePose(c);
 
     // Keep the fleet at its target size.
-    const civilians = this.cars.length - this.units.filter((u) => !u.done).length;
+    const civilians = this.cars.length - this.units.filter((u) => !u.done).length - this.cars.filter((c) => c.guest).length;
     if (civilians < this.target && Math.random() < dt * (this.target - civilians > 20 ? 10 : 5)) this.spawn();
     else if (civilians > this.target + 5) {
-      const victim = this.cars.find((c) => !c.unit && c.next === -1) ?? this.cars.find((c) => !c.unit && c.v > 0.5);
+      const victim = this.cars.find((c) => !c.unit && !c.guest && c.next === -1) ?? this.cars.find((c) => !c.unit && !c.guest && c.v > 0.5);
       if (victim) this.remove(victim);
     }
 
@@ -1144,7 +1195,7 @@ export class Traffic3D {
   private canEnter(c: Car3, ignoreSignal = false): string | null {
     const e = this.edges[c.edge];
     const n = e.to;
-    if (c.next >= 0 && this.blocked.has(c.next) && !c.unit) this.planTrip(c, true);
+    if (c.next >= 0 && this.blocked.has(c.next) && !c.unit && !c.guest) this.planTrip(c, true);
     if (c.next < 0) return null;
     if (!ignoreSignal && !c.priority && !this.isGreen(c.edge)) return "red";
     const nx = this.edges[c.next];
@@ -1155,9 +1206,21 @@ export class Traffic3D {
       if (last && last.s - last.len / 2 + Math.min(6, last.v * 1.5) < nx.s0 + (c.priority ? 1 : c.len + 1.5)) {
         if (c.reason !== "box") this.ai.boxHeld++;
         // Exit blocked for a while: look for another way round.
-        if (!c.unit && c.waitSince >= 0 && this.t - c.waitSince > 12 && (c.stuck % 6) < 0.05) {
+        if (!c.unit && !c.guest && c.waitSince >= 0 && this.t - c.waitSince > 12 && (c.stuck % 6) < 0.05) {
           const old = c.next;
           if (this.planTrip(c, true, old) && c.next !== old) return "reroute";
+        }
+        // A guest (delivery rider) boxed in: find another way to the same place.
+        if (c.guest && c.route && c.waitSince >= 0 && this.t - c.waitSince > 12 && (c.stuck % 6) < 0.05) {
+          const dest = this.edges[c.route[c.route.length - 1]].to;
+          const path = this.route(n, dest, c.next);
+          if (path && path.length && this.edges[path[0]].to !== e.from && path[0] !== c.next) {
+            c.route = [c.edge, ...path];
+            c.routeIdx = 0;
+            c.next = path[0];
+            this.ai.reroutes++;
+            return "reroute";
+          }
         }
         return "box";
       }
@@ -1631,7 +1694,7 @@ export class Traffic3D {
     let mIdx = 0;
     const hazards = new Set<number>();
     for (const c of this.cars) {
-      if (c.unit) continue;
+      if (c.unit || c.guest) continue;
       const t = c.spec.type;
       const i = counts.get(t) ?? 0;
       const body = this.bodies.get(t)!;
@@ -1771,7 +1834,7 @@ export class Traffic3D {
   /* --------------------------------------------------------------- stats */
 
   stats() {
-    const civ = this.cars.filter((c) => !c.unit);
+    const civ = this.cars.filter((c) => !c.unit && !c.guest);
     const speed = civ.length ? civ.reduce((a, c) => a + c.v, 0) / civ.length : 0;
     const stopped = civ.filter((c) => c.v < 0.5).length;
     let cong = 0;

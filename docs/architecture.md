@@ -86,6 +86,14 @@ material name:
 | Skip | `tree`, `forest`, `leaf`, glass… | Ignored |
 | Solid | everything else | Walls (blocks) and floors you can step onto |
 
+Vehicles and horses test their **whole outline**, not just the nose: eight points round the
+body (front corners and centre, both sides, rear corners and centre) against buildings, walls and
+drops (`wallPoints`; horses use the walker test, `horsePoints`), and the body as a rectangle against
+every traffic vehicle (`trafficHit`, separating-axis test). The move is taken in steps of at most
+0.4 m (0.3 m on a horse) so nothing thin is skipped; a blocked step stops the vehicle there (the turn
+is kept only if the body still fits) and bounces it back. Something already touching (you spawned
+against a wall) can ease out slowly but never go further in.
+
 When you add geometry, name its material so it lands in the right kind. For example, golf
 lawns are `golf_grass` and the causeway is `golf_asphalt`. Invisible collider meshes such as
 `golf_fence` make walls without drawing anything.
@@ -139,7 +147,7 @@ Friends rooms are peer-to-peer over WebRTC (PeerJS loaded at runtime). See
 | Riding meadow | `meadow3d.ts` | `MEADOW` platform south of the golf gate: instanced wind-blown grass near the camera, flowers, bridle path, arena with jumps, stable; spawns and steers the horses (graze, rest, walk). See [horses.md](horses.md) |
 | Horses | `horse3d.ts` | Sculpted, skinned horse (`Horse`), coats, hair strands, tack, gaits and rearing. See [horses.md](horses.md) |
 | Game Zone | `arcade3d.ts` | `GAMEZONE` pier and bridge off the south promenade; neon hall, LED wall and cabinet screens (canvas textures redrawn ~10×/s when near); `stations` (racing seats, chess tables) for the ride; regular players |
-| Deliveries | `delivery3d.ts` | `Deliveries` (in `CityLife`): scooter riders following `Traffic3D.route` paths in the left lane, parking and walking orders to doors; `order()` for your phone orders (rider to the nearest road then on foot, or a drone off the network) |
+| Deliveries | `delivery3d.ts` | `Deliveries` (in `CityLife`): scooter riders that are real traffic (`Traffic3D.addGuest`: signals, give-way, car-following), parking at the kerb and walking orders to doors; `order()` for your phone orders (rider to the nearest road then on foot, or a drone off the network) |
 | Strand hair & drapes | `hair3d.ts` | `buildWaves` (her waist-length waves + face-framing lengths, his collar-length waves), `buildDupatta` (sheer stole over both shoulders), skinned to the body skeleton, swayed in the vertex shader |
 | Books & games | `books.ts`, `lib/games/chess.ts`, `components/city3d/{BookReader,PhoneUI}.tsx`, `components/city3d/games/{ChessGame,Racer3D}.tsx`, `lib/games/{racetrack,racer3d,pulsegp}.ts`, `arcadelive.ts` | The reading shelf; a complete chess engine (perft-verified move generation, alpha-beta search); the phone; Pulse GP (3D racer with AI rivals); live chess and racing on the Game Zone's screens |
 | Mirrors | `mirror3d.ts` | `Mirror`: a planar reflection (reflected camera, oblique near plane) rendered at ~85 % of the screen's resolution only when you're close and in front, one mirror pass at a time; silvered tint, grazing-angle falloff, faint smudges; in the palace wardrobe and gym |
