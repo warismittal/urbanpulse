@@ -2,6 +2,16 @@
 
 What changed in each update. Newest first.
 
+## Update 49 — Aira's own face
+
+Aira now has her own face, from her portrait (`public/faces/aira-face.png`: aligned by the eyes
+and mouth at true scale, loose hair strands over the face filled in from the skin around them,
+the lighting evened out). Her head is built to that face (`portraitFit: "aira"`): a soft, full,
+rounded face with soft cheekbones and a small round chin, the nose and a wider mouth low as in
+the portrait, ears set a little wider, a lower hairline. Warm olive skin to match the face,
+dark-brown waves with warm ends, gold drop earrings and a fine gold chain, and a deep-red frock
+with gold flowers. Smiles, blinks and winks follow her own mouth and eyes.
+
 ## Update 48 — Nine new circuits in Pulse GP; Aira, his girlfriend
 
 **Pulse GP: 10 circuits.** Pick one in the menu (outline, name and description; each keeps its own

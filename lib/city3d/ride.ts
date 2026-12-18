@@ -807,7 +807,12 @@ export class Ride {
     }
     this.partner ??= new Partner(this.engine.scene, {
       ...WARIS_HOODIE,
-      ...(WARDROBE.dresses.find((d) => d.id === "frock-rose")?.look as Partial<AvatarLook>),
+      // A deep-red frock with gold flowers.
+      outfit: "dress",
+      jacket: "#7a1c22",
+      trim: "#c9a24a",
+      pattern: { kind: "floral", color: "#c9a24a", accent: "#a83a3f" },
+      dress: { hem: 0.5, flare: 0.2, sleeve: "puff" },
       ...(WARDROBE.flats[0].look as Partial<AvatarLook>),
     });
     const pt = this.partner;

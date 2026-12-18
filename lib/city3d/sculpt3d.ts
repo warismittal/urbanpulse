@@ -404,6 +404,8 @@ export interface HeroOpts {
    * is left smooth — no sculpted brows, beard, eye sockets or lids, no mole — for the art to sit on.
    */
   portrait?: boolean;
+  /** Which face the portrait head is built to ("aira": a wider, softer, rounder face). */
+  fit?: string;
   /** Her hair: curtain bangs parted in the middle, sweeping to the cheekbones. */
   bangs?: boolean;
   /** His hair: thick, swept back and to the side with soft waves, shorter at the sides. */
@@ -895,7 +897,22 @@ export function sculptHead(o: HeroOpts, h: number): Part {
   const skull = new Union(
     [
       // Hers: a smooth oval — soft brow, high rounded cheeks, a gently tapered jaw and a small rounded chin.
-      ...(o.portrait && fem
+      ...(o.portrait && fem && o.fit === "aira"
+        ? [
+            // Aira's head, built to her portrait at true scale: a soft, full, rounded face, wide at
+            // the cheeks (soft cheekbones), tapering smoothly to a small rounded chin; the nose and
+            // mouth low, as in the art.
+            e([0, 0.11, -0.012], [0.077, 0.094, 0.097]),
+            e([0, 0.128, 0.032], [0.067, 0.05, 0.062]),
+            e([0, 0.082, 0.04], [0.068, 0.042, 0.055]),
+            ...mirror((s) => e([s * 0.041, 0.06, 0.055], [0.026, 0.026, 0.031])), // soft, full cheeks
+            e([0, 0.024, 0.044], [0.051, 0.034, 0.05]),
+            e([0, -0.004, 0.042], [0.038, 0.023, 0.043]), // jaw
+            e([0, -0.016, 0.058], [0.021, 0.014, 0.02]), // small round chin
+            ...mirror((s) => k([s * 0.05, 0.118, 0.072], [s * 0.013, 0.122, 0.088], 0.009, 0.009)), // soft brow
+            k([0, -0.095, -0.02], [0, 0.0, -0.015], 0.039, 0.039), // neck stub
+          ]
+        : o.portrait && fem
         ? [
             // Her portrait head, built to the art's own proportions (measured from it): a soft,
             // round oval — full cheeks, a smooth jaw into a small round chin — so the painted face
@@ -962,7 +979,16 @@ export function sculptHead(o: HeroOpts, h: number): Part {
     ],
     o.portrait ? 0.026 : fem ? 0.021 : 0.022,
   );
-  const nose = fem && o.portrait
+  const nose = fem && o.portrait && o.fit === "aira"
+    ? new Union(
+        [
+          k([0, 0.104, 0.088], [0, 0.056, 0.104], 0.0045, 0.0066), // a straight bridge
+          e([0, 0.051, 0.104], [0.0105, 0.009, 0.009]), // a soft, rounded tip
+          ...mirror((s) => e([s * 0.0135, 0.047, 0.094], [0.0075, 0.0062, 0.007])), // the wings
+        ],
+        0.007,
+      )
+    : fem && o.portrait
     ? new Union(
         [
           k([0, 0.104, 0.086], [0, 0.068, 0.1], 0.0045, 0.0062), // a straight bridge
@@ -1000,7 +1026,9 @@ export function sculptHead(o: HeroOpts, h: number): Part {
         ],
         0.008,
       );
-  const lips = fem && o.portrait
+  const lips = fem && o.portrait && o.fit === "aira"
+    ? new Union([e([0, 0.0235, 0.0905], [0.027, 0.0062, 0.0062]), e([0, 0.0125, 0.0895], [0.0235, 0.0078, 0.0068])], 0.007) // (one soft mouth, the art draws the line)
+    : fem && o.portrait
     ? // (Under a portrait: soft, low lips — the art brings their shape and colour.)
       new Union([e([0, 0.0325, 0.091], [0.025, 0.0055, 0.0065]), e([0, 0.0215, 0.0885], [0.021, 0.007, 0.0072])], 0.004)
     : fem
@@ -1019,15 +1047,17 @@ export function sculptHead(o: HeroOpts, h: number): Part {
   // Ears: rim, a hollow bowl and a lobe (hers smaller and finer).
   const ears = mirror((s) => {
     const k0 = fem ? 0.86 : 1;
-    const outer = new Union([e([s * 0.077, 0.087, -0.01], [0.013 * k0, 0.031 * k0, 0.021 * k0]), e([s * 0.078, 0.062 * (fem ? 1.04 : 1), -0.004], [0.008 * k0, 0.009 * k0, 0.008 * k0])], 0.006);
-    return new Sub(outer, e([s * 0.087, 0.086, -0.006], [0.0065 * k0, 0.016 * k0, 0.011 * k0]), 0.004);
+    // (Her wider portrait head carries its ears a little further out.)
+    const ex = o.fit === "aira" ? 0.008 : 0;
+    const outer = new Union([e([s * (0.077 + ex), 0.087, -0.01], [0.013 * k0, 0.031 * k0, 0.021 * k0]), e([s * (0.078 + ex), 0.062 * (fem ? 1.04 : 1), -0.004], [0.008 * k0, 0.009 * k0, 0.008 * k0])], 0.006);
+    return new Sub(outer, e([s * (0.087 + ex), 0.086, -0.006], [0.0065 * k0, 0.016 * k0, 0.011 * k0]), 0.004);
   });
   let face: Field = new Union([skull, nose, lips, ...ears], 0.006);
   // Carve eye sockets, nostrils and the line of the mouth (a portrait keeps the eyes smooth).
   for (const s of [-1, 1]) {
     if (o.portrait) {
       // Just the soft hollow the eyes sit in, so the painted eyes catch a little shadow.
-      face = new Sub(face, e([s * 0.036, 0.099, fem ? 0.094 : 0.108], [0.016, 0.009, 0.006]), 0.008);
+      face = new Sub(face, e([s * 0.036, 0.099, o.fit === "aira" ? 0.098 : fem ? 0.094 : 0.108], o.fit === "aira" ? [0.016, 0.008, 0.005] : [0.016, 0.009, 0.006]), 0.008);
       continue;
     }
     face = new Sub(face, fem ? e([s * 0.036, 0.0985, 0.094], [0.0138, 0.0078, 0.0085]) : e([s * 0.036, 0.1, 0.1], [0.0165, 0.012, 0.012]), fem ? 0.006 : 0.007);
@@ -1057,7 +1087,7 @@ export function sculptHead(o: HeroOpts, h: number): Part {
         // Only the face is kept clear; at the back and sides the hair falls freely.
         // (Hers comes a little lower and closer round the face, framing it.)
         const front = sm(-0.005, 0.045, z) * (1 - sm(fem ? 0.052 : 0.058, 0.082, Math.abs(x)));
-        const line = -0.4 + (0.4 + (o.portrait ? 0.134 : fem ? 0.131 : 0.142) - 0.5 * Math.min(Math.abs(x), 0.055) + 0.45 * Math.max(z, 0)) * front;
+        const line = -0.4 + (0.4 + (o.fit === "aira" ? 0.121 : o.portrait ? 0.134 : fem ? 0.131 : 0.142) - 0.5 * Math.min(Math.abs(x), 0.055) + 0.45 * Math.max(z, 0)) * front;
         return line - y;
       })
     : new Fn((x, y, z) => {
@@ -1235,14 +1265,14 @@ export function sculptHead(o: HeroOpts, h: number): Part {
  * smile, a big grin (cheeks up, eyes narrowing), brows up, brows drawn down (a smoulder),
  * a one-sided smirk and a pout. Used as morph targets on the head and its hair/brow/beard shells.
  */
-export function faceMorphs(pos: Float32Array, fem: boolean, portrait = false): Record<string, Float32Array> {
+export function faceMorphs(pos: Float32Array, fem: boolean, portrait = false, fit?: string): Record<string, Float32Array> {
   const n = pos.length / 3;
   const shapes = ["smile", "grin", "browUp", "browDown", "smirk", "pout"] as const;
   const out: Record<string, Float32Array> = {};
   for (const k of shapes) out[k] = new Float32Array(n * 3);
   // (Her portrait face has the art's wider, lower mouth.)
-  const corner = fem && portrait ? [0.027, 0.0277, 0.088] : fem ? [0.0136, 0.0415, 0.092] : portrait ? [0.023, 0.018, 0.096] : [0.0205, 0.0305, 0.104];
-  const lipC = fem && portrait ? [0, 0.028, 0.094] : fem ? [0, 0.041, 0.09] : portrait ? [0, 0.018, 0.1] : [0, 0.033, 0.102];
+  const corner = fem && fit === "aira" ? [0.03, 0.018, 0.088] : fem && portrait ? [0.027, 0.0277, 0.088] : fem ? [0.0136, 0.0415, 0.092] : portrait ? [0.023, 0.018, 0.096] : [0.0205, 0.0305, 0.104];
+  const lipC = fem && fit === "aira" ? [0, 0.018, 0.095] : fem && portrait ? [0, 0.028, 0.094] : fem ? [0, 0.041, 0.09] : portrait ? [0, 0.018, 0.1] : [0, 0.033, 0.102];
   const g = (x: number, y: number, z: number, c: number[], s: number) => Math.exp(-((x - c[0]) ** 2 + (y - c[1]) ** 2 + (z - c[2]) ** 2) / (s * s));
   for (let v = 0; v < n; v++) {
     const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2];

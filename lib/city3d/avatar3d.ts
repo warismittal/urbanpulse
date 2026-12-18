@@ -103,6 +103,8 @@ export interface AvatarLook {
    * projected onto the head with its own eyes, brows and stubble, blinking and taking expressions.
    */
   portrait?: string;
+  /** The head shape the portrait is built for (see HeroOpts.fit). */
+  portraitFit?: string;
 }
 
 /** Waris, from his photos. */
@@ -446,6 +448,7 @@ function heroSculpt(L: AvatarLook, defs: Record<string, JointDef>) {
       beard: L.beardOn && !female,
       stubble: !!L.stubble,
       portrait: !!L.portrait,
+      fit: L.portraitFit,
       female,
       long: L.hairStyle === "long" || L.hairStyle === "ponytail" ? L.hairStyle : L.hairStyle === "waves" ? "long" : undefined,
       bangs: female && !!L.bangs,
@@ -1079,7 +1082,7 @@ export class Avatar {
     const hg = geo(H.head);
     if (L.portrait) this.portrait(L.portrait, hg, H.head, mat);
     // Expression shapes, shared with the hair, brow and beard shells (same vertices).
-    const morphs = faceMorphs(H.head.pos, L.body === "female", !!L.portrait);
+    const morphs = faceMorphs(H.head.pos, L.body === "female", !!L.portrait, L.portraitFit);
     const morphAttrs = EXPR_SHAPES.map((k) => new THREE.BufferAttribute(morphs[k], 3));
     hg.morphAttributes.position = morphAttrs;
     hg.morphTargetsRelative = true;

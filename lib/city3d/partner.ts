@@ -10,7 +10,7 @@
  *   alongside him (curls with her own dumbbells, or squats).
  * - 💋 Kiss: she steps in close, up on her toes, arms round his neck.
  *
- * The figure is an ordinary hero avatar (the sculpted female face, auburn waves), driven here
+ * The figure is an ordinary hero avatar (her portrait face on a head built to it), driven here
  * like the pet: a target beside him, steered and smoothed.
  */
 import * as THREE from "three";
@@ -105,19 +105,22 @@ export class Partner {
       look: {
         ...base,
         body: "female",
-        // Her own look: warm, light skin, long auburn waves with copper ends, hazel-brown eyes.
-        skin: "#dcaa8c",
-        hair: "#4a2214",
-        tips: "#a8693c",
+        // Her own face (from her portrait, on a head built to it), warm olive skin, dark-brown
+        // waves with warm ends, gold drop earrings and a fine gold chain.
+        portrait: "/faces/aira-face.png",
+        portraitFit: "aira",
+        skin: "#c47d65",
+        hair: "#2a1a12",
+        tips: "#7a4a2a",
         hairStyle: "waves",
         eyes: "#5a3b22",
         beardOn: false,
-        earrings: "hoops",
+        earrings: "jhumka",
+        chain: "gold",
         framing: true,
-        bangs: true,
+        bangs: false,
         glasses: false,
         nosePin: false,
-        portrait: undefined,
       } as AvatarLook,
     });
   }
