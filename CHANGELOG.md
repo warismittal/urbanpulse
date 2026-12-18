@@ -2,15 +2,10 @@
 
 What changed in each update. Newest first.
 
-## Update 49 — Aira's own face
+## Update 49 — Aira removed
 
-Aira now has her own face, from her portrait (`public/faces/aira-face.png`: aligned by the eyes
-and mouth at true scale, loose hair strands over the face filled in from the skin around them,
-the lighting evened out). Her head is built to that face (`portraitFit: "aira"`): a soft, full,
-rounded face with soft cheekbones and a small round chin, the nose and a wider mouth low as in
-the portrait, ears set a little wider, a lower hairline. Warm olive skin to match the face,
-dark-brown waves with warm ends, gold drop earrings and a fine gold chain, and a deep-red frock
-with gold flowers. Smiles, blinks and winks follow her own mouth and eyes.
+Aira (the girlfriend from Update 48) is gone: no companion walking with Waris, no ❤️ / ☕ / 💋
+buttons or 9 / 0 keys. (The racing circuits from Update 48 stay.)
 
 ## Update 48 — Nine new circuits in Pulse GP; Aira, his girlfriend
 
