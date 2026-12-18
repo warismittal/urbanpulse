@@ -34,6 +34,7 @@ import { getMusic } from "../music";
 import { clipRecorder } from "./clips";
 import type { Expression } from "./avatar3d";
 import { Mirror } from "./mirror3d";
+import { Partner, coffeeCup } from "./partner";
 import { buildDrivable, flashBeacons, takeMarker, takeProfile, type TakeProfile, type TakeType } from "./takeover";
 
 /** New Town Museum (see heritage3d / museum3d): body, doors and galleries. */
@@ -735,6 +736,94 @@ export class Ride {
   /** The visitor's character (walks, sits in the car, rides the bike). */
   avatar: Avatar | null = null;
   private emote: AvatarState | null = null;
+  /* Aira, his girlfriend: walks with him, rides pillion, coffee dates, gym together, a kiss. */
+  private partner: Partner | null = null;
+  private myCup: THREE.Object3D | null = null;
+  partnerOn = (() => {
+    try {
+      return typeof localStorage === "undefined" || localStorage.getItem("urbanpulse:partner") !== "off";
+    } catch {
+      return true;
+    }
+  })();
+  /** Is Aira with you right now (playing as Waris, on foot or on a bike)? */
+  get partnerHere() {
+    return this.partnerOn && this.pick.body !== "female" && !!this.partner?.visible;
+  }
+  get partnerName() {
+    return "Aira";
+  }
+  togglePartner() {
+    this.partnerOn = !this.partnerOn;
+    try {
+      localStorage.setItem("urbanpulse:partner", this.partnerOn ? "on" : "off");
+    } catch {
+      /* storage unavailable */
+    }
+    if (!this.partnerOn) this.partner?.dispose();
+    this.hud.status = this.partnerOn ? "❤️ Aira is with you — ☕ coffee date, 💋 kiss; she rides pillion on bikes and trains with you in the gym." : "Aira heads off for now.";
+    this.onChange?.();
+  }
+  /** 💋 A kiss (on foot, with her close by). */
+  kiss() {
+    const pt = this.partner;
+    if (!pt || !this.partnerHere || this.mode !== "walk" || this.homeSeat) return;
+    if (pt.onDate) this.endDate();
+    pt.kiss();
+    this.emote = "kiss";
+    this.avatar?.trigger("kiss");
+    this.onChange?.();
+  }
+  /** ☕ A coffee date: a café table set where you stand; both sit with coffee. Move to get up. */
+  coffeeDate() {
+    const pt = this.partner;
+    if (!pt || !this.partnerHere || this.mode !== "walk" || this.homeSeat) return;
+    if (pt.onDate) return this.endDate();
+    pt.startDate(this.pos.x, this.pos.y, this.pos.z, this.yaw);
+    this.emote = "sip";
+    if (this.avatar && !this.myCup) {
+      this.myCup = coffeeCup();
+      this.avatar.attach("handR", this.myCup);
+    }
+    this.hud.status = "☕ Coffee with Aira. Move to get up.";
+    this.onChange?.();
+  }
+  get onDate() {
+    return !!this.partner?.onDate;
+  }
+  private endDate() {
+    this.partner?.endDate();
+    this.myCup?.removeFromParent();
+    this.myCup = null;
+    if (this.emote === "sip") this.emote = null;
+    this.onChange?.();
+  }
+  private partnerStep(dt: number) {
+    const want = this.partnerOn && this.pick.body !== "female" && (this.mode === "walk" || this.mode === "bike");
+    if (!want) {
+      if (this.partner?.visible) this.partner.update(dt, { mode: null, x: 0, y: 0, z: 0, yaw: 0, v: 0, bike: null, gym: null });
+      if (this.myCup) this.endDate();
+      return;
+    }
+    this.partner ??= new Partner(this.engine.scene, {
+      ...WARIS_HOODIE,
+      ...(WARDROBE.dresses.find((d) => d.id === "frock-rose")?.look as Partial<AvatarLook>),
+      ...(WARDROBE.flats[0].look as Partial<AvatarLook>),
+    });
+    const pt = this.partner;
+    // Coffee and kiss end when he moves.
+    if (pt.onDate && this.emote !== "sip") this.endDate();
+    if (this.emote === "kiss" && !pt.kissing) this.emote = null;
+    // In the gym: she takes another station.
+    let gym: { x: number; y: number; z: number; yaw: number; kind: Workout } | null = null;
+    const hs = this.homeSeat;
+    if (hs && isWorkout(hs.state) && this.home) {
+      const kind: Workout = hs.state === "curl" ? "squat" : "curl";
+      const sp = this.home.actSpots[kind];
+      if (sp) gym = { x: sp.x, y: sp.y, z: sp.z, yaw: sp.yaw, kind };
+    }
+    pt.update(dt, { mode: this.mode, x: this.pos.x, y: this.pos.y, z: this.pos.z, yaw: this.yaw, v: this.mode === "walk" ? this.v : 0, bike: this.mode === "bike" ? this.obj : null, gym }, this.index ?? undefined);
+  }
   /** What he's doing on the spot right now (a dance, a wave…), for the UI. */
   get currentEmote() {
     return this.emote;
@@ -1114,6 +1203,8 @@ export class Ride {
       if (k === "p" && this.mode === "car") return this.repaint();
       if (k === "r" && this.mode === "walk") return this.toggleRun();
       if (k === "g" && this.mode === "walk" && this.pet) return this.pet.trick();
+      if (this.mode === "walk" && k === "9") return this.kiss();
+      if (this.mode === "walk" && k === "0") return this.coffeeDate();
       if (this.mode === "walk" && ["1", "2", "3", "4", "5", "6", "7", "8"].includes(k))
         return this.act(({ "1": "wave", "2": "dance", "3": "sit", "4": "phone", "5": "flex", "6": "bhangra", "7": "salsa", "8": "moonwalk" } as const)[k as "1"]);
       if (this.mode === "horse" && (k === "=" || k === "+" || k === "-" || k === "_")) return void (this.horseZoom = THREE.MathUtils.clamp(this.horseZoom * (k === "-" || k === "_" ? 1.2 : 1 / 1.2), 0.5, 2.6));
@@ -3203,6 +3294,7 @@ export class Ride {
     else if (this.mode === "plane") this.fly(dt);
     else if (this.mode === "boat") this.sail(dt);
     else if (this.mode === "horse") this.rideHorse(dt);
+    this.partnerStep(dt);
     if (this.mode !== "walk" && this.mode !== "car" && this.mode !== "bike") this.marker.group.visible = false;
     this.camera(dt);
     // Look-around eases back when released (on foot the camera stays where you put it).

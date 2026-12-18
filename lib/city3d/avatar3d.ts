@@ -22,7 +22,7 @@ import { BIND_POSE, BODY_BONES, bindTransforms, faceMorphs, sculptHero, type Joi
 import { buildDupatta, buildWaves, dupattaMaterial, wavesMaterial } from "./hair3d";
 import { mergeParts } from "./vehicles";
 
-export type AvatarState = "idle" | "walk" | "run" | "jump" | "wave" | "dance" | "bhangra" | "salsa" | "moonwalk" | "sit" | "drive" | "bike" | "pockets" | "phone" | "shoot" | "swing" | "kick" | "golfaddr" | "golfhit" | "cook" | "eat" | "sleep" | "shower" | "read" | "sitphone" | "type" | "ride" | "flex" | "call" | "selfie" | "racing" | "chess" | "readbook" | "readstand" | "carry" | Workout;
+export type AvatarState = "idle" | "walk" | "run" | "jump" | "wave" | "dance" | "bhangra" | "salsa" | "moonwalk" | "kiss" | "sip" | "pillion" | "sit" | "drive" | "bike" | "pockets" | "phone" | "shoot" | "swing" | "kick" | "golfaddr" | "golfhit" | "cook" | "eat" | "sleep" | "shower" | "read" | "sitphone" | "type" | "ride" | "flex" | "call" | "selfie" | "racing" | "chess" | "readbook" | "readstand" | "carry" | Workout;
 
 /** Gym exercises: each one a repeating movement (see Avatar.rep). */
 export type Workout = "pushup" | "bench" | "muscleup" | "squat" | "curl" | "deadlift" | "press";
@@ -1807,6 +1807,71 @@ export class Avatar {
         }
         break;
       }
+      case "kiss": {
+        // A kiss: close in, faces tilted opposite ways. He leans down with his arms round her
+        // waist; she rises onto her toes with her arms round his neck.
+        const ease = Math.min(1, this.act / 0.6);
+        if (this.fem) {
+          p.footL = [0.7 * ease, 0, 0];
+          p.footR = [0.7 * ease, 0, 0];
+          p.__hip = [0, this.hipY + 0.06 * ease, 0];
+          p.spine = [-0.06, 0, 0];
+          p.chest = [-0.05, 0, 0];
+          p.neck = [-0.25 * ease, 0, 0];
+          p.head = [-0.38 * ease, -0.22 * ease, -0.1 * ease];
+          // Arms up over his shoulders, hands meeting behind his neck.
+          p.armL = [-1.5 * ease, 1.25 * ease, -0.2 * ease];
+          p.armR = [-1.5 * ease, -1.25 * ease, 0.2 * ease];
+          p.foreL = [-1.25 * ease, 0, 0];
+          p.foreR = [-1.25 * ease, 0, 0];
+        } else {
+          p.spine = [0.1 * ease, 0, 0];
+          p.chest = [0.08 * ease, 0, 0];
+          p.neck = [0.14 * ease, 0, 0];
+          p.head = [0.16 * ease, 0.2 * ease, 0.1 * ease];
+          p.armL = [-0.75 * ease, 0, 0.42];
+          p.armR = [-0.75 * ease, 0, -0.42];
+          p.foreL = [-1.35 * ease, 0.4, 0];
+          p.foreR = [-1.35 * ease, -0.4, 0];
+        }
+        break;
+      }
+      case "sip": {
+        // At the café table: sitting back, one forearm on the table, the cup in the other hand,
+        // lifted to the lips every few seconds.
+        const u = (t % 6.5) / 6.5;
+        const s = THREE.MathUtils.smoothstep(u, 0.55, 0.65) * (1 - THREE.MathUtils.smoothstep(u, 0.82, 0.92));
+        p.thighL = [-1.55, 0, 0.1];
+        p.thighR = [-1.5, 0, -0.1];
+        p.shinL = [1.5, 0, 0];
+        p.shinR = [1.6, 0, 0];
+        p.__hip = [0, 0.52, -0.04];
+        p.spine = [0.06, 0, 0];
+        p.armL = [-0.75, 0, 0.18];
+        p.foreL = [-0.9, 0.3, 0];
+        p.armR = [-0.55 - 0.55 * s, 0, -0.22];
+        p.foreR = [-1.05 - 1.2 * s, 0, 0];
+        p.handR = [0.2 + 0.4 * s, 0, 0];
+        p.head = [0.05 - 0.15 * s, Math.sin(t * 0.7) * 0.15, 0];
+        break;
+      }
+      case "pillion":
+        // Riding pillion: sitting behind the rider, upright, arms round his waist, looking past
+        // his shoulder.
+        p.thighL = [-1.15, 0, 0.32];
+        p.thighR = [-1.15, 0, -0.32];
+        p.shinL = [1.7, 0, 0];
+        p.shinR = [1.7, 0, 0];
+        p.footL = [-0.4, 0, 0];
+        p.footR = [-0.4, 0, 0];
+        p.spine = [0.28, 0, 0];
+        p.chest = [0.18, 0, 0];
+        p.armL = [-1.05, 0, 0.05];
+        p.armR = [-1.05, 0, -0.05];
+        p.foreL = [-0.85, 0.75, 0];
+        p.foreR = [-0.85, -0.75, 0];
+        p.head = [-0.25, 0.35, 0.05];
+        break;
       case "sit":
         p.thighL = [-1.5, 0, 0.12];
         p.thighR = [-1.5, 0, -0.12];

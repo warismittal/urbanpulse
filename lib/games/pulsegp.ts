@@ -19,17 +19,19 @@ export interface RaceRecord {
   races: number;
 }
 const RECORD_KEY = "urbanpulse:pulsegp";
-export function loadRecord(): RaceRecord {
+/** Each circuit keeps its own record (Pulse GP under the original key). */
+const key = (track?: string) => (!track || track === "pulse" ? RECORD_KEY : `${RECORD_KEY}:${track}`);
+export function loadRecord(track?: string): RaceRecord {
   try {
-    const r = JSON.parse(localStorage.getItem(RECORD_KEY) || "{}");
+    const r = JSON.parse(localStorage.getItem(key(track)) || "{}");
     return { best: Number(r.best) || 0, wins: Number(r.wins) || 0, races: Number(r.races) || 0 };
   } catch {
     return { best: 0, wins: 0, races: 0 };
   }
 }
-export function saveRecord(r: RaceRecord) {
+export function saveRecord(r: RaceRecord, track?: string) {
   try {
-    localStorage.setItem(RECORD_KEY, JSON.stringify(r));
+    localStorage.setItem(key(track), JSON.stringify(r));
   } catch {
     /* storage unavailable */
   }

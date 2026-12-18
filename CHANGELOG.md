@@ -2,6 +2,33 @@
 
 What changed in each update. Newest first.
 
+## Update 48 — Nine new circuits in Pulse GP; Aira, his girlfriend
+
+**Pulse GP: 10 circuits.** Pick one in the menu (outline, name and description; each keeps its own
+best lap, wins and races):
+- **Harbour Hairpins** (1.74 km): waterfront switchbacks, three lobes of tightening corners.
+- **Serpent Ridge** (1.97 km): mountain esses climbing and falling 24 m, five fingers of corners.
+- **Neon Downtown** (1.54 km): a squared-off street circuit with kinks between the blocks.
+- **Desert Mirage** (2.36 km): flat-out sweepers, the fastest lap.
+- **Cliffside Corkscrew** (1.91 km): a 33 m drop and climb with a twisty middle.
+- **Forest Esses** (1.77 km): the tightest, a flower of 17 m-radius hairpins.
+- **Glacier Loop** (2.08 km): long fast curves over 24 m of rolling ice.
+- **Monsoon Marina** (2.01 km): two big lobes and a wavy back section.
+- **Summit Spiral** (1.93 km): a 40 m climb to the top and back, tight kinks at the summit.
+All are generated so they can't cross themselves and checked for 60 m+ between parts of the track,
+corners of 17 m+ radius and slopes under 14 %; the rivals' pace and braking adapt to each.
+
+**Aira**, Waris's girlfriend (❤️ in the action bar brings her along or lets her go; she's with you by
+default when you play as him):
+- Walks or runs at his side and turns to face where he faces when he stops.
+- 🏍 **Bike rides**: she hops on pillion, arms round his waist, looking past his shoulder.
+- ☕ **Coffee date** (0): a café table set with a flower appears where you stand; both sit with
+  coffee, sipping and chatting. Move to get up.
+- 🏋️ **Gym together**: when he trains in the home gym she takes another station (curls with her own
+  pink dumbbells, or squats while he curls), and sweats too.
+- 💋 **Kiss** (9): she steps in close, up on her toes, arms round his neck; his round her waist.
+She waits out of sight while he drives a car, flies, sails or rides the horse, and rejoins him after.
+
 ## Update 47 — Dances: bhangra, salsa, moonwalk & pop
 
 💃 in the action bar now opens a dance menu (keys in brackets):

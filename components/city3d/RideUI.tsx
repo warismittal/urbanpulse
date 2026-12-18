@@ -499,7 +499,7 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
           {isTrain
             ? "Drag to look around · C to switch window seat / outside / driver's cab · Esc to get off"
             : isWalk
-              ? "Drag to orbit (drag down = bird's-eye) · scroll / pinch / + − to zoom · Start: your palace front door · 📍 Go to: museum, Dinosaur Hall · 🏠 Home: CCTV, gate, car, food, helicopter, lights, AC · W/A/S/D move · R run mode · Shift sprint · Space jump · G pet trick · drag to turn the camera · E get in a car or bike · Q shoot hoops on the court · run into the football to kick · 1 wave · 2 dance · 6 bhangra · 7 salsa · 8 moonwalk · 3 sit · 4 phone · C first person · Esc exit"
+              ? "Drag to orbit (drag down = bird's-eye) · scroll / pinch / + − to zoom · Start: your palace front door · 📍 Go to: museum, Dinosaur Hall · 🏠 Home: CCTV, gate, car, food, helicopter, lights, AC · W/A/S/D move · R run mode · Shift sprint · Space jump · G pet trick · drag to turn the camera · E get in a car or bike · Q shoot hoops on the court · run into the football to kick · 1 wave · 2 dance · 6 bhangra · 7 salsa · 8 moonwalk · 9 kiss Aira · 0 coffee date · 3 sit · 4 phone · C first person · Esc exit"
             : isPlane
               ? "Hold W for power — she lifts off at 95 km/h and climbs to 70 m by herself · ↑ or Space climb · ↓ or X dive · A/D or ←/→ bank · S slow down · C view · Esc exit"
               : road
@@ -535,6 +535,21 @@ export function RideLayer({ onRiding }: { onRiding: (m: RideMode | null) => void
             </button>
           ))}
           <DanceButton ride={ride} />
+          {ride.pick.body !== "female" ? (
+            <button aria-label="Aira" title={ride.partnerOn ? "Aira is with you (tap to let her go)" : "Bring Aira along"} className={cn(dark, "grid h-11 w-11 place-items-center text-[20px] active:scale-95", ride.partnerOn ? "ring-2 ring-pink-300/80" : "opacity-70")} onClick={() => ride.togglePartner()}>
+              {ride.partnerOn ? "❤️" : "🤍"}
+            </button>
+          ) : null}
+          {ride.partnerHere ? (
+            <>
+              <button aria-label="Coffee date" title="Coffee date with Aira (0)" className={cn(dark, "grid h-11 w-11 place-items-center text-[20px] active:scale-95", ride.onDate ? "ring-2 ring-white/70" : "")} onClick={() => ride.coffeeDate()}>
+                ☕
+              </button>
+              <button aria-label="Kiss" title="Kiss Aira (9)" className={cn(dark, "grid h-11 w-11 place-items-center text-[20px] active:scale-95")} onClick={() => ride.kiss()}>
+                💋
+              </button>
+            </>
+          ) : null}
           <button aria-label="Phone" title="Your phone (P)" className={cn(dark, "grid h-11 w-11 place-items-center text-[20px] active:scale-95", ride.phoneOpen ? "ring-2 ring-white/70" : "")} onClick={() => ride.togglePhone()}>
             📱
           </button>

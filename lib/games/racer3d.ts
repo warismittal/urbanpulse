@@ -19,7 +19,7 @@
  */
 import * as THREE from "three";
 import { supercar, type SupercarParts } from "@/lib/city3d/supercar";
-import { HALF, KERB, RaceTrack, WALL } from "./racetrack";
+import { HALF, KERB, RaceTrack, WALL, trackDef } from "./racetrack";
 import { LAPS, RIVALS, formatTime, loadRecord, saveRecord } from "./pulsegp";
 
 export { LAPS, RIVALS, formatTime, loadRecord };
@@ -74,6 +74,8 @@ export interface RaceOptions {
   rim: string;
   onHud: (h: RaceHud) => void;
   mini?: HTMLCanvasElement | null;
+  /** Which circuit (see TRACKS); Pulse GP by default. */
+  track?: string;
 }
 
 interface CarView {
@@ -744,7 +746,7 @@ export class PulseGP {
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(62, 1, 0.2, 3000);
   private sun: THREE.DirectionalLight;
-  private track = new RaceTrack();
+  private track: RaceTrack;
   private world: World;
   private racers: Racer[] = [];
   private me!: Racer;
@@ -770,7 +772,7 @@ export class PulseGP {
   private lastPos = 0;
   private finishOrder: Racer[] = [];
   private doneT = 0;
-  private record = loadRecord();
+  private record: ReturnType<typeof loadRecord>;
   private results: Result[] | null = null;
   private miniPath: Path2D | null = null;
   private miniScale = { k: 1, ox: 0, oz: 0 };
@@ -779,6 +781,8 @@ export class PulseGP {
   keys = { left: false, right: false, up: false, down: false, nitro: false, drift: false };
 
   constructor(canvas: HTMLCanvasElement, private opts: RaceOptions) {
+    this.track = new RaceTrack(0, 16, 13, trackDef(opts.track).ctrl);
+    this.record = loadRecord(opts.track);
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.shadowMap.enabled = true;
@@ -1000,7 +1004,7 @@ export class PulseGP {
             const pb = !this.record.best || r.last < this.record.best;
             if (pb) {
               this.record.best = r.last;
-              saveRecord(this.record);
+              saveRecord(this.record, this.opts.track);
             }
             if (done < LAPS) this.flash(pb ? `Lap ${done} · ${fmt(r.last)} · personal best!` : `Lap ${done} · ${fmt(r.last)}`, 2.2);
           }
@@ -1044,7 +1048,7 @@ export class PulseGP {
     const pos = this.position(this.me);
     this.record.races++;
     if (this.opts.mode === "race" && pos === 1) this.record.wins++;
-    saveRecord(this.record);
+    saveRecord(this.record, this.opts.track);
     this.flash(this.opts.mode === "trial" ? "Finished!" : pos === 1 ? "🏆 You win!" : `Finished P${pos}`, 4);
     this.buildResults();
   }

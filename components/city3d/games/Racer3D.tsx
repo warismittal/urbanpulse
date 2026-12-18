@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState } from "react";
 import { PulseGP, type Difficulty, type RaceHud, type RaceMode } from "@/lib/games/racer3d";
 import { LAPS, formatTime, loadRecord } from "@/lib/games/pulsegp";
+import { TRACKS, trackDef } from "@/lib/games/racetrack";
 
 type Keys = PulseGP["keys"];
 
@@ -24,14 +25,40 @@ function savedCar() {
 const ord = (n: number) => `${n}${n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"}`;
 
 export default function Racer3D({ onClose }: { onClose?: () => void }) {
-  const [setup, setSetup] = useState<{ mode: RaceMode; difficulty: Difficulty } | null>(null);
-  const [record] = useState(() => (typeof window === "undefined" ? { best: 0, wins: 0, races: 0 } : loadRecord()));
-  if (!setup) return <Menu record={record} onStart={setSetup} onClose={onClose} />;
-  return <Race key={`${setup.mode}-${setup.difficulty}`} mode={setup.mode} difficulty={setup.difficulty} onMenu={() => setSetup(null)} />;
+  const [setup, setSetup] = useState<{ mode: RaceMode; difficulty: Difficulty; track: string } | null>(null);
+  if (!setup) return <Menu onStart={setSetup} onClose={onClose} />;
+  return <Race key={`${setup.mode}-${setup.difficulty}-${setup.track}`} mode={setup.mode} difficulty={setup.difficulty} track={setup.track} onMenu={() => setSetup(null)} />;
 }
 
-function Menu({ record, onStart, onClose }: { record: { best: number; wins: number; races: number }; onStart: (s: { mode: RaceMode; difficulty: Difficulty }) => void; onClose?: () => void }) {
+/** The track's outline for the picker (a small SVG path). */
+const outline = (id: string) => {
+  const c = trackDef(id).ctrl;
+  const xs = c.map((p) => p[0]), zs = c.map((p) => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+  const k = 40 / Math.max(x1 - x0, z1 - z0);
+  return "M" + c.map((p) => `${((p[0] - x0) * k + 4).toFixed(1)},${((p[1] - z0) * k + 4).toFixed(1)}`).join("L") + "Z";
+};
+const LAST_TRACK = "urbanpulse:pulsegp:track";
+
+function Menu({ onStart, onClose }: { onStart: (s: { mode: RaceMode; difficulty: Difficulty; track: string }) => void; onClose?: () => void }) {
   const [difficulty, setDifficulty] = useState<Difficulty>("normal");
+  const [track, setTrack] = useState(() => {
+    try {
+      return localStorage.getItem(LAST_TRACK) || "pulse";
+    } catch {
+      return "pulse";
+    }
+  });
+  const record = typeof window === "undefined" ? { best: 0, wins: 0, races: 0 } : loadRecord(track);
+  const def = trackDef(track);
+  const pick = (id: string) => {
+    setTrack(id);
+    try {
+      localStorage.setItem(LAST_TRACK, id);
+    } catch {
+      /* storage unavailable */
+    }
+  };
   return (
     <div className="flex h-full w-full items-center justify-center overflow-auto bg-[radial-gradient(ellipse_at_top,#3a1d4a,#0b0b12_70%)] p-4 text-white">
       <div className="w-full max-w-md">
@@ -39,13 +66,24 @@ function Menu({ record, onStart, onClose }: { record: { best: number; wins: numb
           <div className="text-[12px] font-semibold uppercase tracking-[0.3em] text-pink-300/80">Waris Game Zone</div>
           <div className="mt-1 bg-gradient-to-r from-pink-400 to-cyan-300 bg-clip-text text-[40px] font-black italic leading-none text-transparent">PULSE GP</div>
           <div className="mt-2 text-[13px] text-white/70">
-            {LAPS} laps of the 1.36 km Pulse GP circuit. Your city car&apos;s paint, five rivals, lights out.
+            {LAPS} laps of <b className="text-white">{def.name}</b>. {def.blurb} Your city car&apos;s paint, five rivals, lights out.
           </div>
         </div>
         <div className="mt-5 grid grid-cols-3 gap-2 text-center">
           <Stat label="Best lap" value={record.best ? formatTime(record.best) : "—"} />
           <Stat label="Wins" value={String(record.wins)} />
           <Stat label="Races" value={String(record.races)} />
+        </div>
+        <div className="mt-5 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/50">Circuit</div>
+        <div className="mt-2 grid grid-cols-5 gap-1.5">
+          {TRACKS.map((t) => (
+            <button key={t.id} title={t.blurb} className={"flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[9.5px] font-semibold leading-tight " + (track === t.id ? "bg-white text-black" : "bg-white/10 text-white")} onClick={() => pick(t.id)}>
+              <svg viewBox="0 0 48 48" className="h-8 w-8">
+                <path d={outline(t.id)} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" />
+              </svg>
+              <span className="text-center">{t.name}</span>
+            </button>
+          ))}
         </div>
         <div className="mt-5 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/50">Difficulty</div>
         <div className="mt-2 grid grid-cols-3 gap-2">
@@ -56,10 +94,10 @@ function Menu({ record, onStart, onClose }: { record: { best: number; wins: numb
           ))}
         </div>
         <div className="mt-5 grid grid-cols-2 gap-2">
-          <button className="rounded-xl bg-gradient-to-r from-pink-500 to-orange-400 px-4 py-3 text-[15px] font-bold shadow-lg active:scale-95" onClick={() => onStart({ mode: "race", difficulty })}>
+          <button className="rounded-xl bg-gradient-to-r from-pink-500 to-orange-400 px-4 py-3 text-[15px] font-bold shadow-lg active:scale-95" onClick={() => onStart({ mode: "race", difficulty, track })}>
             🏁 Race
           </button>
-          <button className="rounded-xl bg-white/12 px-4 py-3 text-[15px] font-bold ring-1 ring-white/20 active:scale-95" onClick={() => onStart({ mode: "trial", difficulty })}>
+          <button className="rounded-xl bg-white/12 px-4 py-3 text-[15px] font-bold ring-1 ring-white/20 active:scale-95" onClick={() => onStart({ mode: "trial", difficulty, track })}>
             ⏱ Time trial
           </button>
         </div>
@@ -98,7 +136,7 @@ const KEYMAP: Record<string, keyof Keys> = {
   shift: "drift",
 };
 
-function Race({ mode, difficulty, onMenu }: { mode: RaceMode; difficulty: Difficulty; onMenu: () => void }) {
+function Race({ mode, difficulty, track, onMenu }: { mode: RaceMode; difficulty: Difficulty; track: string; onMenu: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const mini = useRef<HTMLCanvasElement>(null);
   const game = useRef<PulseGP | null>(null);
@@ -111,7 +149,7 @@ function Race({ mode, difficulty, onMenu }: { mode: RaceMode; difficulty: Diffic
     let g: PulseGP;
     try {
       const car = savedCar();
-      g = new PulseGP(cv, { mode, difficulty, paint: car.paint, rim: car.rim, onHud: setHud, mini: mini.current });
+      g = new PulseGP(cv, { mode, difficulty, track, paint: car.paint, rim: car.rim, onHud: setHud, mini: mini.current });
     } catch {
       // No WebGL here: say so (from a callback, not during the effect).
       const t = window.setTimeout(() => setFailed(true), 0);
@@ -147,7 +185,7 @@ function Race({ mode, difficulty, onMenu }: { mode: RaceMode; difficulty: Diffic
       g.dispose();
       game.current = null;
     };
-  }, [mode, difficulty]);
+  }, [mode, difficulty, track]);
 
   const pad = (k: keyof Keys, label: string, cls = "") => (
     <button
